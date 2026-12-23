@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JARVIS TRADER — MAXIMUS OMEGA 2.0</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a27;
+      --panel-2: #1a2334;
+      --border: #263248;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+    .brand { font-weight: 700; letter-spacing: 0.4px; display: flex; align-items: center; gap: 10px; }
+    .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; background: #1e293b; color: var(--amber); border: 1px solid var(--amber); }
+    .badge-ok { color: var(--green); border-color: var(--green); }
+    .badge-buy { color: var(--green); border-color: var(--green); background: rgba(34,197,94,0.12); }
+    .badge-sell { color: var(--red); border-color: var(--red); background: rgba(239,68,68,0.12); }
+    .badge-wait { color: var(--amber); border-color: var(--amber); background: rgba(245,158,11,0.12); }
+    .layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 56px); }
+    nav { background: var(--panel); border-right: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+    nav button { text-align: left; background: transparent; color: var(--muted); border: 1px solid transparent; padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+    nav button.active, nav button:hover { background: var(--panel-2); color: var(--text); border-color: var(--border); }
+    main { padding: 20px; max-width: 1280px; width: 100%; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    h3 { margin: 0 0 10px; font-size: 14px; color: var(--accent); }
+    .kpi { font-size: 24px; font-weight: 700; margin-top: 6px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    input, select, button.primary, button.danger { font-family: inherit; font-size: 13px; border-radius: 7px; padding: 9px 12px; }
+    input, select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); width: 100%; margin-bottom: 10px; }
+    button.primary { background: var(--accent); color: #06121f; border: none; font-weight: 600; cursor: pointer; }
+    button.danger { background: var(--red); color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); cursor: pointer; padding: 8px 12px; border-radius: 7px; }
+    .dropzone { border: 2px dashed var(--border); border-radius: 10px; padding: 26px; text-align: center; cursor: pointer; background: rgba(56,189,248,0.03); }
+    .dropzone:hover { border-color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    pre { background: #090d14; border: 1px solid var(--border); padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    canvas { width: 100%; height: 260px; background: #090d14; border: 1px solid var(--border); border-radius: 8px; }
+    @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } nav { flex-direction: row; overflow-x: auto; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>JARVIS TRADER — MAXIMUS OMEGA 2.0</span>
+      <span class="badge">DEMO ONLY · LIVE LOCKED OFF</span>
+    </div>
+    <div class="row">
+      <span id="authStatus" class="muted">Not signed in</span>
+      <button class="secondary" onclick="showTab('auth')">Account</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav>
+      <button class="active" data-tab="screenshot" onclick="showTab('screenshot')">1. Screenshot AI</button>
+      <button data-tab="dashboard" onclick="showTab('dashboard')">2. Market & Chart</button>
+      <button data-tab="demo" onclick="showTab('demo')">3. Demo Trading</button>
+      <button data-tab="monitoring" onclick="showTab('monitoring')">4. Monitoring & Alerts</button>
+      <button data-tab="research" onclick="showTab('research')">5. Backtesting Lab</button>
+      <button data-tab="system" onclick="showTab('system')">6. Providers & Health</button>
+      <button data-tab="auth" onclick="showTab('auth')">7. Login & Security</button>
+    </nav>
+
+    <main>
+      <!-- 1. SCREENSHOT WORKSPACE -->
+      <section id="tab-screenshot" class="section active">
+        <h2>Multimodal Screenshot Intelligence Workspace</h2>
+        <p class="muted">Pipeline: UPLOAD → UNDERSTAND (OpenCV + Tesseract OCR) → ANALYSE (Deterministic Quant + Market Structure) → VALIDATE → 23-FIELD TRADE REPORT.</p>
+        <div class="card">
+          <div class="dropzone" onclick="document.getElementById('chartFile').click()">
+            <strong>Click to select a trading chart screenshot (PNG / JPEG / WebP)</strong>
+            <div class="muted" id="selectedFileLabel">Encrypted at rest with AES-256-GCM. Prompt-injection guarded.</div>
+            <input type="file" id="chartFile" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="document.getElementById('selectedFileLabel').textContent = this.files[0]?.name || ''" />
+          </div>
+          <div class="grid" style="margin-top:12px">
+            <div><label class="muted">Optional Instrument Override</label><input id="scrInst" placeholder="Auto-detect via OCR (e.g. EURUSD)" /></div>
+            <div><label class="muted">Optional Timeframe Override</label><input id="scrTf" placeholder="Auto-detect via OCR (e.g. H1)" /></div>
+          </div>
+          <button class="primary" onclick="analyzeScreenshot()">Analyze Screenshot</button>
+          <span id="scrStatus" class="muted" style="margin-left:10px"></span>
+        </div>
+        <div id="reportContainer" class="card" style="display:none"></div>
+      </section>
+
+      <!-- 2. MARKET & CHART -->
+      <section id="tab-dashboard" class="section">
+        <h2>Multi-Market Overview & Deterministic Chart Analysis</h2>
+        <div class="card">
+          <div class="row">
+            <select id="mktInst" style="max-width:160px">
+              <option value="EURUSD">EURUSD (Forex)</option>
+              <option value="GBPUSD">GBPUSD (Forex)</option>
+              <option value="USDJPY">USDJPY (Forex)</option>
+              <option value="AUDUSD">AUDUSD (Forex)</option>
+              <option value="USDCAD">USDCAD (Forex)</option>
+              <option value="USDCHF">USDCHF (Forex)</option>
+              <option value="EURGBP">EURGBP (Forex)</option>
+            </select>
+            <select id="mktTf" style="max-width:120px">
+              <option value="H1">H1</option>
+              <option value="H4">H4</option>
+              <option value="D1">D1</option>
+              <option value="M15">M15</option>
+            </select>
+            <button class="primary" onclick="loadChartAndAnalyze()">Load Chart & Run Quant Analysis</button>
+          </div>
+          <canvas id="ohlcCanvas" width="900" height="260" style="margin-top:12px"></canvas>
+        </div>
+        <div class="card">
+          <h3>Instrument Registry</h3>
+          <div id="instrumentsTable" class="muted">Loading instruments...</div>
+        </div>
+      </section>
+
+      <!-- 3. DEMO TRADING -->
+      <section id="tab-demo" class="section">
+        <h2>Demo Portfolio & Independent Risk Authority</h2>
+        <div class="grid" id="portfolioKpis"></div>
+        <div class="card">
+          <h3>Submit Paper Order (Validated by Independent Risk Authority)</h3>
+          <div class="grid">
+            <div><label class="muted">Instrument</label><input id="ordInst" value="EURUSD" /></div>
+            <div><label class="muted">Side</label><select id="ordSide"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></div>
+            <div><label class="muted">Lots</label><input id="ordLots" type="number" step="0.01" value="0.10" /></div>
+            <div><label class="muted">Stop-Loss (Mandatory)</label><input id="ordSl" type="number" step="0.0001" placeholder="e.g. 1.0800" /></div>
+            <div><label class="muted">Take-Profit (Optional)</label><input id="ordTp" type="number" step="0.0001" placeholder="e.g. 1.0950" /></div>
+          </div>
+          <div class="row">
+            <button class="primary" onclick="submitDemoOrder()">Place Demo Order</button>
+            <button class="danger" onclick="toggleKillSwitch(true)">Activate Emergency Stop</button>
+            <button class="secondary" onclick="toggleKillSwitch(false)">Reset Emergency Stop</button>
+          </div>
+          <div id="orderFeedback" class="muted" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h3>Orders & Trade History</h3>
+          <div id="ordersTable" class="muted">Sign in to view demo orders.</div>
+        </div>
+      </section>
+
+      <!-- 4. MONITORING -->
+      <section id="tab-monitoring" class="section">
+        <h2>Durable Monitoring Center & Notifications</h2>
+        <div class="card">
+          <div class="grid">
+            <div><label class="muted">Instrument</label><input id="monInst" value="EURUSD" /></div>
+            <div><label class="muted">Condition</label><select id="monCond"><option value="price_above">price_above</option><option value="price_below">price_below</option><option value="stop_loss_hit">stop_loss_hit</option><option value="take_profit_hit">take_profit_hit</option><option value="invalidation">invalidation</option></select></div>
+            <div><label class="muted">Target Price</label><input id="monTarget" type="number" step="0.0001" value="1.0800" /></div>
+          </div>
+          <div class="row">
+            <button class="primary" onclick="createMonitor()">Add Monitor Rule</button>
+            <button class="secondary" onclick="evaluateMonitors()">Run Durable Evaluation Cycle</button>
+          </div>
+        </div>
+        <div class="card"><h3>Active & Triggered Monitors</h3><div id="monitorsList" class="muted">-</div></div>
+        <div class="card"><h3>Notifications</h3><div id="notificationsList" class="muted">-</div></div>
+      </section>
+
+      <!-- 5. BACKTESTING LAB -->
+      <section id="tab-research" class="section">
+        <h2>Backtesting & Walk-Forward Strategy Research</h2>
+        <div class="card">
+          <div class="grid">
+            <div><label class="muted">Instrument</label><input id="btInst" value="EURUSD" /></div>
+            <div><label class="muted">Strategy</label><select id="btStrat"><option value="ema_crossover">EMA Crossover</option><option value="rsi_mean_reversion">RSI Mean Reversion</option><option value="breakout_atr">ATR Breakout</option></select></div>
+            <div><label class="muted">Spread (pips)</label><input id="btSpread" type="number" step="0.1" value="1.2" /></div>
+            <div><label class="muted">Slippage (pips)</label><input id="btSlip" type="number" step="0.1" value="0.3" /></div>
+          </div>
+          <button class="primary" onclick="runBacktest()">Run Zero-Lookahead Walk-Forward Backtest</button>
+        </div>
+        <div class="card" id="btOutput" style="display:none"></div>
+      </section>
+
+      <!-- 6. SYSTEM HEALTH & PROVIDERS -->
+      <section id="tab-system" class="section">
+        <h2>Provider Configuration, Audit Integrity & System Health</h2>
+        <div class="card"><button class="secondary" onclick="loadSystemHealth()">Refresh Health & Providers</button><pre id="healthJson">Loading...</pre></div>
+      </section>
+
+      <!-- 7. AUTH & SECURITY -->
+      <section id="tab-auth" class="section">
+        <h2>Authentication & Security Settings (Argon2id + Signed Sessions)</h2>
+        <div class="card" style="max-width:440px">
+          <label class="muted">Email</label><input id="authEmail" type="email" placeholder="trader@example.com" />
+          <label class="muted">Password (min 8 chars)</label><input id="authPass" type="password" placeholder="••••••••" />
+          <div class="row">
+            <button class="primary" onclick="authAction('register')">Register</button>
+            <button class="secondary" onclick="authAction('login')">Login</button>
+            <button class="danger" onclick="logout()">Logout</button>
+          </div>
+          <div id="authMsg" class="muted" style="margin-top:10px"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let token = localStorage.getItem('jarvis_token') || '';
+    function headers(json = true) {
+      const h = {};
+      if (json) h['Content-Type'] = 'application/json';
+      if (token) h['Authorization'] = 'Bearer ' + token;
+      return h;
+    }
+    function showTab(name) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      document.getElementById('tab-' + name).classList.add('active');
+      if (name === 'demo') refreshDemo();
+      if (name === 'monitoring') refreshMonitoring();
+      if (name === 'system') loadSystemHealth();
+      if (name === 'dashboard') loadInstruments();
+    }
+    async function authAction(mode) {
+      const email = document.getElementById('authEmail').value;
+      const password = document.getElementById('authPass').value;
+      const res = await fetch('/api/v1/auth/' + mode, { method: 'POST', headers: headers(true), body: JSON.stringify({ email, password }) });
+      const data = await res.json();
+      if (res.ok) {
+        token = data.access_token;
+        localStorage.setItem('jarvis_token', token);
+        document.getElementById('authStatus').textContent = data.email;
+        document.getElementById('authMsg').textContent = 'Authenticated as ' + data.email;
+      } else {
+        document.getElementById('authMsg').textContent = data.detail || 'Authentication failed';
+      }
+    }
+    function logout() { token = ''; localStorage.removeItem('jarvis_token'); document.getElementById('authStatus').textContent = 'Not signed in'; }
+
+    function renderReport(r) {
+      const cls = r.direction === 'BUY' ? 'badge-buy' : (r.direction === 'SELL' ? 'badge-sell' : 'badge-wait');
+      const el = document.getElementById('reportContainer');
+      el.style.display = 'block';
+      el.innerHTML = `
+        <div class="row" style="justify-content:space-between">
+          <h3>Trade Decision Report · ${r.instrument} (${r.timeframe})</h3>
+          <span class="badge ${cls}">${r.direction}</span>
+        </div>
+        <div class="grid" style="margin-top:10px">
+          <div><div class="muted">Entry Zone</div><div>${r.entry_zone ? r.entry_zone.low + ' – ' + r.entry_zone.high : 'N/A'}</div></div>
+          <div><div class="muted">Stop-Loss</div><div>${r.stop_loss ?? 'N/A'}</div></div>
+          <div><div class="muted">TP1 / TP2 / TP3</div><div>${r.take_profit_1 ?? '-'} / ${r.take_profit_2 ?? '-'} / ${r.take_profit_3 ?? '-'}</div></div>
+          <div><div class="muted">Risk / Reward</div><div>${r.risk_reward_ratio ?? 'N/A'}</div></div>
+        </div>
+        <p><strong>Confirmation:</strong> ${r.confirmation_trigger}</p>
+        <p><strong>Trend & Structure:</strong> ${r.market_trend} | ${r.market_structure}</p>
+        <p><strong>Invalidation:</strong> ${(r.invalidation_conditions || []).join('; ')}</p>
+        <p><strong>Alternative Scenario:</strong> ${r.alternative_scenario}</p>
+        <p class="muted"><strong>Data Freshness:</strong> ${r.data_freshness} · <strong>Uncertainty:</strong> ${r.confidence_and_uncertainty}</p>
+        <details><summary>Full Evidence & Missing Information (JSON)</summary><pre>${JSON.stringify(r, null, 2)}</pre></details>
+      `;
+    }
+
+    async function analyzeScreenshot() {
+      const f = document.getElementById('chartFile').files[0];
+      if (!f) { document.getElementById('scrStatus').textContent = 'Select a chart image first.'; return; }
+      document.getElementById('scrStatus').textContent = 'Running OpenCV + Tesseract OCR + Quant Engine...';
+      const fd = new FormData();
+      fd.append('file', f);
+      const inst = document.getElementById('scrInst').value.trim();
+      const tf = document.getElementById('scrTf').value.trim();
+      const qs = new URLSearchParams();
+      if (inst) qs.set('instrument_override', inst);
+      if (tf) qs.set('timeframe_override', tf);
+      const res = await fetch('/api/v1/screenshots/analyze?' + qs.toString(), { method: 'POST', headers: headers(false), body: fd });
+      const data = await res.json();
+      document.getElementById('scrStatus').textContent = res.ok ? 'Analysis complete.' : (data.detail || 'Error');
+      if (res.ok) renderReport(data);
+    }
+
+    async function loadInstruments() {
+      const res = await fetch('/api/v1/markets/instruments');
+      const rows = await res.json();
+      document.getElementById('instrumentsTable').innerHTML = '<table><tr><th>Symbol</th><th>Market</th><th>Pip</th><th>Spread</th><th>Status</th></tr>' +
+        rows.map(r => `<tr><td>${r.symbol}</td><td>${r.market}</td><td>${r.pip_size}</td><td>${r.typical_spread_pips}</td><td>${r.validated ? 'Validated' : 'Adapter Planned'}</td></tr>`).join('') + '</table>';
+    }
+
+    async function loadChartAndAnalyze() {
+      const inst = document.getElementById('mktInst').value;
+      const tf = document.getElementById('mktTf').value;
+      const cRes = await fetch(`/api/v1/markets/ohlcv/${inst}?timeframe=${tf}&count=80`);
+      const candles = await cRes.json();
+      drawCandles(candles);
+      if (token) {
+        const aRes = await fetch('/api/v1/analysis/market', { method: 'POST', headers: headers(true), body: JSON.stringify({ instrument: inst, timeframe: tf }) });
+        if (aRes.ok) { renderReport(await aRes.json()); showTab('screenshot'); }
+      }
+    }
+
+    function drawCandles(candles) {
+      const canvas = document.getElementById('ohlcCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!candles.length) return;
+      const highs = candles.map(c => c.high), lows = candles.map(c => c.low);
+      const maxP = Math.max(...highs), minP = Math.min(...lows), span = Math.max(maxP - minP, 1e-6);
+      const w = canvas.width / candles.length;
+      const yOf = p => canvas.height - 20 - ((p - minP) / span) * (canvas.height - 40);
+      candles.forEach((c, i) => {
+        const x = i * w + w * 0.5;
+        const bull = c.close >= c.open;
+        ctx.strokeStyle = bull ? '#22c55e' : '#ef4444';
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.beginPath(); ctx.moveTo(x, yOf(c.high)); ctx.lineTo(x, yOf(c.low)); ctx.stroke();
+        const top = yOf(Math.max(c.open, c.close)), bot = yOf(Math.min(c.open, c.close));
+        ctx.fillRect(x - w * 0.3, top, Math.max(2, w * 0.6), Math.max(2, bot - top));
+      });
+    }
+
+    async function refreshDemo() {
+      if (!token) return;
+      const pRes = await fetch('/api/v1/demo/portfolio', { headers: headers(true) });
+      if (pRes.ok) {
+        const p = await pRes.json();
+        document.getElementById('portfolioKpis').innerHTML = `
+          <div class="card"><div class="muted">Demo Balance</div><div class="kpi">$${p.balance}</div></div>
+          <div class="card"><div class="muted">Realized PnL</div><div class="kpi">$${p.total_realized_pnl}</div></div>
+          <div class="card"><div class="muted">Open Positions</div><div class="kpi">${p.open_positions_count} (${p.total_exposure_lots} lots)</div></div>
+          <div class="card"><div class="muted">Kill Switch</div><div class="kpi">${p.emergency_stop ? 'HALTED' : 'ARMED'}</div></div>
+        `;
+      }
+      const oRes = await fetch('/api/v1/demo/orders', { headers: headers(true) });
+      if (oRes.ok) {
+        const rows = await oRes.json();
+        document.getElementById('ordersTable').innerHTML = '<table><tr><th>ID</th><th>Instrument</th><th>Side</th><th>Lots</th><th>Fill</th><th>Status</th><th>PnL</th></tr>' +
+          rows.map(o => `<tr><td>${o.order_id}</td><td>${o.instrument}</td><td>${o.side}</td><td>${o.quantity_lots}</td><td>${o.fill_price ?? '-'}</td><td>${o.status}</td><td>${o.realized_pnl ?? '-'}</td></tr>`).join('') + '</table>';
+      }
+    }
+
+    async function submitDemoOrder() {
+      const body = {
+        instrument: document.getElementById('ordInst').value,
+        side: document.getElementById('ordSide').value,
+        quantity_lots: parseFloat(document.getElementById('ordLots').value),
+        stop_loss: parseFloat(document.getElementById('ordSl').value) || null,
+        take_profit: parseFloat(document.getElementById('ordTp').value) || null,
+        idempotency_key: 'ui_' + Date.now()
+      };
+      const res = await fetch('/api/v1/demo/orders', { method: 'POST', headers: headers(true), body: JSON.stringify(body) });
+      const data = await res.json();
+      document.getElementById('orderFeedback').textContent = res.ok ? `Filled ${data.order_id} @ ${data.fill_price}` : `Risk Authority Rejected: ${data.detail}`;
+      refreshDemo();
+    }
+
+    async function toggleKillSwitch(active) {
+      await fetch('/api/v1/demo/emergency-stop', { method: 'POST', headers: headers(true), body: JSON.stringify({ active }) });
+      refreshDemo();
+    }
+
+    async function createMonitor() {
+      await fetch('/api/v1/monitors', { method: 'POST', headers: headers(true), body: JSON.stringify({
+        instrument: document.getElementById('monInst').value,
+        condition_type: document.getElementById('monCond').value,
+        target_price: parseFloat(document.getElementById('monTarget').value)
+      })});
+      refreshMonitoring();
+    }
+    async function evaluateMonitors() { await fetch('/api/v1/monitors/evaluate', { method: 'POST', headers: headers(true) }); refreshMonitoring(); }
+    async function refreshMonitoring() {
+      if (!token) return;
+      const m = await (await fetch('/api/v1/monitors', { headers: headers(true) })).json();
+      const n = await (await fetch('/api/v1/notifications', { headers: headers(true) })).json();
+      document.getElementById('monitorsList').innerHTML = '<pre>' + JSON.stringify(m, null, 2) + '</pre>';
+      document.getElementById('notificationsList').innerHTML = '<pre>' + JSON.stringify(n, null, 2) + '</pre>';
+    }
+
+    async function runBacktest() {
+      const res = await fetch('/api/v1/research/backtest', { method: 'POST', headers: headers(true), body: JSON.stringify({
+        instrument: document.getElementById('btInst').value,
+        strategy: document.getElementById('btStrat').value,
+        spread_pips: parseFloat(document.getElementById('btSpread').value),
+        slippage_pips: parseFloat(document.getElementById('btSlip').value)
+      })});
+      const data = await res.json();
+      const el = document.getElementById('btOutput');
+      el.style.display = 'block';
+      el.innerHTML = '<h3>Backtest & Walk-Forward Report</h3><pre>' + JSON.stringify(data, null, 2) + '</pre>';
+    }
+
+    async function loadSystemHealth() {
+      const h = await (await fetch('/api/v1/health')).json();
+      let p = null;
+      if (token) p = await (await fetch('/api/v1/providers', { headers: headers(true) })).json();
+      document.getElementById('healthJson').textContent = JSON.stringify({ health: h, providers: p }, null, 2);
+    }
+
+    loadInstruments();
+  </script>
+</body>
+</html>
