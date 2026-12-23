@@ -1,4 +1,4 @@
-"""External market-data adapters (Twelve Data, Alpha Vantage) with retry, circuit breaker, and data quality checks."""
+"""External market-data adapters (Twelve Data, Alpha Vantage) with injectable HTTPX client & circuit breaker."""
 
 from __future__ import annotations
 
@@ -52,6 +52,7 @@ class TwelveDataAdapter:
     timeout_seconds: float = 5.0
     name: str = "twelve_data"
     breaker: CircuitBreakerState = field(default_factory=CircuitBreakerState)
+    client: httpx.Client | None = None
 
     def is_configured(self) -> bool:
         return bool(self.api_key)
@@ -71,7 +72,8 @@ class TwelveDataAdapter:
             raise ProviderUnavailableError("Twelve Data circuit breaker is open.")
         symbol = f"{instrument[:3]}/{instrument[3:]}" if len(instrument) == 6 else instrument
         try:
-            resp = httpx.get(
+            getter = self.client.get if self.client is not None else httpx.get
+            resp = getter(
                 f"{self.base_url}/price",
                 params={"symbol": symbol, "apikey": self.api_key},
                 timeout=self.timeout_seconds,
@@ -108,6 +110,7 @@ class AlphaVantageAdapter:
     timeout_seconds: float = 5.0
     name: str = "alpha_vantage"
     breaker: CircuitBreakerState = field(default_factory=CircuitBreakerState)
+    client: httpx.Client | None = None
 
     def is_configured(self) -> bool:
         return bool(self.api_key)
@@ -129,7 +132,8 @@ class AlphaVantageAdapter:
         if len(sym) != 6:
             raise ProviderUnavailableError(f"Alpha Vantage FX adapter requires 6-char pair, got '{sym}'.")
         try:
-            resp = httpx.get(
+            getter = self.client.get if self.client is not None else httpx.get
+            resp = getter(
                 self.base_url,
                 params={
                     "function": "CURRENCY_EXCHANGE_RATE",
@@ -164,7 +168,6 @@ class AlphaVantageAdapter:
 
 
 def validate_candle_series_integrity(candles: list[OHLCVCandle]) -> dict[str, Any]:
-    """Detect duplicate timestamps, out-of-order bars, and large gaps in OHLCV data."""
     if not candles:
         return {"valid": False, "duplicates": 0, "gaps": 0, "count": 0}
     seen: set[datetime] = set()
@@ -172,7 +175,6 @@ def validate_candle_series_integrity(candles: list[OHLCVCandle]) -> dict[str, An
     gaps = 0
     prev_ts: datetime | None = None
     expected_step: float | None = None
-
     for c in candles:
         if c.timestamp in seen:
             duplicates += 1
@@ -184,17 +186,10 @@ def validate_candle_series_integrity(candles: list[OHLCVCandle]) -> dict[str, An
             elif expected_step and step > expected_step * 2.5:
                 gaps += 1
         prev_ts = c.timestamp
-
-    return {
-        "valid": duplicates == 0,
-        "duplicates": duplicates,
-        "gaps": gaps,
-        "count": len(candles),
-    }
+    return {"valid": duplicates == 0, "duplicates": duplicates, "gaps": gaps, "count": len(candles)}
 
 
 def active_fx_sessions(now: datetime | None = None) -> list[str]:
-    """Return currently active major Forex sessions in UTC."""
     ref = now or datetime.now(UTC)
     hour = ref.hour
     sessions: list[str] = []

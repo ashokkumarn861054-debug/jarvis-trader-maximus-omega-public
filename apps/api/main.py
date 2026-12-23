@@ -12,7 +12,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
@@ -63,6 +63,7 @@ from services.monitoring.monitor import MonitoringService
 from services.news.intelligence import NewsAndEventService
 from services.ocr.extractor import ChartOCRExtractor
 from services.quantitative.advanced_indicators import compute_advanced_quant
+from services.quantitative.ml_regime import fit_and_predict_ml_regime
 from services.research.advanced_research import (
     optimize_forex_portfolio,
     run_monte_carlo_and_bootstrap,
@@ -70,6 +71,7 @@ from services.research.advanced_research import (
 from services.research.backtester import run_backtest
 from services.research.robustness import evaluate_strategy_robustness
 from services.risk.authority import IndependentRiskAuthority
+from services.vision.annotator import render_annotated_chart
 from services.vision.pipeline import VisionPipeline
 
 
@@ -612,6 +614,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             )
         return report.model_dump(mode="json")
+
+    @app.post("/api/v1/screenshots/annotate")
+    async def annotate_screenshot(
+        file: UploadFile = File(...),
+        _user: UserRecord = Depends(get_current_user),
+    ) -> Response:
+        raw = await file.read()
+        bgr, _quality = container.vision.validate_and_decode(raw)
+        enhanced = container.vision.normalize_and_enhance(bgr)
+        elements = container.vision.extract_visual_elements(enhanced)
+        png_bytes = render_annotated_chart(enhanced, elements)
+        return Response(content=png_bytes, media_type="image/png")
+
+    @app.post("/api/v1/quant/ml-regime")
+    def quant_ml_regime(req: MarketAnalysisRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        candles = container.market_data.get_ohlcv(req.instrument, req.timeframe, count=160, regime=req.regime)
+        return fit_and_predict_ml_regime(candles).model_dump(mode="json")
 
     @app.post("/api/v1/quant/advanced")
     def quant_advanced(req: MarketAnalysisRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:

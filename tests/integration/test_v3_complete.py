@@ -144,7 +144,7 @@ def test_v3_full_api_specialists_quant_news_keys_preferences_export_and_concurre
     client = TestClient(create_app(cfg))
 
     assert client.get("/api/v1/ready").json()["ready"] is True
-    assert client.get("/api/v1/health").json()["version"] == "3.0.0"
+    assert client.get("/api/v1/health").json()["version"] == cfg.version
 
     tok = client.post(
         "/api/v1/auth/register", json={"email": "v3@example.com", "password": "StrongPassword#300"}

@@ -20,7 +20,7 @@ class Settings:
 
     env: EnvironmentName = "development"
     app_name: str = "JARVIS TRADER — MAXIMUS OMEGA 3.0"
-    version: str = "3.0.0"
+    version: str = "3.1.0"
     host: str = "127.0.0.1"
     port: int = 8000
     database_url: str = "sqlite:///./data/jarvis.db"

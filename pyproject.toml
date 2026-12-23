@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jarvis-trader-maximus-omega"
-version = "3.0.0"
+version = "3.1.0"
 description = "JARVIS TRADER — MAXIMUS OMEGA 3.0: AI-native multimodal quantitative trading intelligence platform"
 readme = "README.md"
 requires-python = ">=3.11"
