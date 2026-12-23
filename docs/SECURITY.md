@@ -1,4 +1,4 @@
-# Security Architecture & Audit Report — JARVIS TRADER MAXIMUS OMEGA 4.2.0
+# Security Architecture & Audit Report — JARVIS TRADER MAXIMUS OMEGA 4.3.0
 
 ## 1. Cryptographic Controls (`core/security/crypto.py`)
 - **Password Hashing**: Argon2id (`time_cost=2`, `memory_cost=65536`, `parallelism=2`, 32-byte hash, 16-byte salt).

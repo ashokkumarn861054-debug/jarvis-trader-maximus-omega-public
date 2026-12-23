@@ -1,8 +1,8 @@
-# Deployment, Installation, Migration & Recovery Guide — v4.2.0
+# Deployment, Installation, Migration & Recovery Guide — v4.3.0
 
 ## 1. Local Installation & Startup
 ```bash
-git clone jarvis-trader-omega-4.2.0.bundle jarvis-trader-maximus-omega
+git clone jarvis-trader-omega-4.3.0.bundle jarvis-trader-maximus-omega
 cd jarvis-trader-maximus-omega
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
