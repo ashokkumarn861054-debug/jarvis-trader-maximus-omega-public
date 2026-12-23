@@ -41,3 +41,8 @@
 - Upgraded `.github/workflows/ci.yml` to install `hypothesis` & `pytest-cov` and run `ruff format --check`, `scripts/security_scan.py`, Alembic migrations, full `pytest --cov`, and `scripts/live_smoke_test.py`.
 - Added automated secret scanner (`scripts/security_scan.py`), paper accounting reconciliation tests, 9-tab workstation UI-to-API route contract tests, and SQLite SHA-256 backup/restore verification.
 - Published `PROJECT_COMPLETION_MATRIX.md` and `FINAL_PROJECT_COMPLETION_REPORT.md`.
+
+## [3.4.0] - 2026-12-23
+### Added
+- Automatic SL/TP trigger evaluation (`POST /api/v1/demo/orders/evaluate-triggers`) and Trade Journal entries (`POST /api/v1/demo/orders/{order_id}/journal`).
+- Concurrency stress & memory profiling benchmark (`scripts/stress_test.py`) + expanded edge-case & strategy branch coverage (`tests/unit/test_edge_coverage.py`).

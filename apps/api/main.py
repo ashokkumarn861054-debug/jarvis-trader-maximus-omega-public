@@ -1,4 +1,4 @@
-"""FastAPI application for JARVIS TRADER — MAXIMUS OMEGA 3.3.0."""
+"""FastAPI application for JARVIS TRADER — MAXIMUS OMEGA 3.4.0."""
 
 from __future__ import annotations
 
@@ -134,12 +134,16 @@ class PartialCloseRequest(BaseModel):
     close_lots: float = Field(gt=0.0, le=100.0)
 
 
+class JournalNoteRequest(BaseModel):
+    note: str = Field(min_length=1, max_length=1000)
+
+
 class NewsIngestRequest(BaseModel):
     items: list[dict[str, Any]]
 
 
 class AppContainer:
-    """Dependency injection container for all v3.3.0 domain services."""
+    """Dependency injection container for all v3.4.0 domain services."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -298,7 +302,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def serve_workstation() -> HTMLResponse:
         html_path = Path(__file__).resolve().parent.parent / "web" / "index.html"
         if not html_path.exists():
-            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 3.3.0 API Online</h1>")
+            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 3.4.0 API Online</h1>")
         return HTMLResponse(html_path.read_text(encoding="utf-8"))
 
     # --- Health, Readiness, Metrics, SBOM & Providers ---
@@ -806,6 +810,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         with container.db.session() as db:
             return container.demo_execution.partial_close_position(db, user.id, order_id, req.close_lots)
+
+    @app.post("/api/v1/demo/orders/{order_id}/journal")
+    def add_order_journal(
+        order_id: str, req: JournalNoteRequest, user: UserRecord = Depends(get_current_user)
+    ) -> dict[str, Any]:
+        with container.db.session() as db:
+            return container.demo_execution.add_journal_note(db, user.id, order_id, req.note)
+
+    @app.post("/api/v1/demo/orders/evaluate-triggers")
+    def evaluate_order_triggers(user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        with container.db.session() as db:
+            return container.demo_execution.evaluate_sl_tp_triggers(db, user.id)
 
     @app.get("/api/v1/demo/analytics")
     def demo_analytics(user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
