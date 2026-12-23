@@ -1,4 +1,4 @@
-"""FastAPI application for JARVIS TRADER — MAXIMUS OMEGA 4.1.0."""
+"""FastAPI application for JARVIS TRADER — MAXIMUS OMEGA 4.2.0."""
 
 from __future__ import annotations
 
@@ -72,6 +72,7 @@ from services.research.backtester import run_backtest
 from services.research.fundamentals import CurrencyMacroSnapshot, evaluate_fx_fundamentals
 from services.research.robustness import evaluate_strategy_robustness
 from services.research.strategy_registry import StrategyRegistry
+from services.research.stress_scenarios import run_portfolio_stress_scenarios
 from services.risk.authority import IndependentRiskAuthority
 from services.vision.annotator import render_annotated_chart
 from services.vision.pipeline import VisionPipeline
@@ -146,12 +147,19 @@ class FundamentalRequest(BaseModel):
     quote_macro: CurrencyMacroSnapshot
 
 
+class StressTestRequest(BaseModel):
+    instrument: str = "EURUSD"
+    timeframe: str = "H1"
+    position_lots: float = Field(default=0.25, gt=0.0, le=50.0)
+    account_equity: float = Field(default=10000.0, ge=100.0)
+
+
 class NewsIngestRequest(BaseModel):
     items: list[dict[str, Any]]
 
 
 class AppContainer:
-    """Dependency injection container for all v4.1.0 domain services."""
+    """Dependency injection container for all v4.2.0 domain services."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -311,7 +319,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def serve_workstation() -> HTMLResponse:
         html_path = Path(__file__).resolve().parent.parent / "web" / "index.html"
         if not html_path.exists():
-            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 4.1.0 API Online</h1>")
+            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 4.2.0 API Online</h1>")
         return HTMLResponse(html_path.read_text(encoding="utf-8"))
 
     # --- Health, Readiness, Metrics, SBOM & Providers ---
@@ -977,6 +985,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def compare_strategies(req: MarketAnalysisRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
         candles = container.market_data.get_ohlcv(req.instrument, req.timeframe, count=240, regime=req.regime)
         return container.strategy_registry.compare_all(req.instrument, req.timeframe, candles).model_dump(mode="json")
+
+    @app.post("/api/v1/research/stress-test")
+    def stress_test_scenarios(req: StressTestRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        candles = container.market_data.get_ohlcv(req.instrument, req.timeframe, count=120)
+        return run_portfolio_stress_scenarios(
+            req.instrument, candles, position_lots=req.position_lots, account_equity=req.account_equity
+        ).model_dump(mode="json")
 
     @app.post("/api/v1/research/fundamentals")
     def fundamentals(req: FundamentalRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
