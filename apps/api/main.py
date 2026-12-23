@@ -1,4 +1,4 @@
-"""FastAPI application for JARVIS TRADER — MAXIMUS OMEGA 4.0.0."""
+"""FastAPI application for JARVIS TRADER — MAXIMUS OMEGA 4.1.0."""
 
 from __future__ import annotations
 
@@ -151,7 +151,7 @@ class NewsIngestRequest(BaseModel):
 
 
 class AppContainer:
-    """Dependency injection container for all v4.0.0 domain services."""
+    """Dependency injection container for all v4.1.0 domain services."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -311,7 +311,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def serve_workstation() -> HTMLResponse:
         html_path = Path(__file__).resolve().parent.parent / "web" / "index.html"
         if not html_path.exists():
-            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 4.0.0 API Online</h1>")
+            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 4.1.0 API Online</h1>")
         return HTMLResponse(html_path.read_text(encoding="utf-8"))
 
     # --- Health, Readiness, Metrics, SBOM & Providers ---

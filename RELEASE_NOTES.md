@@ -1,4 +1,4 @@
-# Release Notes — JARVIS TRADER MAXIMUS OMEGA 4.0.0
+# Release Notes — JARVIS TRADER MAXIMUS OMEGA 4.1.0
 
 ## Highlights
 - **Complete Strategy Registry & Multi-Strategy Comparison (`services/research/strategy_registry.py`)**: Register, inspect (`GET /api/v1/strategies`), and run out-of-sample risk-adjusted comparisons (`POST /api/v1/strategies/compare`) across `ema_crossover`, `rsi_mean_reversion`, and `breakout_atr`.
