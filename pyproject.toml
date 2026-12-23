@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jarvis-trader-maximus-omega"
-version = "3.4.0"
+version = "3.5.0"
 description = "JARVIS TRADER — MAXIMUS OMEGA 3.2: AI-native multimodal quantitative trading intelligence platform"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -40,6 +40,10 @@ dev = [
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+filterwarnings = [
+    "ignore::DeprecationWarning:starlette.*",
+    "ignore::pytest.PytestRemovedIn10Warning",
+]
 
 [tool.ruff]
 line-length = 120
@@ -56,3 +60,6 @@ warn_unused_configs = true
 disallow_untyped_defs = true
 ignore_missing_imports = true
 exclude = ["tests/", "infrastructure/migrations/"]
+
+[tool.coverage.run]
+omit = ["infrastructure/migrations/*"]

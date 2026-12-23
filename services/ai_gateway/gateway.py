@@ -201,7 +201,7 @@ class AIGateway:
     """Routes AI synthesis tasks with fallback, circuit breaker, and daily budget tracking."""
 
     settings: Settings
-    prompt_version: str = "omega-3.4.0-narrative-v1"
+    prompt_version: str = "omega-3.5.0-narrative-v1"
     daily_spend_usd: float = 0.0
     total_tokens_used: int = 0
     _adapters: dict[str, AIProviderAdapter] = field(default_factory=dict)
