@@ -1,0 +1,37 @@
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      JARVIS_ENV: staging
+      JARVIS_DATABASE_URL: postgresql+psycopg://jarvis:${POSTGRES_PASSWORD:-change_me_local}@postgres:5432/jarvis
+      JARVIS_SECRET_KEY: ${JARVIS_SECRET_KEY:-replace_before_production_deployment_32chars_min}
+      JARVIS_LIVE_TRADING_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: jarvis
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local}
+      POSTGRES_DB: jarvis
+    volumes:
+      - jarvis_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jarvis"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+volumes:
+  jarvis_pgdata:

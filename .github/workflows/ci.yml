@@ -1,0 +1,26 @@
+name: JARVIS TRADER OMEGA 2.0 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Tesseract OCR & dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y tesseract-ocr libgl1 libglib2.0-0
+          pip install -r requirements.txt pytest ruff mypy
+      - name: Ruff lint
+        run: ruff check .
+      - name: Mypy strict type check
+        run: mypy core services adapters infrastructure apps
+      - name: Pytest full suite
+        run: pytest -v

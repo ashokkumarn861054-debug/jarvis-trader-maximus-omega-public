@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: jarvis-trader-maximus-omega
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/Dockerfile
+    plan: starter
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: JARVIS_ENV
+        value: production
+      - key: JARVIS_LIVE_TRADING_ENABLED
+        value: "false"
+      - key: JARVIS_SECRET_KEY
+        generateValue: true
+      - key: JARVIS_DATABASE_URL
+        fromDatabase:
+          name: jarvis-postgres
+          property: connectionString
+
+databases:
+  - name: jarvis-postgres
+    plan: starter
