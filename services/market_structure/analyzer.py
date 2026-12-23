@@ -27,9 +27,11 @@ def analyze_market_structure(
         h = candles[i].high
         low_val = candles[i].low
         if all(h >= candles[j].high for j in range(i - pivot_window, i + pivot_window + 1) if j != i):
-            swing_highs.append((i, round(h, 5)))
+            if not swing_highs or i - swing_highs[-1][0] > pivot_window:
+                swing_highs.append((i, round(h, 5)))
         if all(low_val <= candles[j].low for j in range(i - pivot_window, i + pivot_window + 1) if j != i):
-            swing_lows.append((i, round(low_val, 5)))
+            if not swing_lows or i - swing_lows[-1][0] > pivot_window:
+                swing_lows.append((i, round(low_val, 5)))
 
     sequence_labels: list[str] = []
     for k in range(1, len(swing_highs)):

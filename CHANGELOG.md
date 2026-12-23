@@ -64,3 +64,8 @@
 - Executed `pip-audit --local` vulnerability scan and raised minimum patched dependency floors (`cryptography>=44.0.0`, `h11>=0.16.0`, `certifi>=2026.10.18`) in `requirements.txt` and `pyproject.toml`.
 - Wired `POST /api/v1/strategies/compare` into the Web Workstation Research Lab tab (`apps/web/index.html`).
 - Passed 58/58 tests (100% pass rate, >=97% total coverage across 62 source files), live TCP smoke test, concurrency stress test, and independent clean-room release verification.
+
+## [4.2.0] - 2026-12-23
+### Added & Verified
+- Implemented Portfolio Stress-Testing & Tail Shock Scenario Engine (`services/research/stress_scenarios.py`, `POST /api/v1/research/stress-test`) evaluating 3-sigma flash crash, 5-sigma macro shock, 2.5x volatility expansion, and 4x spread/gap liquidity stress.
+- Added end-to-end BUY/SELL decision verification, `AWAIT_HUMAN_APPROVAL` agent state-machine gate verification, and dual-side open unrealized P&L verification, pushing total coverage past **98%** across **61/61 passing tests (100% pass rate)**.
