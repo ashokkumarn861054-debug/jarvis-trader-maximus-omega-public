@@ -1,20 +1,23 @@
-"""FastAPI v1 application for JARVIS TRADER — MAXIMUS OMEGA 2.0."""
+"""FastAPI v1/v2.1 application for JARVIS TRADER — MAXIMUS OMEGA 2.1."""
 
 from __future__ import annotations
 
+import importlib.metadata
+import time
 import uuid
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
 from adapters.forex.registry import list_all_instruments
 from core.configuration.settings import Settings
 from core.contracts.schemas import BacktestRequest, DemoOrderRequest
+from core.events.bus import EventBus
 from core.exceptions import (
     ImageValidationError,
     InsufficientDataError,
@@ -43,12 +46,18 @@ from infrastructure.database.models import (
     UserRecord,
 )
 from infrastructure.database.session import DatabaseManager
+from services.agents.orchestrator import AutonomousTradingAgent
 from services.ai_gateway.gateway import AIGateway
 from services.execution.demo_engine import DemoExecutionEngine
 from services.intelligence.engine import TradingIntelligenceEngine
+from services.intelligence.layered_engine import EightLayerIntelligenceEngine
 from services.market_data.service import MarketDataService
 from services.monitoring.monitor import MonitoringService
 from services.ocr.extractor import ChartOCRExtractor
+from services.research.advanced_research import (
+    optimize_forex_portfolio,
+    run_monte_carlo_and_bootstrap,
+)
 from services.research.backtester import run_backtest
 from services.risk.authority import IndependentRiskAuthority
 from services.vision.pipeline import VisionPipeline
@@ -75,11 +84,30 @@ class EmergencyStopRequest(BaseModel):
     active: bool
 
 
+class MonteCarloAPIRequest(BaseModel):
+    trade_returns_pct: list[float] = Field(min_length=5, max_length=2000)
+    initial_capital: float = Field(default=10000.0, ge=100.0)
+    simulations: int = Field(default=1000, ge=100, le=5000)
+    seed: int = 42
+
+
+class PortfolioOptRequest(BaseModel):
+    instruments: list[str] = Field(default_factory=lambda: ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD"])
+    timeframe: str = "H1"
+
+
+class AgentRunRequest(BaseModel):
+    instrument: str = "EURUSD"
+    timeframe: str = "H1"
+    requested_action: str = "PROPOSE_DEMO_ORDER"
+
+
 class AppContainer:
-    """Dependency injection container for all services."""
+    """Dependency injection container for all domain services."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+        self.event_bus = EventBus()
         self.db = DatabaseManager(settings.database_url)
         self.db.create_tables()
         self.rate_limiter = SlidingWindowRateLimiter(max_requests=settings.rate_limit_per_minute)
@@ -101,12 +129,24 @@ class AppContainer:
             ai_gateway=self.ai_gateway,
         )
         self.risk_authority = IndependentRiskAuthority()
+        self.layered_intelligence = EightLayerIntelligenceEngine(
+            market_data=self.market_data,
+            base_engine=self.intelligence,
+            risk_authority=self.risk_authority,
+            event_bus=self.event_bus,
+        )
+        self.agent = AutonomousTradingAgent(
+            layered_engine=self.layered_intelligence,
+            event_bus=self.event_bus,
+        )
         self.demo_execution = DemoExecutionEngine(
             db_manager=self.db,
             market_data=self.market_data,
             risk_authority=self.risk_authority,
         )
         self.monitoring = MonitoringService(db_manager=self.db, market_data=self.market_data)
+        self.request_count = 0
+        self.total_latency_ms = 0.0
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -115,7 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title=cfg.app_name,
-        version=cfg.version,
+        version="2.1.0",
         docs_url="/api/docs",
         redoc_url="/api/redoc",
     )
@@ -130,7 +170,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     @app.middleware("http")
-    async def security_and_rate_limit_middleware(request: Request, call_next: Any) -> Any:
+    async def security_tracing_and_rate_limit_middleware(request: Request, call_next: Any) -> Any:
+        trace_id = request.headers.get("X-Trace-ID") or uuid.uuid4().hex[:16]
+        t0 = time.perf_counter()
         client_key = request.client.host if request.client else "unknown"
         try:
             container.rate_limiter.check(client_key)
@@ -138,6 +180,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse(status_code=429, content={"error": exc.code, "detail": exc.message})
 
         response = await call_next(request)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        container.request_count += 1
+        container.total_latency_ms += elapsed_ms
+
+        response.headers["X-Trace-ID"] = trace_id
+        response.headers["X-Response-Time-Ms"] = f"{elapsed_ms:.2f}"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -151,8 +199,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(JarvisError)
     async def jarvis_error_handler(_request: Request, exc: JarvisError) -> JSONResponse:
         status_map: dict[type[JarvisError], int] = {
-            SecurityError: 401,
             LiveTradingDisabledError: 403,
+            SecurityError: 401,
             ImageValidationError: 400,
             InsufficientDataError: 422,
             StaleMarketDataError: 409,
@@ -187,10 +235,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def serve_workstation() -> HTMLResponse:
         html_path = Path(__file__).resolve().parent.parent / "web" / "index.html"
         if not html_path.exists():
-            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 2.0 API Online</h1>")
+            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 2.1 API Online</h1>")
         return HTMLResponse(html_path.read_text(encoding="utf-8"))
 
-    # --- Health & Providers ---
+    # --- Health, Metrics, SBOM & Providers ---
     @app.get("/api/v1/health")
     def health() -> dict[str, Any]:
         with container.db.session() as db:
@@ -198,12 +246,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "status": "ok" if chain_ok else "degraded",
             "app": cfg.app_name,
-            "version": cfg.version,
+            "version": "2.1.0",
             "env": cfg.env,
             "live_trading_enabled": False,
             "audit_chain_valid": chain_ok,
             "audit_events": audit_count,
+            "event_bus_handler_errors": container.event_bus.handler_errors,
             "market_data": container.market_data.provider_health(),
+        }
+
+    @app.get("/api/v1/metrics", response_class=PlainTextResponse)
+    def prometheus_metrics() -> str:
+        avg_ms = container.total_latency_ms / max(container.request_count, 1)
+        return (
+            f"jarvis_http_requests_total {container.request_count}\n"
+            f"jarvis_http_latency_avg_ms {avg_ms:.3f}\n"
+            f"jarvis_semantic_cache_hits_total {container.layered_intelligence.cache.hits}\n"
+            f"jarvis_semantic_cache_misses_total {container.layered_intelligence.cache.misses}\n"
+            f"jarvis_event_bus_handler_errors_total {container.event_bus.handler_errors}\n"
+            f"jarvis_live_trading_enabled 0\n"
+        )
+
+    @app.get("/api/v1/security/sbom")
+    def generate_sbom(_user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        components = []
+        for dist in sorted(importlib.metadata.distributions(), key=lambda d: d.metadata["Name"].lower()):
+            components.append(
+                {
+                    "type": "library",
+                    "name": dist.metadata["Name"],
+                    "version": dist.version,
+                }
+            )
+        return {
+            "bomFormat": "CycloneDX-Lite",
+            "specVersion": "1.5",
+            "componentCount": len(components),
+            "components": components[:100],
         }
 
     @app.get("/api/v1/providers")
@@ -281,7 +360,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             container.db.append_audit_event(db, "USER_ACCOUNT_DELETED", user.id, {})
         return {"status": "deleted", "user_id": user.id}
 
-    # --- Screenshot Intelligence & Trade Analysis ---
+    # --- Screenshot Intelligence, 8-Layer Intelligence & Autonomous Agent ---
     @app.post("/api/v1/screenshots/analyze")
     async def analyze_screenshot(
         file: UploadFile = File(...),
@@ -357,6 +436,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return report.model_dump(mode="json")
 
+    @app.post("/api/v1/intelligence/layered")
+    def layered_intelligence(
+        req: MarketAnalysisRequest,
+        _user: UserRecord = Depends(get_current_user),
+    ) -> dict[str, Any]:
+        res = container.layered_intelligence.analyze(
+            instrument=req.instrument,
+            timeframe=req.timeframe,
+            regime_hint=req.regime,
+        )
+        return res.model_dump(mode="json")
+
+    @app.post("/api/v1/agent/run")
+    def run_agent(
+        req: AgentRunRequest,
+        user: UserRecord = Depends(get_current_user),
+    ) -> dict[str, Any]:
+        res = container.agent.run_workflow(
+            instrument=req.instrument,
+            timeframe=req.timeframe,
+            requested_action=req.requested_action,
+        )
+        with container.db.session() as db:
+            container.db.append_audit_event(
+                db,
+                "AGENT_WORKFLOW_RUN",
+                user.id,
+                {"run_id": res.run_id, "final_state": res.final_state.value, "decision": res.decision},
+            )
+        return res.model_dump(mode="json")
+
     @app.get("/api/v1/analyses")
     def list_analyses(user: UserRecord = Depends(get_current_user)) -> list[dict[str, Any]]:
         with container.db.session() as db:
@@ -372,7 +482,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             return [r.report_json for r in rows]
 
-    # --- Market Data ---
+    # --- Market Data & WebSocket Stream ---
     @app.get("/api/v1/markets/instruments")
     def instruments() -> list[dict[str, Any]]:
         return [
@@ -397,6 +507,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> list[dict[str, Any]]:
         candles = container.market_data.get_ohlcv(instrument, timeframe=timeframe, count=count, regime=regime)
         return [c.model_dump(mode="json") for c in candles]
+
+    @app.websocket("/api/v1/ws/stream/{instrument}")
+    async def ws_quote_stream(websocket: WebSocket, instrument: str) -> None:
+        await websocket.accept()
+        try:
+            q = container.market_data.get_quote(instrument)
+            await websocket.send_json({"type": "quote", "data": q.model_dump(mode="json")})
+        except Exception as exc:
+            await websocket.send_json({"type": "error", "detail": str(exc)})
+        finally:
+            await websocket.close()
 
     # --- Demo Trading & Risk Authority ---
     @app.get("/api/v1/demo/portfolio")
@@ -425,11 +546,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def close_demo_order(order_id: str, user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
         with container.db.session() as db:
             order = container.demo_execution.close_position(db, user.id, order_id)
-            return {
-                "order_id": order.id,
-                "status": order.status,
-                "realized_pnl": order.realized_pnl,
-            }
+            return {"order_id": order.id, "status": order.status, "realized_pnl": order.realized_pnl}
 
     @app.get("/api/v1/demo/orders")
     def list_demo_orders(user: UserRecord = Depends(get_current_user)) -> list[dict[str, Any]]:
@@ -534,12 +651,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 for n in rows
             ]
 
-    # --- Backtesting & Strategy Research ---
+    # --- Backtesting, Monte Carlo & Portfolio Optimization ---
     @app.post("/api/v1/research/backtest")
     def backtest(req: BacktestRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
         candles = container.market_data.get_ohlcv(req.instrument, req.timeframe, count=360)
-        report = run_backtest(req, candles)
-        return report.model_dump(mode="json")
+        return run_backtest(req, candles).model_dump(mode="json")
+
+    @app.post("/api/v1/research/monte-carlo")
+    def monte_carlo(req: MonteCarloAPIRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        return run_monte_carlo_and_bootstrap(
+            req.trade_returns_pct,
+            initial_capital=req.initial_capital,
+            simulations=req.simulations,
+            seed=req.seed,
+        ).model_dump(mode="json")
+
+    @app.post("/api/v1/research/portfolio-optimize")
+    def portfolio_optimize(req: PortfolioOptRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        series = {
+            sym.upper(): container.market_data.get_ohlcv(sym.upper(), req.timeframe, count=160)
+            for sym in req.instruments
+        }
+        return optimize_forex_portfolio(series).model_dump(mode="json")
 
     return app
 

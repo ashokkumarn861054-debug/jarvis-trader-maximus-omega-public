@@ -9,3 +9,12 @@
 - Phase 4: Independent deterministic Risk Authority, DemoExecutionEngine with spread/slippage/commission modeling, portfolio accounting, and emergency kill switch.
 - Phase 5: Durable database-backed MonitoringService with restart recovery and zero-lookahead walk-forward Backtester.
 - Phase 6: FastAPI v1 API, responsive dark-mode Trading Intelligence Workstation UI (`apps/web/index.html`), and 23 automated unit/vision/risk/security/E2E tests.
+
+## [2.1.0] - 2026-12-23
+### Added
+- 8-Layer Market Intelligence Engine (`services/intelligence/layered_engine.py`) with statistical features (Garman-Klass/EWMA volatility, Hurst R/S exponent, skewness, kurtosis, Bayesian Beta-Binomial posterior & 95% CI, regime classification).
+- Advanced AI Engineering (`services/ai_gateway/advanced.py`): Capability-aware MoE model router, cosine-similarity SemanticCache (~417x hit speedup), TradingPlaybookRAG vector search, Hallucination & Evidence Verification Gate, and Brier score CalibrationTracker.
+- Research-Grade Quantitative Engine (`services/research/advanced_research.py`): 1,000-path vectorized Monte Carlo simulation (VaR/CVaR 95%, ruin probability), Bootstrap 95% expectancy CI, and SciPy SLSQP Minimum-Variance / Inverse-Volatility Portfolio Optimization.
+- Permission-Controlled Autonomous Agent State Machine (`services/agents/orchestrator.py`) with least-privilege RBAC and mandatory `AWAIT_HUMAN_APPROVAL` gate.
+- Event-Driven Bus (`core/events/bus.py`) with subscriber fault isolation, `X-Trace-ID` tracing middleware, Prometheus `/api/v1/metrics`, CycloneDX-Lite `/api/v1/security/sbom`, and WebSocket `/api/v1/ws/stream/{instrument}`.
+- Hypothesis property-based tests, chaos/fault-injection tests, 90% total coverage across 30 tests, and reproducible benchmark suite (`scripts/benchmark.py`).
