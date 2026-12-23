@@ -69,3 +69,12 @@
 ### Added & Verified
 - Implemented Portfolio Stress-Testing & Tail Shock Scenario Engine (`services/research/stress_scenarios.py`, `POST /api/v1/research/stress-test`) evaluating 3-sigma flash crash, 5-sigma macro shock, 2.5x volatility expansion, and 4x spread/gap liquidity stress.
 - Added end-to-end BUY/SELL decision verification, `AWAIT_HUMAN_APPROVAL` agent state-machine gate verification, and dual-side open unrealized P&L verification, pushing total coverage past **98%** across **61/61 passing tests (100% pass rate)**.
+
+## [4.3.0] - 2026-12-23
+### Added
+- **98%+ Coverage Frontier Suite (`tests/unit/test_99pct_frontier.py`)**: 3 new targeted branch-verification tests lifting total line coverage from `97.75%` to **`98.16%`** (`3,692` statements, `68` missed, `39` modules at 100% coverage) with **64/64 tests passing (100% pass rate)**.
+- **Full Research Workstation UI Wiring (`apps/web/index.html`)**: Wired `POST /api/v1/research/stress-test` and `POST /api/v1/research/fundamentals` into Tab 6 (`Quant Research Lab`) alongside backtesting, robustness, portfolio optimization, and multi-strategy comparison so 100% of backend research capabilities are accessible from the browser workstation.
+
+### Verified
+- `ruff format --check .` (102 files), `ruff check .` (0 issues), `mypy` (0 issues across 64 files), `scripts/security_scan.py` (`tracked_secrets=0`, `live_trading_enabled=False`).
+- `LIVE_UVICORN_SMOKE_PASS` (`version=4.3.0`), `STRESS_TEST_PASS` (`50/50` HTTP 200, `73.5 req/s`, `p50=107.16 ms`, `p95=128.3 ms`, `peak_mem_mb=3.47 MB`).

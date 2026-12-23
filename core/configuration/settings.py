@@ -1,4 +1,4 @@
-"""Environment-aware configuration for JARVIS TRADER — MAXIMUS OMEGA 4.2.0."""
+"""Environment-aware configuration for JARVIS TRADER — MAXIMUS OMEGA 4.3.0."""
 
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ class Settings:
     """Validated application settings with fail-closed live-trading protection."""
 
     env: EnvironmentName = "development"
-    app_name: str = "JARVIS TRADER — MAXIMUS OMEGA 4.2"
-    version: str = "4.2.0"
+    app_name: str = "JARVIS TRADER — MAXIMUS OMEGA 4.3"
+    version: str = "4.3.0"
     host: str = "127.0.0.1"
     port: int = 8000
     database_url: str = "sqlite:///./data/jarvis.db"
@@ -93,7 +93,7 @@ class Settings:
 
         return cls(
             env=env,
-            app_name=os.getenv("JARVIS_APP_NAME", "JARVIS TRADER — MAXIMUS OMEGA 4.2"),
+            app_name=os.getenv("JARVIS_APP_NAME", "JARVIS TRADER — MAXIMUS OMEGA 4.3"),
             host=os.getenv("JARVIS_HOST", "127.0.0.1"),
             port=int(os.getenv("JARVIS_PORT", "8000")),
             database_url=os.getenv("JARVIS_DATABASE_URL", "sqlite:///./data/jarvis.db"),

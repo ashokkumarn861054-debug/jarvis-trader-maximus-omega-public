@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JARVIS TRADER — MAXIMUS OMEGA 4.2.0</title>
+  <title>JARVIS TRADER — MAXIMUS OMEGA 4.3.0</title>
   <style>
     :root { --bg:#0b0f17; --panel:#131a27; --panel2:#1a2334; --border:#263248; --text:#e6edf7; --muted:#8b9bb4; --accent:#38bdf8; --green:#22c55e; --red:#ef4444; --amber:#f59e0b; }
     * { box-sizing:border-box; }
@@ -39,7 +39,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><span>JARVIS TRADER — MAXIMUS OMEGA 4.2</span><span class="badge">PAPER ONLY · LIVE LOCKED OFF</span></div>
+  <div class="brand"><span>JARVIS TRADER — MAXIMUS OMEGA 4.3</span><span class="badge">PAPER ONLY · LIVE LOCKED OFF</span></div>
   <div class="row"><span id="authStatus" class="muted">Not signed in</span><a href="/api/docs" target="_blank" style="color:var(--accent);font-size:12px">OpenAPI Docs</a></div>
 </header>
 <div class="layout">
@@ -137,14 +137,14 @@
     </section>
 
     <section id="tab-research" class="section">
-      <h2>Quantitative Research Lab (Backtest, Robustness, Monte Carlo & Portfolio Opt)</h2>
+      <h2>Quantitative Research Lab (Backtest, Robustness, Stress Scenarios, Fundamentals & Portfolio Opt)</h2>
       <div class="card">
         <div class="row">
           <input id="btInst" value="EURUSD" style="max-width:130px"/>
           <select id="btStrat" style="max-width:180px"><option value="ema_crossover">EMA Crossover</option><option value="rsi_mean_reversion">RSI Mean Reversion</option><option value="breakout_atr">ATR Breakout</option></select>
-          <button class="primary" onclick="runFullResearch()">Run Backtest + Robustness + Portfolio Opt</button>
+          <button class="primary" onclick="runFullResearch()">Run Full Quant Research Suite</button>
         </div>
-        <pre id="researchOut">Run research to inspect OOS metrics, sensitivity grid, overfitting flag, risk-of-ruin, and min-var weights.</pre>
+        <pre id="researchOut">Run research to inspect OOS metrics, sensitivity grid, overfitting flag, risk-of-ruin, min-var weights, tail stress scenarios, and FX macro fundamentals.</pre>
       </div>
     </section>
 
@@ -257,14 +257,17 @@ async function loadAnalytics(){
   demoOut.textContent = JSON.stringify({portfolio:p, analytics:a, orders:o, live_readiness:lr}, null, 2);
 }
 async function runFullResearch(){
-  const inst=btInst.value, strat=btStrat.value;
-  const [bt, rob, po, cmp] = await Promise.all([
+  const inst=btInst.value.toUpperCase(), strat=btStrat.value;
+  const base=inst.slice(0,3)||'EUR', quote=inst.slice(3,6)||'USD';
+  const [bt, rob, po, cmp, stress, fund] = await Promise.all([
     fetch('/api/v1/research/backtest',{method:'POST',headers:hdr(),body:JSON.stringify({instrument:inst,strategy:strat})}).then(r=>r.json()),
     fetch('/api/v1/research/robustness',{method:'POST',headers:hdr(),body:JSON.stringify({instrument:inst,strategy:strat})}).then(r=>r.json()),
     fetch('/api/v1/research/portfolio-optimize',{method:'POST',headers:hdr(),body:JSON.stringify({instruments:['EURUSD','GBPUSD','USDJPY','AUDUSD']})}).then(r=>r.json()),
-    fetch('/api/v1/strategies/compare',{method:'POST',headers:hdr(),body:JSON.stringify({instrument:inst,timeframe:'H1'})}).then(r=>r.json())
+    fetch('/api/v1/strategies/compare',{method:'POST',headers:hdr(),body:JSON.stringify({instrument:inst,timeframe:'H1'})}).then(r=>r.json()),
+    fetch('/api/v1/research/stress-test',{method:'POST',headers:hdr(),body:JSON.stringify({instrument:inst,timeframe:'H1',position_lots:0.25,account_equity:10000})}).then(r=>r.json()),
+    fetch('/api/v1/research/fundamentals',{method:'POST',headers:hdr(),body:JSON.stringify({instrument:inst,base_macro:{currency:base,policy_rate_pct:3.25,cpi_yoy_pct:2.3,gdp_yoy_pct:1.1,provenance:'demo_fixture'},quote_macro:{currency:quote,policy_rate_pct:4.50,cpi_yoy_pct:2.7,gdp_yoy_pct:2.2,provenance:'demo_fixture'}})}).then(r=>r.json())
   ]);
-  researchOut.textContent = JSON.stringify({backtest:bt, robustness:rob, portfolio_optimization:po, strategy_comparison:cmp}, null, 2);
+  researchOut.textContent = JSON.stringify({backtest:bt, robustness:rob, portfolio_optimization:po, strategy_comparison:cmp, stress_scenarios:stress, fx_fundamentals:fund}, null, 2);
 }
 async function createMonitor(){ await fetch('/api/v1/monitors',{method:'POST',headers:hdr(),body:JSON.stringify({instrument:monInst.value,condition_type:monCond.value,target_price:parseFloat(monTarget.value)})}); evaluateMonitors(); }
 async function evaluateMonitors(){ await fetch('/api/v1/monitors/evaluate',{method:'POST',headers:hdr()}); const [m,n] = await Promise.all([fetch('/api/v1/monitors',{headers:hdr()}).then(r=>r.json()), fetch('/api/v1/notifications',{headers:hdr()}).then(r=>r.json())]); monOut.textContent=JSON.stringify({monitors:m,notifications:n},null,2); }

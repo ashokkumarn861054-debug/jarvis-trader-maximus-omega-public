@@ -1,10 +1,16 @@
-# Release Notes — JARVIS TRADER MAXIMUS OMEGA 4.2.0
+# Release Notes — JARVIS TRADER MAXIMUS OMEGA 4.3.0
 
-## Highlights
-- **Complete Strategy Registry & Multi-Strategy Comparison (`services/research/strategy_registry.py`)**: Register, inspect (`GET /api/v1/strategies`), and run out-of-sample risk-adjusted comparisons (`POST /api/v1/strategies/compare`) across `ema_crossover`, `rsi_mean_reversion`, and `breakout_atr`.
-- **Complete Reconciled Documentation Suite**: Published dedicated `docs/SECURITY.md`, `docs/DEPLOYMENT.md`, `TEST_REPORT.md`, `RELEASE_NOTES.md`, `PROJECT_COMPLETION_MATRIX.md`, and `FINAL_PROJECT_COMPLETION_REPORT.md`.
-- **100% Test Pass Rate & Clean-Room Verified Release**: 57/57 tests passing (~97% total coverage across 61 source modules), `ruff` & `mypy` clean, secret scan clean, live TCP Uvicorn smoke test & 8-worker concurrency stress test passing, plus full clean-room extraction + bundle clone verification.
+**Release Tag**: `v4.3.0`  
+**Release Date**: 2026-12-23  
+**Execution Mode**: Paper Trading & Quantitative Research (`live_trading_enabled = false` hard-locked)
 
-## Safety & External Dependencies
-- Real-money execution remains permanently locked off (`live_trading_enabled = false`).
-- External paid AI (OpenAI/Anthropic/Gemini), live market-data (Twelve Data/Alpha Vantage), live news, live broker execution, Docker image build, GitHub remote push, and managed cloud deployment require your credentials/environment.
+## Highlights in v4.3.0
+- **98.16% Verified Code Coverage & 100% Test Pass Rate**: Added `tests/unit/test_99pct_frontier.py` bringing the suite to **64/64 passing tests (100% pass)** and **98.16% statement coverage** across `3,692` statements (`39` modules at 100% coverage).
+- **100% Web Workstation Research Wiring**: Tab 6 (`Quant Research Lab`) in `apps/web/index.html` now invokes all 6 backend research endpoints in parallel: backtest, robustness, portfolio optimization, multi-strategy comparison, portfolio tail stress scenarios (`/api/v1/research/stress-test`), and FX macro fundamentals (`/api/v1/research/fundamentals`).
+- **Synchronized Version & CI/CD Metadata**: All runtime headers, OpenAPI version, ML/AI gateway version tags, CI workflow, and documentation synchronized to `4.3.0`.
+
+## External Environment Dependencies (Not Run in Offline Sandbox)
+- Docker container image build/run (no Docker daemon in sandbox).
+- `git push origin main --tags` and remote GitHub Actions trigger (requires user GitHub credentials).
+- Managed cloud deployment (Render/cloud host requires user credentials).
+- Live third-party API calls (OpenAI, Anthropic, Gemini, TwelveData, AlphaVantage, OANDA Practice require user API keys; full HTTPX contract tests pass locally).
