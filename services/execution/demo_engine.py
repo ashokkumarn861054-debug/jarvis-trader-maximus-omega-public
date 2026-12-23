@@ -363,3 +363,51 @@ class DemoExecutionEngine:
             "max_drawdown_pct": round(max_dd * 100.0, 2),
             "equity_curve": curve,
         }
+
+    def add_journal_note(self, db: Session, user_id: str, order_id: str, note: str) -> dict[str, Any]:
+        order = db.execute(
+            select(DemoOrderRecord).where(
+                DemoOrderRecord.id == order_id,
+                DemoOrderRecord.user_id == user_id,
+            )
+        ).scalar_one_or_none()
+        if order is None:
+            raise RiskRejectionError(f"Demo order '{order_id}' not found.")
+        self.db_manager.append_audit_event(
+            db, "TRADE_JOURNAL_ENTRY", user_id, {"order_id": order.id, "note": note[:1000]}
+        )
+        return {"order_id": order.id, "journal_saved": True, "note": note[:1000]}
+
+    def evaluate_sl_tp_triggers(self, db: Session, user_id: str) -> dict[str, Any]:
+        """Automatically close open paper positions whose live quote crossed SL or TP."""
+        open_orders = (
+            db.execute(
+                select(DemoOrderRecord).where(
+                    DemoOrderRecord.user_id == user_id,
+                    DemoOrderRecord.status == OrderStatus.FILLED.value,
+                )
+            )
+            .scalars()
+            .all()
+        )
+        closed_ids: list[str] = []
+        for order in open_orders:
+            q = self.market_data.get_quote(order.instrument, require_fresh=False)
+            if q.is_stale:
+                continue
+            mark = q.bid if order.side == OrderSide.BUY.value else q.ask
+            hit = False
+            if order.side == OrderSide.BUY.value:
+                if (order.stop_loss is not None and mark <= order.stop_loss) or (
+                    order.take_profit is not None and mark >= order.take_profit
+                ):
+                    hit = True
+            else:
+                if (order.stop_loss is not None and mark >= order.stop_loss) or (
+                    order.take_profit is not None and mark <= order.take_profit
+                ):
+                    hit = True
+            if hit:
+                self.close_position(db, user_id, order.id)
+                closed_ids.append(order.id)
+        return {"closed_count": len(closed_ids), "closed_order_ids": closed_ids}

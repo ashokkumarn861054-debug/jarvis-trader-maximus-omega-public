@@ -13,7 +13,7 @@ from services.quantitative.indicators import candles_to_dataframe, compute_ema, 
 
 class MLRegimePrediction(BaseModel):
     model_name: str = "l2_logistic_walk_forward_v2"
-    model_version: str = "3.3.0"
+    model_version: str = "3.4.0"
     training_samples: int
     validation_samples: int
     test_samples: int
