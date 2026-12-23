@@ -27,3 +27,10 @@
 - Implemented external market-data adapters (`TwelveDataAdapter`, `AlphaVantageAdapter`) with circuit breakers, candle integrity checks, and FX session awareness.
 - Expanded quantitative indicators with WMA, ADX, VWAP, Fibonacci levels, Order Blocks, return anomaly detection, and multi-timeframe confluence.
 - Implemented News & Event Intelligence (`services/news/intelligence.py`), Strategy Robustness (`services/research/robustness.py`), 10-Specialist Autonomous Agent Orchestrator (`services/agents/specialists.py`), expanded Risk Authority (max drawdown, leverage, concentration, trade frequency), fail-closed Live Execution Boundary, API key management, user preferences, history export, and `/api/v1/ready`.
+
+## [3.2.0] - 2026-12-23
+### Added
+- Paper Trading completion: configurable starting balance (`POST /api/v1/demo/account/reset`), partial closes (`POST /api/v1/demo/orders/{id}/partial-close`), live unrealized P&L, equity curve, win rate, profit factor, and max drawdown (`GET /api/v1/demo/analytics`).
+- ML Regime Classifier v2 (`services/quantitative/ml_regime.py`): strict 3-way temporal train/val/test split, majority & persistence baseline comparisons, test Precision/Recall/F1, and feature-shift drift detection.
+- Provider Diagnostics endpoint (`GET /api/v1/providers/diagnostics`) classifying all adapters into `CONNECTED`, `DISCONNECTED`, `INVALID_CREDENTIALS`, `RATE_LIMITED`, `DEGRADED`, or `DEMO_MODE`.
+- Complete v3.2 Trading Intelligence Workstation UI (`apps/web/index.html`) wiring all 9 workstation views directly to live backend APIs with zero decorative controls.

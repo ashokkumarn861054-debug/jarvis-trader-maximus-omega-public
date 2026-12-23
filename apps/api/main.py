@@ -126,6 +126,14 @@ class PreferencesUpdateRequest(BaseModel):
     watchlist: list[str] = Field(default_factory=lambda: ["EURUSD", "GBPUSD", "USDJPY"])
 
 
+class AccountResetRequest(BaseModel):
+    starting_balance: float = Field(ge=100.0, le=10_000_000.0)
+
+
+class PartialCloseRequest(BaseModel):
+    close_lots: float = Field(gt=0.0, le=100.0)
+
+
 class NewsIngestRequest(BaseModel):
     items: list[dict[str, Any]]
 
@@ -340,6 +348,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "componentCount": len(components),
             "components": components[:100],
         }
+
+    @app.get("/api/v1/providers/diagnostics")
+    def provider_diagnostics(_user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        entries: list[dict[str, Any]] = [
+            {
+                "name": "deterministic_forex_fixture",
+                "category": "market_data",
+                "state": "DEMO_MODE",
+                "detail": "Synthetic reproducible Forex fixture active (not live broker feed).",
+            },
+            {
+                "name": "twelve_data",
+                "category": "market_data",
+                "state": "DEGRADED"
+                if container.market_data.twelve_data.breaker.is_open()
+                else ("CONNECTED" if container.market_data.twelve_data.is_configured() else "DISCONNECTED"),
+                "detail": "Requires JARVIS_TWELVE_DATA_API_KEY.",
+            },
+            {
+                "name": "alpha_vantage",
+                "category": "market_data",
+                "state": "DEGRADED"
+                if container.market_data.alpha_vantage.breaker.is_open()
+                else ("CONNECTED" if container.market_data.alpha_vantage.is_configured() else "DISCONNECTED"),
+                "detail": "Requires JARVIS_ALPHA_VANTAGE_API_KEY.",
+            },
+            {
+                "name": "paper_broker_simulator",
+                "category": "execution",
+                "state": "DEMO_MODE",
+                "detail": "Real-money live trading permanently disabled (live_trading_enabled=False).",
+            },
+        ]
+        for ai in container.ai_gateway.provider_status():
+            state = "DEGRADED" if ai["circuit_open"] else ("CONNECTED" if ai["configured"] else "DISCONNECTED")
+            if ai["provider"] == "deterministic_local":
+                state = "DEMO_MODE"
+            entries.append(
+                {
+                    "name": ai["provider"],
+                    "category": "ai_reasoning",
+                    "state": state,
+                    "detail": f"model={ai['model']}",
+                }
+            )
+        return {"live_trading_enabled": False, "providers": entries}
 
     @app.get("/api/v1/providers")
     def providers(_user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
@@ -740,6 +794,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await websocket.close()
 
     # --- Demo Trading & Risk Authority ---
+    @app.post("/api/v1/demo/account/reset")
+    def reset_demo_account(req: AccountResetRequest, user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        with container.db.session() as db:
+            acct = container.demo_execution.reset_account_balance(db, user.id, req.starting_balance)
+            return {"account_id": acct.id, "balance": acct.balance, "equity": acct.equity}
+
+    @app.post("/api/v1/demo/orders/{order_id}/partial-close")
+    def partial_close_demo_order(
+        order_id: str, req: PartialCloseRequest, user: UserRecord = Depends(get_current_user)
+    ) -> dict[str, Any]:
+        with container.db.session() as db:
+            return container.demo_execution.partial_close_position(db, user.id, order_id, req.close_lots)
+
+    @app.get("/api/v1/demo/analytics")
+    def demo_analytics(user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        with container.db.session() as db:
+            return container.demo_execution.performance_analytics(db, user.id)
+
     @app.get("/api/v1/demo/portfolio")
     def demo_portfolio(user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
         with container.db.session() as db:

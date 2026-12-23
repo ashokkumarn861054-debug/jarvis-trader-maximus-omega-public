@@ -1,7 +1,8 @@
-"""Demo-only paper execution engine with cost modeling, portfolio reconciliation, and audit trail."""
+"""Demo-only paper execution engine v3.2: configurable balance, partial closes, analytics, equity curve & journal."""
 
 from __future__ import annotations
 
+import contextlib
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -51,6 +52,19 @@ class DemoExecutionEngine:
             db.flush()
         return acct
 
+    def reset_account_balance(self, db: Session, user_id: str, starting_balance: float) -> DemoAccountRecord:
+        if starting_balance < 100.0 or starting_balance > 10_000_000.0:
+            raise RiskRejectionError("Starting demo balance must be between $100 and $10,000,000.")
+        acct = self.get_or_create_account(db, user_id)
+        acct.balance = round(starting_balance, 2)
+        acct.equity = round(starting_balance, 2)
+        acct.daily_realized_pnl = 0.0
+        acct.updated_at = datetime.now(UTC)
+        self.db_manager.append_audit_event(
+            db, "DEMO_ACCOUNT_RESET", user_id, {"account_id": acct.id, "starting_balance": acct.balance}
+        )
+        return acct
+
     def set_emergency_stop(self, db: Session, user_id: str, active: bool) -> DemoAccountRecord:
         acct = self.get_or_create_account(db, user_id)
         acct.emergency_stop = active
@@ -88,6 +102,7 @@ class DemoExecutionEngine:
             account_equity=acct.equity,
             daily_realized_pnl=acct.daily_realized_pnl,
             open_positions_count=len(open_orders),
+            open_instruments=[o.instrument for o in open_orders],
             current_exposure_lots=current_exposure,
             emergency_stop_active=acct.emergency_stop,
             is_duplicate_key=existing_dup is not None,
@@ -171,6 +186,54 @@ class DemoExecutionEngine:
         )
         return order, decision
 
+    def partial_close_position(self, db: Session, user_id: str, order_id: str, close_lots: float) -> dict[str, Any]:
+        """Partially close an open paper position and book realized P&L for the closed slice."""
+        order = db.execute(
+            select(DemoOrderRecord).where(
+                DemoOrderRecord.id == order_id,
+                DemoOrderRecord.user_id == user_id,
+                DemoOrderRecord.status == OrderStatus.FILLED.value,
+            )
+        ).scalar_one_or_none()
+        if order is None:
+            raise RiskRejectionError(f"Open demo position '{order_id}' not found.")
+        if close_lots <= 0.0 or close_lots >= order.quantity_lots:
+            raise RiskRejectionError("close_lots must be strictly between 0 and current open lots.")
+
+        quote = self.market_data.get_quote(order.instrument, require_fresh=True)
+        spec = FOREX_INSTRUMENTS[order.instrument]
+        close_price = quote.bid if order.side == OrderSide.BUY.value else quote.ask
+        fill_p = order.fill_price or order.requested_price
+        pips = (close_price - fill_p) / spec.pip_size
+        if order.side == OrderSide.SELL.value:
+            pips = -pips
+        pip_val = 10.0 if spec.quote_currency == "USD" else 9.0
+        slice_comm = round(self.commission_per_lot * close_lots, 2)
+        net_pnl = round(pips * pip_val * close_lots - slice_comm, 2)
+
+        order.quantity_lots = round(order.quantity_lots - close_lots, 2)
+        order.realized_pnl = round((order.realized_pnl or 0.0) + net_pnl, 2)
+
+        acct = self.get_or_create_account(db, user_id)
+        acct.balance = round(acct.balance + net_pnl, 2)
+        acct.equity = acct.balance
+        acct.daily_realized_pnl = round(acct.daily_realized_pnl + net_pnl, 2)
+        acct.updated_at = datetime.now(UTC)
+
+        self.db_manager.append_audit_event(
+            db,
+            "DEMO_POSITION_PARTIAL_CLOSED",
+            user_id,
+            {"order_id": order.id, "closed_lots": close_lots, "remaining_lots": order.quantity_lots, "pnl": net_pnl},
+        )
+        return {
+            "order_id": order.id,
+            "closed_lots": close_lots,
+            "remaining_lots": order.quantity_lots,
+            "slice_realized_pnl": net_pnl,
+            "balance": acct.balance,
+        }
+
     def close_position(self, db: Session, user_id: str, order_id: str) -> DemoOrderRecord:
         order = db.execute(
             select(DemoOrderRecord).where(
@@ -194,7 +257,7 @@ class DemoExecutionEngine:
         net_pnl = round(gross_pnl - order.commission_cost, 2)
 
         order.status = OrderStatus.CLOSED.value
-        order.realized_pnl = net_pnl
+        order.realized_pnl = round((order.realized_pnl or 0.0) + net_pnl, 2)
         order.closed_at = datetime.now(UTC)
 
         acct = self.get_or_create_account(db, user_id)
@@ -207,7 +270,7 @@ class DemoExecutionEngine:
             db,
             "DEMO_POSITION_CLOSED",
             user_id,
-            {"order_id": order.id, "close_price": close_price, "realized_pnl": net_pnl},
+            {"order_id": order.id, "close_price": close_price, "realized_pnl": order.realized_pnl},
         )
         return order
 
@@ -217,7 +280,7 @@ class DemoExecutionEngine:
             db.execute(
                 select(DemoOrderRecord)
                 .where(DemoOrderRecord.user_id == user_id)
-                .order_by(DemoOrderRecord.created_at.desc())
+                .order_by(DemoOrderRecord.created_at.asc())
             )
             .scalars()
             .all()
@@ -225,17 +288,78 @@ class DemoExecutionEngine:
         open_positions = [o for o in orders if o.status == OrderStatus.FILLED.value]
         closed_trades = [o for o in orders if o.status == OrderStatus.CLOSED.value]
         total_realized = round(sum(o.realized_pnl or 0.0 for o in closed_trades), 2)
+
+        unrealized = 0.0
+        for pos in open_positions:
+            with contextlib.suppress(Exception):
+                q = self.market_data.get_quote(pos.instrument, require_fresh=False)
+                spec = FOREX_INSTRUMENTS[pos.instrument]
+                mark = q.bid if pos.side == OrderSide.BUY.value else q.ask
+                pips = (mark - (pos.fill_price or pos.requested_price)) / spec.pip_size
+                if pos.side == OrderSide.SELL.value:
+                    pips = -pips
+                pip_val = 10.0 if spec.quote_currency == "USD" else 9.0
+                unrealized += pips * pip_val * pos.quantity_lots
+        unrealized = round(unrealized, 2)
+
         return {
             "account_id": acct.id,
             "mode": "DEMO_ONLY",
             "live_trading_enabled": False,
             "currency": acct.currency,
             "balance": acct.balance,
-            "equity": acct.equity,
+            "unrealized_pnl": unrealized,
+            "equity": round(acct.balance + unrealized, 2),
             "daily_realized_pnl": acct.daily_realized_pnl,
             "total_realized_pnl": total_realized,
             "emergency_stop": acct.emergency_stop,
             "open_positions_count": len(open_positions),
             "closed_trades_count": len(closed_trades),
             "total_exposure_lots": round(sum(o.quantity_lots for o in open_positions), 2),
+        }
+
+    def performance_analytics(self, db: Session, user_id: str) -> dict[str, Any]:
+        """Compute win rate, profit factor, max drawdown, and equity curve over closed paper trades."""
+        acct = self.get_or_create_account(db, user_id)
+        closed = (
+            db.execute(
+                select(DemoOrderRecord)
+                .where(
+                    DemoOrderRecord.user_id == user_id,
+                    DemoOrderRecord.status == OrderStatus.CLOSED.value,
+                )
+                .order_by(DemoOrderRecord.closed_at.asc())
+            )
+            .scalars()
+            .all()
+        )
+        pnls = [float(o.realized_pnl or 0.0) for o in closed]
+        wins = [p for p in pnls if p > 0]
+        losses = [p for p in pnls if p <= 0]
+        total = len(pnls)
+        win_rate = round(len(wins) / total, 4) if total else 0.0
+        gross_win = sum(wins)
+        gross_loss = abs(sum(losses))
+        profit_factor = round(gross_win / gross_loss, 3) if gross_loss > 0 else round(gross_win, 3)
+
+        # Reconstruct equity curve
+        start_eq = max(100.0, round(acct.balance - sum(pnls), 2))
+        eq = start_eq
+        peak = start_eq
+        max_dd = 0.0
+        curve: list[dict[str, Any]] = [{"step": 0, "equity": start_eq}]
+        for idx, p in enumerate(pnls, start=1):
+            eq = round(eq + p, 2)
+            peak = max(peak, eq)
+            max_dd = max(max_dd, (peak - eq) / max(peak, 1e-9))
+            curve.append({"step": idx, "equity": eq, "pnl": p})
+
+        return {
+            "total_closed_trades": total,
+            "winning_trades": len(wins),
+            "losing_trades": len(losses),
+            "win_rate": win_rate,
+            "profit_factor": profit_factor,
+            "max_drawdown_pct": round(max_dd * 100.0, 2),
+            "equity_curve": curve,
         }
