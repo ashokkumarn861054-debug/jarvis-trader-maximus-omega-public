@@ -57,3 +57,10 @@
 - Implemented `StrategyRegistry` and multi-strategy OOS comparison (`services/research/strategy_registry.py`, `GET /api/v1/strategies`, `POST /api/v1/strategies/compare`).
 - Completed full reconciled documentation suite (`docs/SECURITY.md`, `docs/DEPLOYMENT.md`, `TEST_REPORT.md`, `RELEASE_NOTES.md`, `PROJECT_COMPLETION_MATRIX.md`, `FINAL_PROJECT_COMPLETION_REPORT.md`).
 - Executed `pip-audit` dependency vulnerability scan, 57/57 automated tests (100% pass rate, >=97% coverage), live TCP Uvicorn smoke test, 8-worker concurrency stress test, and independent clean-room release verification.
+
+## [4.1.0] - 2026-12-23 (Mission 041 — Final Completion & Production Readiness)
+### Added & Remediated
+- Implemented genuine OANDA v20 Practice/Sandbox broker adapter (`adapters/brokers/oanda_sandbox.py`) with fail-closed live-host refusal and full HTTPX MockTransport contract tests (`tests/integration/test_oanda_sandbox.py`).
+- Executed `pip-audit --local` vulnerability scan and raised minimum patched dependency floors (`cryptography>=44.0.0`, `h11>=0.16.0`, `certifi>=2026.10.18`) in `requirements.txt` and `pyproject.toml`.
+- Wired `POST /api/v1/strategies/compare` into the Web Workstation Research Lab tab (`apps/web/index.html`).
+- Passed 58/58 tests (100% pass rate, >=97% total coverage across 62 source files), live TCP smoke test, concurrency stress test, and independent clean-room release verification.
