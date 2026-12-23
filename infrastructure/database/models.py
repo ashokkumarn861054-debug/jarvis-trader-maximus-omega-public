@@ -1,4 +1,4 @@
-"""SQLAlchemy 2.0 ORM models for PostgreSQL and SQLite."""
+"""SQLAlchemy 2.0 ORM models for JARVIS TRADER — MAXIMUS OMEGA 3.0.0."""
 
 from __future__ import annotations
 
@@ -36,6 +36,30 @@ class UserRecord(Base):
     role: Mapped[str] = mapped_column(String(32), default="trader", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
+
+
+class ApiKeyRecord(Base):
+    __tablename__ = "api_keys"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    key_prefix: Mapped[str] = mapped_column(String(16), nullable=False)
+    key_hash: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
+    scopes: Mapped[str] = mapped_column(String(255), default="read,analyze,demo", nullable=False)
+    is_revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
+
+
+class UserPreferenceRecord(Base):
+    __tablename__ = "user_preferences"
+
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), primary_key=True)
+    default_instrument: Mapped[str] = mapped_column(String(32), default="EURUSD", nullable=False)
+    default_timeframe: Mapped[str] = mapped_column(String(16), default="H1", nullable=False)
+    default_risk_pct: Mapped[float] = mapped_column(Float, default=0.01, nullable=False)
+    watchlist_json: Mapped[list[str]] = mapped_column(JSON, default=lambda: ["EURUSD", "GBPUSD", "USDJPY"])
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
 
 
 class ScreenshotRecord(Base):
