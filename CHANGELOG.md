@@ -34,3 +34,10 @@
 - ML Regime Classifier v2 (`services/quantitative/ml_regime.py`): strict 3-way temporal train/val/test split, majority & persistence baseline comparisons, test Precision/Recall/F1, and feature-shift drift detection.
 - Provider Diagnostics endpoint (`GET /api/v1/providers/diagnostics`) classifying all adapters into `CONNECTED`, `DISCONNECTED`, `INVALID_CREDENTIALS`, `RATE_LIMITED`, `DEGRADED`, or `DEMO_MODE`.
 - Complete v3.2 Trading Intelligence Workstation UI (`apps/web/index.html`) wiring all 9 workstation views directly to live backend APIs with zero decorative controls.
+
+## [3.3.0] - 2026-12-23 (Mission 033 — Operation Final Omega)
+### Remediated & Verified
+- Synchronized all version metadata, docstrings, UI titles, and CI workflow references to `3.3.0`.
+- Upgraded `.github/workflows/ci.yml` to install `hypothesis` & `pytest-cov` and run `ruff format --check`, `scripts/security_scan.py`, Alembic migrations, full `pytest --cov`, and `scripts/live_smoke_test.py`.
+- Added automated secret scanner (`scripts/security_scan.py`), paper accounting reconciliation tests, 9-tab workstation UI-to-API route contract tests, and SQLite SHA-256 backup/restore verification.
+- Published `PROJECT_COMPLETION_MATRIX.md` and `FINAL_PROJECT_COMPLETION_REPORT.md`.
