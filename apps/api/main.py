@@ -1,4 +1,4 @@
-"""FastAPI application for JARVIS TRADER — MAXIMUS OMEGA 3.6.0."""
+"""FastAPI application for JARVIS TRADER — MAXIMUS OMEGA 3.7.0."""
 
 from __future__ import annotations
 
@@ -69,6 +69,7 @@ from services.research.advanced_research import (
     run_monte_carlo_and_bootstrap,
 )
 from services.research.backtester import run_backtest
+from services.research.fundamentals import CurrencyMacroSnapshot, evaluate_fx_fundamentals
 from services.research.robustness import evaluate_strategy_robustness
 from services.risk.authority import IndependentRiskAuthority
 from services.vision.annotator import render_annotated_chart
@@ -138,12 +139,18 @@ class JournalNoteRequest(BaseModel):
     note: str = Field(min_length=1, max_length=1000)
 
 
+class FundamentalRequest(BaseModel):
+    instrument: str = "EURUSD"
+    base_macro: CurrencyMacroSnapshot
+    quote_macro: CurrencyMacroSnapshot
+
+
 class NewsIngestRequest(BaseModel):
     items: list[dict[str, Any]]
 
 
 class AppContainer:
-    """Dependency injection container for all v3.6.0 domain services."""
+    """Dependency injection container for all v3.7.0 domain services."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -302,7 +309,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def serve_workstation() -> HTMLResponse:
         html_path = Path(__file__).resolve().parent.parent / "web" / "index.html"
         if not html_path.exists():
-            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 3.6.0 API Online</h1>")
+            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 3.7.0 API Online</h1>")
         return HTMLResponse(html_path.read_text(encoding="utf-8"))
 
     # --- Health, Readiness, Metrics, SBOM & Providers ---
@@ -960,6 +967,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ]
 
     # --- Research: Backtest, Robustness, Monte Carlo & Portfolio Optimization ---
+    @app.post("/api/v1/research/fundamentals")
+    def fundamentals(req: FundamentalRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        return evaluate_fx_fundamentals(req.instrument, req.base_macro, req.quote_macro).model_dump(mode="json")
+
     @app.post("/api/v1/research/backtest")
     def backtest(req: BacktestRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
         candles = container.market_data.get_ohlcv(req.instrument, req.timeframe, count=360)

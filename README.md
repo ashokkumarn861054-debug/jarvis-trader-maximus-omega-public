@@ -1,4 +1,4 @@
-# JARVIS TRADER — MAXIMUS OMEGA 3.6.0
+# JARVIS TRADER — MAXIMUS OMEGA 3.7.0
 
 A modular, security-first, multimodal AI trading intelligence and paper-trading platform built on Python 3.11+, FastAPI, OpenCV, Tesseract OCR, NumPy/Pandas/SciPy, SQLAlchemy 2.0 + Alembic, and a 9-tab responsive browser workstation UI.
 

@@ -46,3 +46,8 @@
 ### Added
 - Automatic SL/TP trigger evaluation (`POST /api/v1/demo/orders/evaluate-triggers`) and Trade Journal entries (`POST /api/v1/demo/orders/{order_id}/journal`).
 - Concurrency stress & memory profiling benchmark (`scripts/stress_test.py`) + expanded edge-case & strategy branch coverage (`tests/unit/test_edge_coverage.py`).
+
+## [3.7.0] - 2026-12-23 (Mission 038 — Final Ascension)
+### Added & Verified
+- Added deterministic FX Fundamental Analysis (`services/research/fundamentals.py` + `POST /api/v1/research/fundamentals`) computing nominal/real interest-rate carry and GDP growth spreads with explicit provenance tagging.
+- Passed strict `--cov-fail-under=97` coverage gate (56/56 tests, 100% pass rate) and independent clean-room release extraction + bundle clone + test execution.
