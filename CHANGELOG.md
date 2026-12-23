@@ -18,3 +18,12 @@
 - Permission-Controlled Autonomous Agent State Machine (`services/agents/orchestrator.py`) with least-privilege RBAC and mandatory `AWAIT_HUMAN_APPROVAL` gate.
 - Event-Driven Bus (`core/events/bus.py`) with subscriber fault isolation, `X-Trace-ID` tracing middleware, Prometheus `/api/v1/metrics`, CycloneDX-Lite `/api/v1/security/sbom`, and WebSocket `/api/v1/ws/stream/{instrument}`.
 - Hypothesis property-based tests, chaos/fault-injection tests, 90% total coverage across 30 tests, and reproducible benchmark suite (`scripts/benchmark.py`).
+
+## [3.0.0] - 2026-12-23
+### Remediated & Added
+- Synchronized version metadata to `3.0.0`; added `scipy`, `psycopg[binary]`, `hypothesis`, and `pytest-cov` to dependency manifests.
+- Fixed stale quote annotation in `MarketDataService.get_quote(require_fresh=False)` so `DemoExecutionEngine` + `IndependentRiskAuthority` always reject stale quotes.
+- Added real Alembic migrations (`alembic.ini`, `infrastructure/migrations/versions/0001_initial_v3.py`) verified with `upgrade head` and `downgrade base`.
+- Implemented external market-data adapters (`TwelveDataAdapter`, `AlphaVantageAdapter`) with circuit breakers, candle integrity checks, and FX session awareness.
+- Expanded quantitative indicators with WMA, ADX, VWAP, Fibonacci levels, Order Blocks, return anomaly detection, and multi-timeframe confluence.
+- Implemented News & Event Intelligence (`services/news/intelligence.py`), Strategy Robustness (`services/research/robustness.py`), 10-Specialist Autonomous Agent Orchestrator (`services/agents/specialists.py`), expanded Risk Authority (max drawdown, leverage, concentration, trade frequency), fail-closed Live Execution Boundary, API key management, user preferences, history export, and `/api/v1/ready`.

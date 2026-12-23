@@ -1,28 +1,24 @@
-# IMPLEMENTATION STATUS — JARVIS TRADER MAXIMUS OMEGA 2.0
+# IMPLEMENTATION STATUS — JARVIS TRADER MAXIMUS OMEGA 3.0.0
 
-Every capability is classified honestly per Section 23 of the Omega Master Engineering Directive.
+Every requirement is classified honestly per Section 12 of the Master Engineering Directive.
 
-| Phase | Feature / Subsystem | Status | Verification Evidence |
-| :--- | :--- | :--- | :--- |
-| Phase 0 | Repository baseline, Settings, `live_trading_enabled=False` lock, CI (`ci.yml`) | **IMPLEMENTED AND VERIFIED** | `ruff check`, `mypy` (42 files), `pytest` |
-| Phase 0 | Security primitives (Argon2id, AES-256-GCM, Ed25519, SHA-256, signed tokens, SSRF/path/injection guards, rate limiter, headers) | **IMPLEMENTED AND VERIFIED** | `tests/security/test_crypto_and_guards.py` (6/6 pass) |
-| Phase 1 | Multimodal Screenshot Pipeline (OpenCV + Tesseract OCR + encrypted storage + prompt-injection defense) | **IMPLEMENTED AND VERIFIED** | `tests/vision/test_screenshot_intelligence.py` (7/7 pass) |
-| Phase 2 | Deterministic Quantitative Indicators + Market Structure Engine + 23-field Trade Decision Report + AI Gateway | **IMPLEMENTED AND VERIFIED** | `tests/unit/test_quant_and_structure.py` (6/6 pass) |
-| Phase 3 | Forex-first validated registry & staleness-checked deterministic MarketDataService | **IMPLEMENTED AND VERIFIED** | Verified in unit & E2E tests (`is_verified_external=False` explicitly tagged) |
-| Phase 3 | Live external market-data feeds (Twelve Data / Alpha Vantage) & non-Forex live adapters | **BLOCKED BY EXTERNAL DEPENDENCY** | Requires user-supplied paid/free API keys & outbound provider validation |
-| Phase 3 | External paid LLM vision/reasoning calls (OpenAI / Anthropic / Gemini) | **BLOCKED BY EXTERNAL DEPENDENCY** | Adapter configuration & fallback verified; live calls require user API keys |
-| Phase 4 | Demo-only Paper Execution, Independent Risk Authority, Portfolio, Kill Switch, Hash-Chained Audit Log | **IMPLEMENTED AND VERIFIED** | `tests/risk/test_risk_authority.py` + `tests/integration/test_api_e2e.py` |
-| Phase 5 | Durable Monitoring & Alerting (DB-backed restart recovery) + Zero-Lookahead Walk-Forward Backtester | **IMPLEMENTED AND VERIFIED** | Verified in unit & E2E tests |
-| Phase 6 | FastAPI v1 API + Browser Trading Workstation UI + Dockerfile + docker-compose + Render blueprint | **IMPLEMENTED AND VERIFIED** | Served & tested via `TestClient`; Docker/cloud manifests ready |
-| Phase 6 | Live managed-cloud staging/production deployment & GitHub remote push | **BLOCKED BY EXTERNAL DEPENDENCY** | Requires user GitHub push credentials & cloud account authorization (no paid resources created) |
-
-## Next Steps for User
-
-1. Unpack the verified Git bundle or release ZIP and push to GitHub:
-   ```bash
-   git clone jarvis-trader-omega-2.0.0.bundle jarvis-trader-maximus-omega
-   cd jarvis-trader-maximus-omega
-   git remote set-url origin https://github.com/ashokkumarn861054-debug/jarvis-trader-maximus-omega-public.git
-   git push -u origin main --tags
-   ```
-2. Connect the repository to Render (`infrastructure/cloud/render.yaml`) or any Docker host, set `JARVIS_SECRET_KEY`, and optionally add AI/market-data API keys.
+| Subsystem / Requirement | Classification | Verification Evidence |
+| :--- | :--- | :--- |
+| Dependency remediation (`scipy`, `psycopg[binary]`, `hypothesis`, `pytest-cov`, version `3.0.0`) | **IMPLEMENTED AND VERIFIED** | `pyproject.toml`, `requirements.txt`, `core/configuration/settings.py` |
+| Alembic database migrations (`0001_initial_v3` upgrade/downgrade) | **IMPLEMENTED AND VERIFIED** | `test_alembic_upgrade_and_downgrade_migration` (`alembic upgrade head` + `downgrade base`) |
+| Multimodal Screenshot Intelligence (OpenCV + Tesseract OCR + encrypted storage + prompt-injection defense) | **IMPLEMENTED AND VERIFIED** | `tests/vision/test_screenshot_intelligence.py` (7/7 pass) |
+| Quantitative Engine (SMA, EMA, WMA, RSI, MACD, Stoch, ATR, ADX, BB, VWAP, Fibonacci, Order Blocks, anomalies, MTF) | **IMPLEMENTED AND VERIFIED** | `tests/unit/test_quant_and_structure.py` + `tests/integration/test_v3_complete.py` + Hypothesis invariants |
+| Statistical & Regime Engine (Garman-Klass/EWMA vol, Hurst R/S, skewness/kurtosis, Bayesian Beta-Binomial posterior) | **IMPLEMENTED AND VERIFIED** | `services/quantitative/statistical.py` (94% coverage) + Hypothesis invariants |
+| Advanced Research (Backtesting, Walk-Forward, OOS, Monte Carlo 1,000-path VaR/CVaR, Bootstrap CI, SLSQP Portfolio Opt, Sensitivity, Overfitting, Risk-of-Ruin) | **IMPLEMENTED AND VERIFIED** | `services/research/*` + benchmarks (Monte Carlo p50 0.66ms, Portfolio Opt p50 0.68ms) |
+| AI Gateway (Capability-aware MoE router, SemanticCache ~417x speedup, Playbook RAG, Hallucination Gate, Calibration) | **IMPLEMENTED AND VERIFIED** | `services/ai_gateway/*` (95% coverage) |
+| External Paid AI Providers (OpenAI, Anthropic, Gemini live calls) | **IMPLEMENTED BUT NOT EXTERNALLY ACTIVATED** | Adapters & honest fallback verified; awaiting user API keys |
+| 10-Specialist Autonomous Agent Orchestrator + Permission-Controlled State Machine | **IMPLEMENTED AND VERIFIED** | `services/agents/specialists.py` (96% cov) + `orchestrator.py` (94% cov) |
+| Market-Data Service & Stale Quote Validation Fix + Forex Session Awareness | **IMPLEMENTED AND VERIFIED** | `test_remediation_stale_quote_rejected_by_demo_execution` passes |
+| External Market-Data Adapters (Twelve Data, Alpha Vantage live feeds) | **IMPLEMENTED BUT NOT EXTERNALLY ACTIVATED** | Adapters + circuit breakers tested; awaiting user API keys |
+| News & Event Intelligence (ingestion, SHA-256 deduplication, sentiment, impact warnings, provenance) | **IMPLEMENTED AND VERIFIED** | `services/news/intelligence.py` (96% coverage); live news feed awaits `JARVIS_NEWS_API_KEY` |
+| Independent Risk Authority (risk/trade, daily loss, max drawdown, leverage, concentration, frequency, kill switch) | **IMPLEMENTED AND VERIFIED** | `tests/risk/test_risk_authority.py` + `test_v3_expanded_risk_authority_and_live_boundary` |
+| Paper Trading & Fail-Closed Live Execution Boundary | **IMPLEMENTED AND VERIFIED** | `live_trading_enabled=False` hard-locked; `LiveExecutionBoundary` fails closed |
+| FastAPI v3.0 API, WebSocket stream, API Keys, Preferences, Export, Readiness, Metrics, SBOM, Audit Chain | **IMPLEMENTED AND VERIFIED** | `tests/integration/test_api_e2e.py` + `test_v3_complete.py` + concurrency test |
+| Security Suite (Argon2id, AES-256-GCM, Ed25519, SHA-256, SSRF, path traversal, prompt injection, rate limit, headers) | **IMPLEMENTED AND VERIFIED** | `tests/security/test_crypto_and_guards.py` + Hypothesis crypto round-trip |
+| Docker clean build (`infrastructure/docker/Dockerfile`) | **BLOCKED BY EXTERNAL DEPENDENCY** | No `docker` daemon in sandbox VM; Dockerfile syntax & non-root hardening verified statically |
+| GitHub remote push & Managed Cloud Deployment (`infrastructure/cloud/render.yaml`) | **BLOCKED BY EXTERNAL DEPENDENCY** | Requires user GitHub push credentials & cloud account authorization |

@@ -1,4 +1,4 @@
-"""Environment-aware configuration with immutable safety locks."""
+"""Environment-aware configuration for JARVIS TRADER — MAXIMUS OMEGA 3.0.0."""
 
 from __future__ import annotations
 
@@ -16,15 +16,11 @@ EnvironmentName = Literal["development", "staging", "production", "test"]
 
 @dataclass(frozen=True)
 class Settings:
-    """Validated application settings.
-
-    `live_trading_enabled` is hard-locked to False and cannot be enabled via
-    environment variables or runtime overrides.
-    """
+    """Validated application settings with fail-closed live-trading protection."""
 
     env: EnvironmentName = "development"
-    app_name: str = "JARVIS TRADER — MAXIMUS OMEGA 2.0"
-    version: str = "2.0.0"
+    app_name: str = "JARVIS TRADER — MAXIMUS OMEGA 3.0"
+    version: str = "3.0.0"
     host: str = "127.0.0.1"
     port: int = 8000
     database_url: str = "sqlite:///./data/jarvis.db"
@@ -34,9 +30,10 @@ class Settings:
     session_ttl_minutes: int = 480
     rate_limit_per_minute: int = 120
     storage_dir: Path = Path("./data/uploads")
-    max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB
+    max_upload_bytes: int = 10 * 1024 * 1024
+    data_retention_days: int = 90
 
-    # AI Gateway
+    # AI Gateway (local-first; external providers optional)
     ai_primary_provider: str = "deterministic_local"
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None
@@ -44,13 +41,17 @@ class Settings:
     ollama_base_url: str = "http://127.0.0.1:11434"
     ai_daily_budget_usd: float = 5.0
 
-    # Market Data
-    market_data_provider: str = "validated_local_forex"
+    # Market Data & News Providers (optional external credentials)
+    market_data_provider: str = "deterministic_forex_fixture"
     market_data_stale_seconds: int = 300
     alpha_vantage_api_key: str | None = None
     twelve_data_api_key: str | None = None
+    news_api_key: str | None = None
 
-    # Immutable safety lock
+    # Broker / Live Execution (fail-closed boundary; never enabled by env var alone)
+    broker_provider: str = "paper_simulator"
+    broker_api_key: str | None = None
+    broker_account_id: str | None = None
     live_trading_enabled: Literal[False] = False
 
     def __post_init__(self) -> None:
@@ -71,9 +72,11 @@ class Settings:
             raise ConfigurationError(f"Unsupported JARVIS_ENV: {raw_env}")
         env: EnvironmentName = raw_env  # type: ignore[assignment]
 
-        # Reject any attempt to enable live trading via environment variable
         if os.getenv("JARVIS_LIVE_TRADING_ENABLED", "false").strip().lower() == "true":
-            raise ConfigurationError("JARVIS_LIVE_TRADING_ENABLED=true is forbidden; live trading is locked off.")
+            raise ConfigurationError(
+                "JARVIS_LIVE_TRADING_ENABLED=true is forbidden; live execution requires "
+                "completed fail-closed authorization and connected broker verification."
+            )
 
         secret_key = os.getenv("JARVIS_SECRET_KEY") or secrets.token_hex(32)
         enc_b64 = os.getenv("JARVIS_ENCRYPTION_KEY_B64", "").strip()
@@ -90,7 +93,7 @@ class Settings:
 
         return cls(
             env=env,
-            app_name=os.getenv("JARVIS_APP_NAME", "JARVIS TRADER — MAXIMUS OMEGA 2.0"),
+            app_name=os.getenv("JARVIS_APP_NAME", "JARVIS TRADER — MAXIMUS OMEGA 3.0"),
             host=os.getenv("JARVIS_HOST", "127.0.0.1"),
             port=int(os.getenv("JARVIS_PORT", "8000")),
             database_url=os.getenv("JARVIS_DATABASE_URL", "sqlite:///./data/jarvis.db"),
@@ -101,15 +104,20 @@ class Settings:
             rate_limit_per_minute=int(os.getenv("JARVIS_RATE_LIMIT_PER_MINUTE", "120")),
             storage_dir=Path(os.getenv("JARVIS_STORAGE_DIR", "./data/uploads")),
             max_upload_bytes=int(os.getenv("JARVIS_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024))),
+            data_retention_days=int(os.getenv("JARVIS_DATA_RETENTION_DAYS", "90")),
             ai_primary_provider=os.getenv("JARVIS_AI_PRIMARY_PROVIDER", "deterministic_local"),
             openai_api_key=os.getenv("JARVIS_OPENAI_API_KEY") or None,
             anthropic_api_key=os.getenv("JARVIS_ANTHROPIC_API_KEY") or None,
             gemini_api_key=os.getenv("JARVIS_GEMINI_API_KEY") or None,
             ollama_base_url=os.getenv("JARVIS_OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
             ai_daily_budget_usd=float(os.getenv("JARVIS_AI_DAILY_BUDGET_USD", "5.0")),
-            market_data_provider=os.getenv("JARVIS_MARKET_DATA_PROVIDER", "validated_local_forex"),
+            market_data_provider=os.getenv("JARVIS_MARKET_DATA_PROVIDER", "deterministic_forex_fixture"),
             market_data_stale_seconds=int(os.getenv("JARVIS_MARKET_DATA_STALE_SECONDS", "300")),
             alpha_vantage_api_key=os.getenv("JARVIS_ALPHA_VANTAGE_API_KEY") or None,
             twelve_data_api_key=os.getenv("JARVIS_TWELVE_DATA_API_KEY") or None,
+            news_api_key=os.getenv("JARVIS_NEWS_API_KEY") or None,
+            broker_provider=os.getenv("JARVIS_BROKER_PROVIDER", "paper_simulator"),
+            broker_api_key=os.getenv("JARVIS_BROKER_API_KEY") or None,
+            broker_account_id=os.getenv("JARVIS_BROKER_ACCOUNT_ID") or None,
             live_trading_enabled=False,
         )
