@@ -1,8 +1,10 @@
-"""FastAPI v1/v2.1 application for JARVIS TRADER — MAXIMUS OMEGA 2.1."""
+"""FastAPI application for JARVIS TRADER — MAXIMUS OMEGA 3.0.0."""
 
 from __future__ import annotations
 
+import hashlib
 import importlib.metadata
+import secrets
 import time
 import uuid
 from pathlib import Path
@@ -38,27 +40,35 @@ from core.security.crypto import (
 from core.security.guards import SlidingWindowRateLimiter
 from infrastructure.database.models import (
     AnalysisRecord,
+    ApiKeyRecord,
+    AuditLogRecord,
     DemoAccountRecord,
     DemoOrderRecord,
     MonitorRuleRecord,
     NotificationRecord,
     ScreenshotRecord,
+    UserPreferenceRecord,
     UserRecord,
 )
 from infrastructure.database.session import DatabaseManager
 from services.agents.orchestrator import AutonomousTradingAgent
+from services.agents.specialists import TenSpecialistOrchestrator
 from services.ai_gateway.gateway import AIGateway
 from services.execution.demo_engine import DemoExecutionEngine
+from services.execution.live_boundary import LiveExecutionBoundary
 from services.intelligence.engine import TradingIntelligenceEngine
 from services.intelligence.layered_engine import EightLayerIntelligenceEngine
 from services.market_data.service import MarketDataService
 from services.monitoring.monitor import MonitoringService
+from services.news.intelligence import NewsAndEventService
 from services.ocr.extractor import ChartOCRExtractor
+from services.quantitative.advanced_indicators import compute_advanced_quant
 from services.research.advanced_research import (
     optimize_forex_portfolio,
     run_monte_carlo_and_bootstrap,
 )
 from services.research.backtester import run_backtest
+from services.research.robustness import evaluate_strategy_robustness
 from services.risk.authority import IndependentRiskAuthority
 from services.vision.pipeline import VisionPipeline
 
@@ -102,8 +112,24 @@ class AgentRunRequest(BaseModel):
     requested_action: str = "PROPOSE_DEMO_ORDER"
 
 
+class ApiKeyCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    scopes: str = "read,analyze,demo"
+
+
+class PreferencesUpdateRequest(BaseModel):
+    default_instrument: str = "EURUSD"
+    default_timeframe: str = "H1"
+    default_risk_pct: float = Field(default=0.01, gt=0.0, le=0.02)
+    watchlist: list[str] = Field(default_factory=lambda: ["EURUSD", "GBPUSD", "USDJPY"])
+
+
+class NewsIngestRequest(BaseModel):
+    items: list[dict[str, Any]]
+
+
 class AppContainer:
-    """Dependency injection container for all domain services."""
+    """Dependency injection container for all v3.0.0 domain services."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -119,7 +145,8 @@ class AppContainer:
         self.ocr = ChartOCRExtractor()
         self.market_data = MarketDataService(
             stale_threshold_seconds=settings.market_data_stale_seconds,
-            external_api_key=settings.twelve_data_api_key or settings.alpha_vantage_api_key,
+            twelve_data_api_key=settings.twelve_data_api_key,
+            alpha_vantage_api_key=settings.alpha_vantage_api_key,
         )
         self.ai_gateway = AIGateway(settings=settings)
         self.intelligence = TradingIntelligenceEngine(
@@ -135,8 +162,15 @@ class AppContainer:
             risk_authority=self.risk_authority,
             event_bus=self.event_bus,
         )
+        self.news_service = NewsAndEventService(news_api_key=settings.news_api_key)
         self.agent = AutonomousTradingAgent(
             layered_engine=self.layered_intelligence,
+            event_bus=self.event_bus,
+        )
+        self.ten_specialists = TenSpecialistOrchestrator(
+            market_data=self.market_data,
+            layered_engine=self.layered_intelligence,
+            news_service=self.news_service,
             event_bus=self.event_bus,
         )
         self.demo_execution = DemoExecutionEngine(
@@ -144,6 +178,7 @@ class AppContainer:
             market_data=self.market_data,
             risk_authority=self.risk_authority,
         )
+        self.live_boundary = LiveExecutionBoundary(settings=settings)
         self.monitoring = MonitoringService(db_manager=self.db, market_data=self.market_data)
         self.request_count = 0
         self.total_latency_ms = 0.0
@@ -155,7 +190,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title=cfg.app_name,
-        version="2.1.0",
+        version=cfg.version,
         docs_url="/api/docs",
         redoc_url="/api/redoc",
     )
@@ -166,7 +201,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=list(cfg.cors_origins),
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-API-Key"],
     )
 
     @app.middleware("http")
@@ -217,9 +252,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             body["reasons"] = exc.reasons
         return JSONResponse(status_code=code, content=body)
 
-    def get_current_user(authorization: str | None = Header(default=None)) -> UserRecord:
+    def get_current_user(
+        authorization: str | None = Header(default=None),
+        x_api_key: str | None = Header(default=None),
+    ) -> UserRecord:
+        if x_api_key:
+            key_hash = hashlib.sha256(x_api_key.encode("utf-8")).hexdigest()
+            with container.db.session() as db:
+                rec = db.execute(
+                    select(ApiKeyRecord).where(ApiKeyRecord.key_hash == key_hash, ApiKeyRecord.is_revoked.is_(False))
+                ).scalar_one_or_none()
+                if rec is None:
+                    raise HTTPException(status_code=401, detail="Invalid or revoked API key.")
+                user = db.execute(
+                    select(UserRecord).where(UserRecord.id == rec.user_id, UserRecord.is_active.is_(True))
+                ).scalar_one_or_none()
+                if user is None:
+                    raise HTTPException(status_code=401, detail="API key owner not active.")
+                return user
+
         if not authorization or not authorization.startswith("Bearer "):
-            raise HTTPException(status_code=401, detail="Missing Bearer authentication token.")
+            raise HTTPException(status_code=401, detail="Missing Bearer token or X-API-Key.")
         token = authorization.split(" ", 1)[1].strip()
         payload = verify_signed_token(token, cfg.secret_key)
         user_id = str(payload.get("sub", ""))
@@ -235,10 +288,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def serve_workstation() -> HTMLResponse:
         html_path = Path(__file__).resolve().parent.parent / "web" / "index.html"
         if not html_path.exists():
-            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 2.1 API Online</h1>")
+            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 3.0.0 API Online</h1>")
         return HTMLResponse(html_path.read_text(encoding="utf-8"))
 
-    # --- Health, Metrics, SBOM & Providers ---
+    # --- Health, Readiness, Metrics, SBOM & Providers ---
     @app.get("/api/v1/health")
     def health() -> dict[str, Any]:
         with container.db.session() as db:
@@ -246,7 +299,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "status": "ok" if chain_ok else "degraded",
             "app": cfg.app_name,
-            "version": "2.1.0",
+            "version": cfg.version,
             "env": cfg.env,
             "live_trading_enabled": False,
             "audit_chain_valid": chain_ok,
@@ -254,6 +307,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "event_bus_handler_errors": container.event_bus.handler_errors,
             "market_data": container.market_data.provider_health(),
         }
+
+    @app.get("/api/v1/ready")
+    def readiness() -> dict[str, Any]:
+        with container.db.session() as db:
+            chain_ok, _ = container.db.verify_audit_chain(db)
+        return {"ready": chain_ok, "version": cfg.version, "database": "ok"}
 
     @app.get("/api/v1/metrics", response_class=PlainTextResponse)
     def prometheus_metrics() -> str:
@@ -269,15 +328,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/security/sbom")
     def generate_sbom(_user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
-        components = []
-        for dist in sorted(importlib.metadata.distributions(), key=lambda d: d.metadata["Name"].lower()):
-            components.append(
-                {
-                    "type": "library",
-                    "name": dist.metadata["Name"],
-                    "version": dist.version,
-                }
-            )
+        components = [
+            {"type": "library", "name": d.metadata["Name"], "version": d.version}
+            for d in sorted(importlib.metadata.distributions(), key=lambda d: d.metadata["Name"].lower())
+        ]
         return {
             "bomFormat": "CycloneDX-Lite",
             "specVersion": "1.5",
@@ -290,8 +344,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "ai_providers": container.ai_gateway.provider_status(),
             "market_data": container.market_data.provider_health(),
+            "broker": container.live_boundary.broker_connection_procedure(),
             "live_trading_enabled": False,
         }
+
+    @app.get("/api/v1/live/readiness")
+    def live_readiness(user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        with container.db.session() as db:
+            chain_ok, _ = container.db.verify_audit_chain(db)
+            acct = container.demo_execution.get_or_create_account(db, user.id)
+            check = container.live_boundary.evaluate_readiness(
+                audit_chain_valid=chain_ok,
+                emergency_stop_active=acct.emergency_stop,
+            )
+            return {
+                "ready": check.ready,
+                "live_trading_enabled": check.live_trading_enabled,
+                "checks": check.checks,
+                "blocking_reasons": check.blocking_reasons,
+                "connection_procedure": container.live_boundary.broker_connection_procedure(),
+            }
 
     @app.get("/api/v1/audit/verify")
     def verify_audit(_user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
@@ -299,7 +371,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             valid, count = container.db.verify_audit_chain(db)
         return {"audit_chain_valid": valid, "total_events": count}
 
-    # --- Auth ---
+    @app.get("/api/v1/audit/logs")
+    def list_audit_logs(_user: UserRecord = Depends(get_current_user)) -> list[dict[str, Any]]:
+        with container.db.session() as db:
+            rows = db.execute(select(AuditLogRecord).order_by(AuditLogRecord.id.desc()).limit(50)).scalars().all()
+            return [
+                {
+                    "id": r.id,
+                    "event_type": r.event_type,
+                    "actor_id": r.actor_id,
+                    "entry_hash": r.entry_hash[:16],
+                    "created_at": r.created_at.isoformat() if r.created_at else None,
+                }
+                for r in rows
+            ]
+
+    # --- Auth & API Keys ---
     @app.post("/api/v1/auth/register")
     def register(creds: AuthCredentials) -> dict[str, Any]:
         email = creds.email.strip().lower()
@@ -347,9 +434,99 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def me(user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
         return {"user_id": user.id, "email": user.email, "role": user.role, "live_trading_enabled": False}
 
+    @app.post("/api/v1/keys")
+    def create_api_key(req: ApiKeyCreateRequest, user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        raw_key = f"jrv_{secrets.token_urlsafe(24)}"
+        rec = ApiKeyRecord(
+            id=f"key_{uuid.uuid4().hex[:12]}",
+            user_id=user.id,
+            name=req.name,
+            key_prefix=raw_key[:10],
+            key_hash=hashlib.sha256(raw_key.encode("utf-8")).hexdigest(),
+            scopes=req.scopes,
+        )
+        with container.db.session() as db:
+            db.add(rec)
+            container.db.append_audit_event(db, "API_KEY_CREATED", user.id, {"key_id": rec.id, "name": req.name})
+        return {"key_id": rec.id, "api_key": raw_key, "prefix": rec.key_prefix, "scopes": rec.scopes}
+
+    @app.delete("/api/v1/keys/{key_id}")
+    def revoke_api_key(key_id: str, user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        with container.db.session() as db:
+            rec = db.execute(
+                select(ApiKeyRecord).where(ApiKeyRecord.id == key_id, ApiKeyRecord.user_id == user.id)
+            ).scalar_one_or_none()
+            if rec is None:
+                raise HTTPException(status_code=404, detail="API key not found.")
+            rec.is_revoked = True
+            container.db.append_audit_event(db, "API_KEY_REVOKED", user.id, {"key_id": key_id})
+        return {"status": "revoked", "key_id": key_id}
+
+    @app.get("/api/v1/preferences")
+    def get_preferences(user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        with container.db.session() as db:
+            pref = db.execute(
+                select(UserPreferenceRecord).where(UserPreferenceRecord.user_id == user.id)
+            ).scalar_one_or_none()
+            if pref is None:
+                return {
+                    "default_instrument": "EURUSD",
+                    "default_timeframe": "H1",
+                    "default_risk_pct": 0.01,
+                    "watchlist": ["EURUSD", "GBPUSD", "USDJPY"],
+                }
+            return {
+                "default_instrument": pref.default_instrument,
+                "default_timeframe": pref.default_timeframe,
+                "default_risk_pct": pref.default_risk_pct,
+                "watchlist": pref.watchlist_json,
+            }
+
+    @app.put("/api/v1/preferences")
+    def update_preferences(
+        req: PreferencesUpdateRequest, user: UserRecord = Depends(get_current_user)
+    ) -> dict[str, Any]:
+        with container.db.session() as db:
+            pref = db.execute(
+                select(UserPreferenceRecord).where(UserPreferenceRecord.user_id == user.id)
+            ).scalar_one_or_none()
+            if pref is None:
+                pref = UserPreferenceRecord(user_id=user.id)
+                db.add(pref)
+            pref.default_instrument = req.default_instrument.upper()
+            pref.default_timeframe = req.default_timeframe.upper()
+            pref.default_risk_pct = req.default_risk_pct
+            pref.watchlist_json = [s.upper() for s in req.watchlist]
+        return {"status": "updated"}
+
+    @app.get("/api/v1/history/export")
+    def export_history(user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        with container.db.session() as db:
+            analyses = db.execute(select(AnalysisRecord).where(AnalysisRecord.user_id == user.id)).scalars().all()
+            orders = db.execute(select(DemoOrderRecord).where(DemoOrderRecord.user_id == user.id)).scalars().all()
+            return {
+                "user_id": user.id,
+                "analyses_count": len(analyses),
+                "orders_count": len(orders),
+                "analyses": [a.report_json for a in analyses],
+                "orders": [
+                    {
+                        "order_id": o.id,
+                        "instrument": o.instrument,
+                        "side": o.side,
+                        "lots": o.quantity_lots,
+                        "status": o.status,
+                        "realized_pnl": o.realized_pnl,
+                    }
+                    for o in orders
+                ],
+            }
+
     @app.delete("/api/v1/auth/account")
     def delete_account(user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
         with container.db.session() as db:
+            db.execute(delete(ApiKeyRecord).where(ApiKeyRecord.user_id == user.id))
+            db.execute(delete(UserPreferenceRecord).where(UserPreferenceRecord.user_id == user.id))
             db.execute(delete(NotificationRecord).where(NotificationRecord.user_id == user.id))
             db.execute(delete(MonitorRuleRecord).where(MonitorRuleRecord.user_id == user.id))
             db.execute(delete(DemoOrderRecord).where(DemoOrderRecord.user_id == user.id))
@@ -360,7 +537,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             container.db.append_audit_event(db, "USER_ACCOUNT_DELETED", user.id, {})
         return {"status": "deleted", "user_id": user.id}
 
-    # --- Screenshot Intelligence, 8-Layer Intelligence & Autonomous Agent ---
+    # --- Screenshot Intelligence, 8-Layer, Quant, News & 10-Specialist Agent ---
     @app.post("/api/v1/screenshots/analyze")
     async def analyze_screenshot(
         file: UploadFile = File(...),
@@ -436,6 +613,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return report.model_dump(mode="json")
 
+    @app.post("/api/v1/quant/advanced")
+    def quant_advanced(req: MarketAnalysisRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        candles = container.market_data.get_ohlcv(req.instrument, req.timeframe, count=160, regime=req.regime)
+        htf = container.market_data.get_ohlcv(req.instrument, "H4" if req.timeframe != "H4" else "D1", count=80)
+        return compute_advanced_quant(candles, higher_tf_candles=htf).model_dump(mode="json")
+
     @app.post("/api/v1/intelligence/layered")
     def layered_intelligence(
         req: MarketAnalysisRequest,
@@ -449,10 +632,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return res.model_dump(mode="json")
 
     @app.post("/api/v1/agent/run")
-    def run_agent(
-        req: AgentRunRequest,
-        user: UserRecord = Depends(get_current_user),
-    ) -> dict[str, Any]:
+    def run_agent(req: AgentRunRequest, user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
         res = container.agent.run_workflow(
             instrument=req.instrument,
             timeframe=req.timeframe,
@@ -466,6 +646,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 {"run_id": res.run_id, "final_state": res.final_state.value, "decision": res.decision},
             )
         return res.model_dump(mode="json")
+
+    @app.post("/api/v1/agent/specialists")
+    def run_ten_specialists(req: MarketAnalysisRequest, user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        res = container.ten_specialists.run_all_specialists(req.instrument, req.timeframe)
+        with container.db.session() as db:
+            container.db.append_audit_event(
+                db,
+                "TEN_SPECIALIST_RUN",
+                user.id,
+                {"orchestration_id": res.orchestration_id, "decision": res.consolidated_decision},
+            )
+        return res.model_dump(mode="json")
+
+    @app.post("/api/v1/news/ingest")
+    def ingest_news(req: NewsIngestRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        added, dups = container.news_service.ingest_items(req.items, provenance="confirmed_release")
+        return {"added": added, "duplicates_filtered": dups}
+
+    @app.get("/api/v1/news/{instrument}")
+    def get_news(instrument: str, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        return container.news_service.summarize_for_instrument(instrument).model_dump(mode="json")
 
     @app.get("/api/v1/analyses")
     def list_analyses(user: UserRecord = Depends(get_current_user)) -> list[dict[str, Any]]:
@@ -651,11 +852,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 for n in rows
             ]
 
-    # --- Backtesting, Monte Carlo & Portfolio Optimization ---
+    # --- Research: Backtest, Robustness, Monte Carlo & Portfolio Optimization ---
     @app.post("/api/v1/research/backtest")
     def backtest(req: BacktestRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
         candles = container.market_data.get_ohlcv(req.instrument, req.timeframe, count=360)
         return run_backtest(req, candles).model_dump(mode="json")
+
+    @app.post("/api/v1/research/robustness")
+    def robustness(req: BacktestRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        candles = container.market_data.get_ohlcv(req.instrument, req.timeframe, count=300)
+        return evaluate_strategy_robustness(req, candles).model_dump(mode="json")
 
     @app.post("/api/v1/research/monte-carlo")
     def monte_carlo(req: MonteCarloAPIRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
