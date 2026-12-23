@@ -50,7 +50,7 @@ class LiveExecutionBoundary:
         )
 
     def assert_live_allowed(self) -> None:
-        """Always fails closed in v3.0.0 until a real broker adapter + full authorization pass."""
+        """Always fails closed in v3.3.0 until a real broker adapter + full authorization pass."""
         raise LiveTradingDisabledError()
 
     def broker_connection_procedure(self) -> dict[str, Any]:

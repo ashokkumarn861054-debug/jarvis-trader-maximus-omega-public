@@ -1,4 +1,4 @@
-"""Domain exception hierarchy for JARVIS TRADER — MAXIMUS OMEGA 2.0."""
+"""Domain exception hierarchy for JARVIS TRADER — MAXIMUS OMEGA 3.3.0."""
 
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ class LiveTradingDisabledError(SecurityError):
 
     def __init__(self) -> None:
         super().__init__(
-            "Real-money live trading is permanently disabled in JARVIS TRADER 2.0.",
+            "Real-money live trading is permanently disabled in JARVIS TRADER 3.3.0.",
             code="LIVE_TRADING_DISABLED",
         )
 
