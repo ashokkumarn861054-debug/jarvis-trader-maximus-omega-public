@@ -51,3 +51,9 @@
 ### Added & Verified
 - Added deterministic FX Fundamental Analysis (`services/research/fundamentals.py` + `POST /api/v1/research/fundamentals`) computing nominal/real interest-rate carry and GDP growth spreads with explicit provenance tagging.
 - Passed strict `--cov-fail-under=97` coverage gate (56/56 tests, 100% pass rate) and independent clean-room release extraction + bundle clone + test execution.
+
+## [4.0.0] - 2026-12-23 (Mission 040 — Final Project Completion)
+### Added & Verified
+- Implemented `StrategyRegistry` and multi-strategy OOS comparison (`services/research/strategy_registry.py`, `GET /api/v1/strategies`, `POST /api/v1/strategies/compare`).
+- Completed full reconciled documentation suite (`docs/SECURITY.md`, `docs/DEPLOYMENT.md`, `TEST_REPORT.md`, `RELEASE_NOTES.md`, `PROJECT_COMPLETION_MATRIX.md`, `FINAL_PROJECT_COMPLETION_REPORT.md`).
+- Executed `pip-audit` dependency vulnerability scan, 57/57 automated tests (100% pass rate, >=97% coverage), live TCP Uvicorn smoke test, 8-worker concurrency stress test, and independent clean-room release verification.

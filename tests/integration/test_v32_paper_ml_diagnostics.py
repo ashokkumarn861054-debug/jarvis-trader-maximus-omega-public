@@ -73,4 +73,4 @@ def test_v32_paper_lifecycle_analytics_ml_and_provider_diagnostics(tmp_path: Pat
 
     # 5. Workstation HTML loads cleanly
     html = client.get("/")
-    assert html.status_code == 200 and "MAXIMUS OMEGA 3.7" in html.text
+    assert html.status_code == 200 and "MAXIMUS OMEGA 4.0" in html.text

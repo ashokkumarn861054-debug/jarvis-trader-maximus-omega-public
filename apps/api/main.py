@@ -1,4 +1,4 @@
-"""FastAPI application for JARVIS TRADER — MAXIMUS OMEGA 3.7.0."""
+"""FastAPI application for JARVIS TRADER — MAXIMUS OMEGA 4.0.0."""
 
 from __future__ import annotations
 
@@ -71,6 +71,7 @@ from services.research.advanced_research import (
 from services.research.backtester import run_backtest
 from services.research.fundamentals import CurrencyMacroSnapshot, evaluate_fx_fundamentals
 from services.research.robustness import evaluate_strategy_robustness
+from services.research.strategy_registry import StrategyRegistry
 from services.risk.authority import IndependentRiskAuthority
 from services.vision.annotator import render_annotated_chart
 from services.vision.pipeline import VisionPipeline
@@ -150,7 +151,7 @@ class NewsIngestRequest(BaseModel):
 
 
 class AppContainer:
-    """Dependency injection container for all v3.7.0 domain services."""
+    """Dependency injection container for all v4.0.0 domain services."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -201,6 +202,7 @@ class AppContainer:
         )
         self.live_boundary = LiveExecutionBoundary(settings=settings)
         self.monitoring = MonitoringService(db_manager=self.db, market_data=self.market_data)
+        self.strategy_registry = StrategyRegistry()
         self.request_count = 0
         self.total_latency_ms = 0.0
 
@@ -309,7 +311,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def serve_workstation() -> HTMLResponse:
         html_path = Path(__file__).resolve().parent.parent / "web" / "index.html"
         if not html_path.exists():
-            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 3.7.0 API Online</h1>")
+            return HTMLResponse("<h1>JARVIS TRADER — MAXIMUS OMEGA 4.0.0 API Online</h1>")
         return HTMLResponse(html_path.read_text(encoding="utf-8"))
 
     # --- Health, Readiness, Metrics, SBOM & Providers ---
@@ -967,6 +969,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ]
 
     # --- Research: Backtest, Robustness, Monte Carlo & Portfolio Optimization ---
+    @app.get("/api/v1/strategies")
+    def list_strategies(_user: UserRecord = Depends(get_current_user)) -> list[dict[str, Any]]:
+        return container.strategy_registry.list_strategies()
+
+    @app.post("/api/v1/strategies/compare")
+    def compare_strategies(req: MarketAnalysisRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
+        candles = container.market_data.get_ohlcv(req.instrument, req.timeframe, count=240, regime=req.regime)
+        return container.strategy_registry.compare_all(req.instrument, req.timeframe, candles).model_dump(mode="json")
+
     @app.post("/api/v1/research/fundamentals")
     def fundamentals(req: FundamentalRequest, _user: UserRecord = Depends(get_current_user)) -> dict[str, Any]:
         return evaluate_fx_fundamentals(req.instrument, req.base_macro, req.quote_macro).model_dump(mode="json")
