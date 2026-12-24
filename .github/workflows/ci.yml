@@ -11,28 +11,40 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      with:
-      ref: ${{ github.ref }}
-      fetch-depth: 0
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
       - uses: actions/setup-python@v5
-      with:
-      python-version: "3.11"
+        with:
+          python-version: "3.11"
+
       - name: Install Tesseract OCR, OpenCV libs & Python dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y tesseract-ocr libgl1 libglib2.0-0
           pip install -r requirements.txt pytest pytest-cov hypothesis ruff mypy
+
       - name: Ruff format & lint
         run: |
           ruff format --check .
           ruff check .
+
       - name: Mypy strict type check
         run: mypy core services adapters infrastructure apps
+
       - name: Security & secret scan
         run: PYTHONPATH=. python3 scripts/security_scan.py
+
       - name: Alembic migration check
         run: |
           JARVIS_DATABASE_URL=sqlite:///./ci_migration_test.db PYTHONPATH=. python3 -m alembic upgrade head
           JARVIS_DATABASE_URL=sqlite:///./ci_migration_test.db PYTHONPATH=. python3 -m alembic downgrade base
+
+      - name: Pytest full suite with coverage
+        run: pytest -v --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps --cov-report=term-missing
+
+      - name: Live Uvicorn TCP smoke test
+        run: PYTHONPATH=. python3 scripts/live_smoke_test.pyHONPATH=. python3 -m alembic downgrade base
       - name: Pytest full suite with coverage
         run: pytest -v --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps --cov-report=term-missing
       - name: Live Uvicorn TCP smoke test
