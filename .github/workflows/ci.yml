@@ -1,4 +1,4 @@
-name: JARVIS TRADER — MAXIMUS OMEGA 4.4.0 CI
+name: JARVIS TRADER - MAXIMUS OMEGA 4.4.0 CI
 
 on:
   push:
@@ -12,6 +12,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout SHA-256 repository
         env:
@@ -53,14 +54,5 @@ jobs:
       - name: Pytest full suite with coverage
         run: pytest -v --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps --cov-report=term-missing
 
-      - name: Live Uvicorn TCP smoke test
-        run: PYTHONPATH=. python3 scripts/live_smoke_test.py
-      - name: Pytest full suite with coverage
-        run: pytest -v --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps --cov-report=term-missing
-
-      - name: Live Uvicorn TCP smoke test
-        run: PYTHONPATH=. python3 scripts/live_smoke_test.pyHONPATH=. python3 -m alembic downgrade base
-      - name: Pytest full suite with coverage
-        run: pytest -v --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps --cov-report=term-missing
       - name: Live Uvicorn TCP smoke test
         run: PYTHONPATH=. python3 scripts/live_smoke_test.py
