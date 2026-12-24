@@ -12,37 +12,58 @@ from PIL import Image
 
 from core.contracts.schemas import ImageQualityReport, VisualChartElements
 from core.exceptions import ImageValidationError
-from core.security.crypto import decrypt_aes_256_gcm, encrypt_aes_256_gcm, sha256_bytes
+from core.security.crypto import (
+    decrypt_aes_256_gcm,
+    encrypt_aes_256_gcm,
+    sha256_bytes,
+)
 from core.security.guards import detect_mime_from_magic, safe_join_path
 
 
 class VisionPipeline:
     """Validates, stores (encrypted), preprocesses, and inspects trading chart screenshots."""
 
-    def __init__(self, storage_dir: Path, encryption_key: bytes, max_bytes: int = 10 * 1024 * 1024) -> None:
+    def __init__(
+        self,
+        storage_dir: Path,
+        encryption_key: bytes,
+        max_bytes: int = 10 * 1024 * 1024,
+    ) -> None:
         self.storage_dir = storage_dir
         self.encryption_key = encryption_key
         self.max_bytes = max_bytes
         self.storage_dir.mkdir(parents=True, exist_ok=True)
 
-    def validate_and_decode(self, raw_bytes: bytes) -> tuple[np.ndarray, ImageQualityReport]:
+    def validate_and_decode(
+        self, raw_bytes: bytes
+    ) -> tuple[np.ndarray, ImageQualityReport]:
         """Validate image bytes, decode safely, and compute quality metrics."""
         if len(raw_bytes) > self.max_bytes:
-            raise ImageValidationError(f"Uploaded file exceeds maximum allowed size ({self.max_bytes} bytes).")
+            raise ImageValidationError(
+                f"Uploaded file exceeds maximum allowed size ({self.max_bytes} bytes)."
+            )
+
         mime_type = detect_mime_from_magic(raw_bytes)
         digest = sha256_bytes(raw_bytes)
 
         try:
             with Image.open(io.BytesIO(raw_bytes)) as pil_img:
                 pil_img.verify()
+
             with Image.open(io.BytesIO(raw_bytes)) as pil_img2:
                 rgb = np.array(pil_img2.convert("RGB"))
+
         except Exception as exc:
-            raise ImageValidationError(f"Malformed or corrupted image payload: {exc}") from exc
+            raise ImageValidationError(
+                f"Malformed or corrupted image payload: {exc}"
+            ) from exc
 
         height, width = rgb.shape[:2]
+
         if width < 64 or height < 64:
-            raise ImageValidationError(f"Image dimensions ({width}x{height}) are too small for chart analysis.")
+            raise ImageValidationError(
+                f"Image dimensions ({width}x{height}) are too small for chart analysis."
+            )
 
         bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
         gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
@@ -56,14 +77,26 @@ class VisionPipeline:
         is_cropped = aspect_ratio < 0.85 or aspect_ratio > 3.2
 
         warnings: list[str] = []
+
         if is_low_res:
-            warnings.append(f"Low resolution ({width}x{height}); OCR and candle precision degraded.")
+            warnings.append(
+                f"Low resolution ({width}x{height}); OCR and candle precision degraded."
+            )
+
         if is_cropped:
-            warnings.append(f"Unusual aspect ratio ({aspect_ratio}); chart axes or headers may be cropped.")
+            warnings.append(
+                f"Unusual aspect ratio ({aspect_ratio}); chart axes or headers may be cropped."
+            )
+
         if blur_score < 25.0:
-            warnings.append(f"Image appears blurry (Laplacian variance={blur_score:.1f}).")
+            warnings.append(
+                f"Image appears blurry (Laplacian variance={blur_score:.1f})."
+            )
+
         if contrast_std < 18.0:
-            warnings.append("Low contrast image; visual structure extraction may be unreliable.")
+            warnings.append(
+                "Low contrast image; visual structure extraction may be unreliable."
+            )
 
         quality = ImageQualityReport(
             width=width,
@@ -79,56 +112,101 @@ class VisionPipeline:
             is_cropped_suspected=is_cropped,
             warnings=warnings,
         )
+
         return bgr, quality
 
     def normalize_and_enhance(self, bgr: np.ndarray) -> np.ndarray:
-        """Normalize resolution (upscale small charts) and enhance contrast via CLAHE."""
+        """Normalize resolution and enhance contrast using CLAHE."""
         h, w = bgr.shape[:2]
+
         if w < 1000:
             scale = min(2.0, 1000.0 / max(w, 1))
-            bgr = cv2.resize(bgr, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_CUBIC)
+            bgr = cv2.resize(
+                bgr,
+                (int(w * scale), int(h * scale)),
+                interpolation=cv2.INTER_CUBIC,
+            )
+
         lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)
         l_ch, a_ch, b_ch = cv2.split(lab)
-        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+
+        clahe = cv2.createCLAHE(
+            clipLimit=2.0,
+            tileGridSize=(8, 8),
+        )
+
         enhanced = cv2.merge((clahe.apply(l_ch), a_ch, b_ch))
+
         return cv2.cvtColor(enhanced, cv2.COLOR_LAB2BGR)
 
     def extract_visual_elements(self, bgr: np.ndarray) -> VisualChartElements:
         """Detect chart plot region, axes, candle color balance, and line annotations."""
         h, w = bgr.shape[:2]
+
         gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
         dark_theme = float(gray.mean()) < 110.0
 
         # Standard trading chart layout regions
         chart_x1, chart_y1 = int(w * 0.03), int(h * 0.08)
         chart_x2, chart_y2 = int(w * 0.88), int(h * 0.88)
+
         chart_roi = bgr[chart_y1:chart_y2, chart_x1:chart_x2]
 
         hsv = cv2.cvtColor(chart_roi, cv2.COLOR_BGR2HSV)
-        # Green bullish candles & red bearish candles in HSV
-        green_mask = cv2.inRange(hsv, np.array([35, 50, 40]), np.array([95, 255, 255]))
-        red_mask_1 = cv2.inRange(hsv, np.array([0, 60, 40]), np.array([12, 255, 255]))
-        red_mask_2 = cv2.inRange(hsv, np.array([165, 60, 40]), np.array([180, 255, 255]))
+
+        # Green bullish candles and red bearish candles
+        green_mask = cv2.inRange(
+            hsv,
+            np.array([35, 50, 40]),
+            np.array([95, 255, 255]),
+        )
+
+        red_mask_1 = cv2.inRange(
+            hsv,
+            np.array([0, 60, 40]),
+            np.array([12, 255, 255]),
+        )
+
+        red_mask_2 = cv2.inRange(
+            hsv,
+            np.array([165, 60, 40]),
+            np.array([180, 255, 255]),
+        )
+
         red_mask = cv2.bitwise_or(red_mask_1, red_mask_2)
 
         roi_pixels = max(chart_roi.shape[0] * chart_roi.shape[1], 1)
+
         green_ratio = float(np.count_nonzero(green_mask)) / roi_pixels
         red_ratio = float(np.count_nonzero(red_mask)) / roi_pixels
 
-        # Estimate candle count via connected components of combined candle mask
+        # Estimate candle count using connected components
         candle_mask = cv2.bitwise_or(green_mask, red_mask)
-        num_labels, _, stats, _ = cv2.connectedComponentsWithStats(candle_mask, connectivity=8)
+
+        num_labels, _, stats, _ = cv2.connectedComponentsWithStats(
+            candle_mask,
+            connectivity=8,
+        )
+
         candle_blobs = 0
+
         for i in range(1, num_labels):
             bw = int(stats[i, cv2.CC_STAT_WIDTH])
             bh = int(stats[i, cv2.CC_STAT_HEIGHT])
             area = int(stats[i, cv2.CC_STAT_AREA])
-            if area >= 12 and bw >= 2 and bh >= 4 and bw < chart_roi.shape[1] * 0.15:
+
+            if (
+                area >= 12
+                and bw >= 2
+                and bh >= 4
+                and bw < chart_roi.shape[1] * 0.15
+            ):
                 candle_blobs += 1
 
-        # Detect horizontal S/R lines and diagonal trendlines via Probabilistic Hough Transform
+        # Detect horizontal support/resistance lines and trendlines
         roi_gray = cv2.cvtColor(chart_roi, cv2.COLOR_BGR2GRAY)
         edges = cv2.Canny(roi_gray, 50, 150)
+
         lines = cv2.HoughLinesP(
             edges,
             rho=1,
@@ -137,15 +215,23 @@ class VisionPipeline:
             minLineLength=max(40, int(chart_roi.shape[1] * 0.18)),
             maxLineGap=10,
         )
+
         horiz_lines = 0
         trend_lines = 0
+
+        # Normalize OpenCV output shapes before processing.
         if lines is not None:
-            for line in lines[:, 0]:
-                x1, y1, x2, y2 = int(line[0]), int(line[1]), int(line[2]), int(line[3])
+            line_segments = np.asarray(lines).reshape(-1, 4)
+
+            for x1, y1, x2, y2 in line_segments:
+                x1, y1, x2, y2 = map(int, (x1, y1, x2, y2))
+
                 dx = abs(x2 - x1)
                 dy = abs(y2 - y1)
+
                 if dx > 0:
                     slope = dy / dx
+
                     if slope < 0.05:
                         horiz_lines += 1
                     elif 0.12 <= slope <= 2.5:
@@ -171,19 +257,48 @@ class VisionPipeline:
             dark_theme_detected=dark_theme,
         )
 
-    def store_encrypted(self, raw_bytes: bytes, mime_type: str) -> tuple[str, str]:
+    def store_encrypted(
+        self,
+        raw_bytes: bytes,
+        mime_type: str,
+    ) -> tuple[str, str]:
         """Store uploaded screenshot encrypted at rest with AES-256-GCM."""
         screenshot_id = f"scr_{uuid.uuid4().hex[:16]}"
-        ext = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}.get(mime_type, "bin")
+
+        ext = {
+            "image/png": "png",
+            "image/jpeg": "jpg",
+            "image/webp": "webp",
+        }.get(mime_type, "bin")
+
         filename = f"{screenshot_id}.{ext}.enc"
         dest = safe_join_path(self.storage_dir, filename)
-        encrypted = encrypt_aes_256_gcm(raw_bytes, self.encryption_key, aad=screenshot_id.encode("utf-8"))
+
+        encrypted = encrypt_aes_256_gcm(
+            raw_bytes,
+            self.encryption_key,
+            aad=screenshot_id.encode("utf-8"),
+        )
+
         dest.write_bytes(encrypted)
+
         return screenshot_id, filename
 
-    def load_decrypted(self, screenshot_id: str, filename: str) -> bytes:
+    def load_decrypted(
+        self,
+        screenshot_id: str,
+        filename: str,
+    ) -> bytes:
         """Decrypt a stored screenshot using its authenticated AAD."""
         src = safe_join_path(self.storage_dir, filename)
+
         if not src.exists():
-            raise ImageValidationError("Requested screenshot file does not exist.")
-        return decrypt_aes_256_gcm(src.read_bytes(), self.encryption_key, aad=screenshot_id.encode("utf-8"))
+            raise ImageValidationError(
+                "Requested screenshot file does not exist."
+            )
+
+        return decrypt_aes_256_gcm(
+            src.read_bytes(),
+            self.encryption_key,
+            aad=screenshot_id.encode("utf-8"),
+        )
