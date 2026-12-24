@@ -34,14 +34,10 @@ class VisionPipeline:
         self.max_bytes = max_bytes
         self.storage_dir.mkdir(parents=True, exist_ok=True)
 
-    def validate_and_decode(
-        self, raw_bytes: bytes
-    ) -> tuple[np.ndarray, ImageQualityReport]:
+    def validate_and_decode(self, raw_bytes: bytes) -> tuple[np.ndarray, ImageQualityReport]:
         """Validate image bytes, decode safely, and compute quality metrics."""
         if len(raw_bytes) > self.max_bytes:
-            raise ImageValidationError(
-                f"Uploaded file exceeds maximum allowed size ({self.max_bytes} bytes)."
-            )
+            raise ImageValidationError(f"Uploaded file exceeds maximum allowed size ({self.max_bytes} bytes).")
 
         mime_type = detect_mime_from_magic(raw_bytes)
         digest = sha256_bytes(raw_bytes)
@@ -54,16 +50,12 @@ class VisionPipeline:
                 rgb = np.array(pil_img2.convert("RGB"))
 
         except Exception as exc:
-            raise ImageValidationError(
-                f"Malformed or corrupted image payload: {exc}"
-            ) from exc
+            raise ImageValidationError(f"Malformed or corrupted image payload: {exc}") from exc
 
         height, width = rgb.shape[:2]
 
         if width < 64 or height < 64:
-            raise ImageValidationError(
-                f"Image dimensions ({width}x{height}) are too small for chart analysis."
-            )
+            raise ImageValidationError(f"Image dimensions ({width}x{height}) are too small for chart analysis.")
 
         bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
         gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
@@ -79,24 +71,16 @@ class VisionPipeline:
         warnings: list[str] = []
 
         if is_low_res:
-            warnings.append(
-                f"Low resolution ({width}x{height}); OCR and candle precision degraded."
-            )
+            warnings.append(f"Low resolution ({width}x{height}); OCR and candle precision degraded.")
 
         if is_cropped:
-            warnings.append(
-                f"Unusual aspect ratio ({aspect_ratio}); chart axes or headers may be cropped."
-            )
+            warnings.append(f"Unusual aspect ratio ({aspect_ratio}); chart axes or headers may be cropped.")
 
         if blur_score < 25.0:
-            warnings.append(
-                f"Image appears blurry (Laplacian variance={blur_score:.1f})."
-            )
+            warnings.append(f"Image appears blurry (Laplacian variance={blur_score:.1f}).")
 
         if contrast_std < 18.0:
-            warnings.append(
-                "Low contrast image; visual structure extraction may be unreliable."
-            )
+            warnings.append("Low contrast image; visual structure extraction may be unreliable.")
 
         quality = ImageQualityReport(
             width=width,
@@ -195,12 +179,7 @@ class VisionPipeline:
             bh = int(stats[i, cv2.CC_STAT_HEIGHT])
             area = int(stats[i, cv2.CC_STAT_AREA])
 
-            if (
-                area >= 12
-                and bw >= 2
-                and bh >= 4
-                and bw < chart_roi.shape[1] * 0.15
-            ):
+            if area >= 12 and bw >= 2 and bh >= 4 and bw < chart_roi.shape[1] * 0.15:
                 candle_blobs += 1
 
         # Detect horizontal support/resistance lines and trendlines
@@ -293,9 +272,7 @@ class VisionPipeline:
         src = safe_join_path(self.storage_dir, filename)
 
         if not src.exists():
-            raise ImageValidationError(
-                "Requested screenshot file does not exist."
-            )
+            raise ImageValidationError("Requested screenshot file does not exist.")
 
         return decrypt_aes_256_gcm(
             src.read_bytes(),
