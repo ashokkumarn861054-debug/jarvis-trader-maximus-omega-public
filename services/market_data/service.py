@@ -395,9 +395,7 @@ class MarketDataService:
                 storage.save_series(db, series)
                 if len(series) < needed:
                     # Older bars fetched earlier from the same source extend what one call can return.
-                    longer = storage.load_series(
-                        db, instrument.symbol, source_tf, needed, source=provider.id, end=end
-                    )
+                    longer = storage.load_series(db, instrument.symbol, source_tf, needed, source=provider.id, end=end)
                     if longer is not None and len(longer) > len(series):
                         series = replace(series, candles=longer.candles, taker_buy_volume=None)
         if source_tf is not tf:

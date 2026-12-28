@@ -198,10 +198,12 @@ class Settings:
     worker_enabled: bool = True
     worker_interval_seconds: float = 15.0
 
-    # Paper trading
-    paper_starting_balance: float = 10_000.0
-    paper_account_currency: str = "USD"
+    # Paper trading. New accounts start with these; existing accounts keep their own currency.
+    paper_starting_balance: float = 1_000_000.0
+    paper_account_currency: str = "INR"
     jurisdiction: str = "IN"
+    #: Operator overrides of the platform risk limits, as JSON. Users can only make limits stricter.
+    risk_policy_json: str = ""
 
     # Observability
     log_level: str = "INFO"
@@ -335,6 +337,8 @@ class Settings:
             provider_list = DEFAULT_MARKET_DATA_PROVIDERS
             if provider_alias not in ("auto", "deterministic_forex_fixture", "simulated"):
                 provider_list = (provider_alias, *(p for p in provider_list if p != provider_alias))
+        jurisdiction = (get("JARVIS_JURISDICTION") or "IN").upper()
+        account_currency = (get("JARVIS_PAPER_ACCOUNT_CURRENCY") or ("INR" if jurisdiction == "IN" else "USD")).upper()
         simulation = get_bool(
             "JARVIS_SIMULATION_ENABLED", provider_alias in ("deterministic_forex_fixture", "simulated")
         )
@@ -384,9 +388,12 @@ class Settings:
             news_api_key=get("JARVIS_NEWS_API_KEY") or None,
             worker_enabled=get_bool("JARVIS_WORKER_ENABLED", True),
             worker_interval_seconds=get_float("JARVIS_WORKER_INTERVAL_SECONDS", 15.0),
-            paper_starting_balance=get_float("JARVIS_PAPER_STARTING_BALANCE", 10_000.0),
-            paper_account_currency=(get("JARVIS_PAPER_ACCOUNT_CURRENCY") or "USD").upper(),
-            jurisdiction=(get("JARVIS_JURISDICTION") or "IN").upper(),
+            paper_starting_balance=get_float(
+                "JARVIS_PAPER_STARTING_BALANCE", 1_000_000.0 if account_currency == "INR" else 10_000.0
+            ),
+            paper_account_currency=account_currency,
+            jurisdiction=jurisdiction,
+            risk_policy_json=get("JARVIS_RISK_POLICY"),
             log_level=(get("JARVIS_LOG_LEVEL") or "INFO").upper(),
             log_json=get_bool("JARVIS_LOG_JSON", strict),
             metrics_token=get("JARVIS_METRICS_TOKEN") or None,

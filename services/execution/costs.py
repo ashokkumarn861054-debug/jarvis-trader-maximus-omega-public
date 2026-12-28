@@ -1,0 +1,167 @@
+"""Trading charges by market.
+
+Indian charges are the ones Zerodha published on its charges page (https://zerodha.com/charges), read on
+28 December 2026. They change with budgets and exchange circulars, so check them before relying on a result.
+Models marked ``assumed`` are round-number assumptions, not a broker's price list.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+
+from core.contracts.schemas import OrderSide
+from core.exceptions import InvalidRequestError
+from services.markets.instruments import Instrument
+
+
+class Product(StrEnum):
+    """How an Indian share trade is settled. It changes the taxes."""
+
+    DELIVERY = "delivery"
+    INTRADAY = "intraday"
+
+
+@dataclass(frozen=True)
+class CostBreakdown:
+    model: str
+    currency: str
+    items: dict[str, float]
+    assumed: bool
+    note: str = ""
+
+    @property
+    def total(self) -> float:
+        return sum(self.items.values())
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "model": self.model,
+            "currency": self.currency,
+            "items": {k: round(v, 6) for k, v in self.items.items()},
+            "total": round(self.total, 6),
+            "assumed": self.assumed,
+            "note": self.note,
+        }
+
+
+_GST = 0.18
+_SEBI_FEE = 10.0 / 10_000_000.0
+_NSE_CASH_FEE, _BSE_CASH_FEE = 0.0000307, 0.0000375
+_DEPOSITORY_FEE = 15.34
+
+
+def _india_cash(instrument: Instrument, side: OrderSide, turnover: float, product: Product) -> CostBreakdown:
+    buying = side is OrderSide.BUY
+    exchange_rate = _BSE_CASH_FEE if instrument.exchange == "XBOM" else _NSE_CASH_FEE
+    exchange = turnover * exchange_rate
+    sebi = turnover * _SEBI_FEE
+    if product is Product.DELIVERY:
+        brokerage = 0.0
+        stt = turnover * 0.001
+        stamp = turnover * 0.00015 if buying else 0.0
+        depository = 0.0 if buying else _DEPOSITORY_FEE
+    else:
+        brokerage = min(turnover * 0.0003, 20.0)
+        stt = 0.0 if buying else turnover * 0.00025
+        stamp = turnover * 0.00003 if buying else 0.0
+        depository = 0.0
+    items = {
+        "brokerage": brokerage,
+        "securities_transaction_tax": stt,
+        "exchange_fee": exchange,
+        "sebi_fee": sebi,
+        "stamp_duty": stamp,
+        "gst": _GST * (brokerage + exchange + sebi),
+        "depository_fee": depository,
+    }
+    return CostBreakdown(
+        f"india_equity_{product.value}",
+        "INR",
+        {k: v for k, v in items.items() if v > 0},
+        assumed=False,
+        note="Rates published by Zerodha, read 28 December 2026.",
+    )
+
+
+def india_futures_costs(side: OrderSide, turnover: float) -> CostBreakdown:
+    """NSE futures. ``turnover`` is contracts x lot size x price."""
+    brokerage = min(turnover * 0.0003, 20.0)
+    exchange, sebi = turnover * 0.0000183, turnover * _SEBI_FEE
+    items = {
+        "brokerage": brokerage,
+        "securities_transaction_tax": 0.0 if side is OrderSide.BUY else turnover * 0.0005,
+        "exchange_fee": exchange,
+        "sebi_fee": sebi,
+        "stamp_duty": turnover * 0.00002 if side is OrderSide.BUY else 0.0,
+        "gst": _GST * (brokerage + exchange + sebi),
+    }
+    return CostBreakdown("india_futures", "INR", {k: v for k, v in items.items() if v > 0}, False)
+
+
+def india_options_costs(side: OrderSide, premium_turnover: float) -> CostBreakdown:
+    """NSE options. ``premium_turnover`` is contracts x lot size x premium."""
+    exchange, sebi = premium_turnover * 0.0003553, premium_turnover * _SEBI_FEE
+    items = {
+        "brokerage": 20.0,
+        "securities_transaction_tax": 0.0 if side is OrderSide.BUY else premium_turnover * 0.0015,
+        "exchange_fee": exchange,
+        "sebi_fee": sebi,
+        "stamp_duty": premium_turnover * 0.00003 if side is OrderSide.BUY else 0.0,
+        "gst": _GST * (20.0 + exchange + sebi),
+    }
+    return CostBreakdown("india_options", "INR", {k: v for k, v in items.items() if v > 0}, False)
+
+
+def trading_costs(
+    instrument: Instrument, side: OrderSide, quantity: float, price: float, *, product: Product = Product.DELIVERY
+) -> CostBreakdown:
+    """Charges for one execution, excluding spread and slippage, which are in the fill price."""
+    if not (math.isfinite(quantity) and math.isfinite(price) and quantity >= 0 and price > 0):
+        raise InvalidRequestError("Costs need a finite quantity and a positive price.")
+    turnover = instrument.notional(quantity, price)
+    currency = instrument.quote_currency
+    model = instrument.cost_model
+    if model == "india_equity_delivery":
+        return _india_cash(instrument, side, turnover, product)
+    if model == "fx_retail":
+        return CostBreakdown(
+            "fx_retail", "USD", {"commission": 3.5 * quantity}, True, "Assumes USD 3.50 per lot on each side."
+        )
+    if model == "us_equity":
+        return CostBreakdown(
+            "us_equity", "USD", {}, True, "Assumes zero commission. Small regulatory fees on sales are not included."
+        )
+    if model == "crypto_spot":
+        return CostBreakdown(
+            "crypto_spot", currency, {"taker_fee": turnover * 0.001}, True, "Assumes a 0.10% fee on each side."
+        )
+    if model == "generic_equity":
+        return CostBreakdown(
+            "generic_equity", currency, {"commission": turnover * 0.001}, True, "Assumes 0.10% on each side."
+        )
+    if model == "futures":
+        return CostBreakdown(
+            "futures", currency, {"commission": 2.5 * quantity}, True, "Assumes 2.50 per contract on each side."
+        )
+    return CostBreakdown("generic", currency, {"commission": turnover * 0.0005}, True, "Assumes 0.05% on each side.")
+
+
+def round_trip_cost_fraction(instrument: Instrument, price: float, quantity: float = 1.0) -> float:
+    """Charges plus one typical spread for buying and selling, as a fraction of position value."""
+    notional = instrument.notional(quantity, price)
+    if notional <= 0:
+        return 0.0
+    charges = 0.0
+    for side in (OrderSide.BUY, OrderSide.SELL):
+        cost = trading_costs(instrument, side, quantity, price)
+        if cost.currency == instrument.quote_currency:
+            charges += cost.total
+        else:
+            # A dollar commission on a pair priced in another currency, as a share of the base amount. This is
+            # exact when the base currency is the dollar and close enough for comparing costs otherwise.
+            base_notional = quantity * instrument.contract_size
+            charges += cost.total / max(base_notional, 1e-9) * notional
+    return (charges + instrument.typical_spread * quantity * instrument.contract_size) / notional

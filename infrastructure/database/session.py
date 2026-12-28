@@ -156,6 +156,8 @@ class DatabaseManager:
                 db.connection(execution_options={"jarvis_read_only": True})
             yield db
             if read_only:
+                # Detach first: a rollback would otherwise discard the values of rows the caller keeps.
+                db.expunge_all()
                 db.rollback()
             else:
                 db.commit()

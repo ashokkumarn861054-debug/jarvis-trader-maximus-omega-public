@@ -192,6 +192,13 @@ class DemoOrderRecord(Base):
     strategy_tag: Mapped[str | None] = mapped_column(String(64), nullable=True)
     analysis_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     account_epoch: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    #: Quantity the user asked to close while the market was shut. Closed at the next open.
+    pending_close_quantity: Mapped[float | None] = mapped_column(Float, nullable=True)
+    close_requested_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    #: Why automatic stops are paused, for example a price change that looks like a share split.
+    hold_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: Bars up to this moment have been checked for entries, stops, and targets.
+    evaluated_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     filled_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
@@ -234,6 +241,20 @@ class AccountLedgerRecord(Base):
     amount: Mapped[float] = mapped_column(Float, nullable=False)
     balance_after: Mapped[float] = mapped_column(Float, nullable=False)
     order_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    #: When the event happened in the market. A stop hit overnight is booked in the morning but took effect then.
+    effective_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+
+
+class JournalEntryRecord(Base):
+    """A user's own note, optionally about one paper order. Unlike the audit log it can be deleted."""
+
+    __tablename__ = "journal_entries"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), index=True)
+    order_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("demo_orders.id"), nullable=True, index=True)
+    note: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
 
 

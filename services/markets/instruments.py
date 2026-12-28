@@ -81,6 +81,15 @@ class Instrument:
         return get_calendar(self.calendar_id)
 
     @property
+    def issuer(self) -> str:
+        """What the holder is really exposed to: one company on two exchanges, or one coin against two currencies."""
+        if self.exchange in ("XNSE", "XBOM"):
+            return self.symbol.rsplit(".", 1)[0]
+        if self.market is MarketClass.CRYPTO and self.base_currency:
+            return self.base_currency
+        return self.symbol
+
+    @property
     def pip(self) -> float:
         """Smallest conventional move: a pip for currencies, a tick elsewhere."""
         return self.pip_size if self.pip_size is not None else self.tick_size
@@ -247,7 +256,7 @@ def _nse(symbol: str, name: str, isin: str | None = None, sector: str | None = N
     )
 
 
-def _bse(symbol: str, name: str, isin: str | None = None) -> Instrument:
+def _bse(symbol: str, name: str, isin: str | None = None, sector: str | None = None) -> Instrument:
     providers = {"upstox": f"BSE_EQ|{isin}"} if isin else {}
     return Instrument(
         symbol=f"{symbol}.BO",
@@ -261,6 +270,7 @@ def _bse(symbol: str, name: str, isin: str | None = None) -> Instrument:
         quantity_unit="shares",
         typical_spread=0.10,
         isin=isin,
+        sector=sector,
         provider_symbols=MappingProxyType(providers),
         cost_model="india_equity_delivery",
         short_selling_allowed=False,
@@ -432,9 +442,9 @@ def _build() -> dict[str, Instrument]:
     ]
     items += [_nse(symbol, name, isin, sector) for symbol, name, isin, sector in indian]
     items += [
-        _bse("RELIANCE", "Reliance Industries (BSE)", "INE002A01018"),
-        _bse("HDFCBANK", "HDFC Bank (BSE)", "INE040A01034"),
-        _bse("TCS", "Tata Consultancy Services (BSE)", "INE467B01029"),
+        _bse("RELIANCE", "Reliance Industries (BSE)", "INE002A01018", "Energy"),
+        _bse("HDFCBANK", "HDFC Bank (BSE)", "INE040A01034", "Financials"),
+        _bse("TCS", "Tata Consultancy Services (BSE)", "INE467B01029", "Information Technology"),
     ]
 
     items += [
@@ -538,12 +548,8 @@ def _build() -> dict[str, Instrument]:
         _future("BZ", "Brent crude oil futures", MarketCategory.ENERGY, 1_000.0, 0.01),
         _future("NG", "NYMEX natural gas futures", MarketCategory.ENERGY, 10_000.0, 0.001),
         _future("CRUDEOIL.MCX", "MCX crude oil futures", MarketCategory.ENERGY, 100.0, 1.0, "INR", "XMCX"),
-        _future(
-            "ES", "CME E-mini S&P 500 futures", MarketCategory.FUTURES, 50.0, 0.25, market=MarketClass.INDICES
-        ),
-        _future(
-            "NQ", "CME E-mini Nasdaq-100 futures", MarketCategory.FUTURES, 20.0, 0.25, market=MarketClass.INDICES
-        ),
+        _future("ES", "CME E-mini S&P 500 futures", MarketCategory.FUTURES, 50.0, 0.25, market=MarketClass.INDICES),
+        _future("NQ", "CME E-mini Nasdaq-100 futures", MarketCategory.FUTURES, 20.0, 0.25, market=MarketClass.INDICES),
         _future(
             "NIFTYFUT",
             "NSE Nifty 50 index futures",

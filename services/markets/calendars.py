@@ -303,9 +303,7 @@ class TradingCalendar:
 
 
 CALENDARS: dict[str, TradingCalendar] = {
-    "24X7": TradingCalendar(
-        "24X7", "Continuous (crypto)", "UTC", kind="continuous", typical_days_per_year=365.0
-    ),
+    "24X7": TradingCalendar("24X7", "Continuous (crypto)", "UTC", kind="continuous", typical_days_per_year=365.0),
     "FX": TradingCalendar(
         "FX",
         "Spot foreign exchange",

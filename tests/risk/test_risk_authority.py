@@ -1,135 +1,403 @@
-"""Independent Risk Authority tests (Section 10 & 19)."""
+"""The independent risk authority, one control at a time.
+
+The base case is approved. Each case then changes one fact and must be refused by exactly the control named.
+"""
 
 from __future__ import annotations
 
+import ast
+import math
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
-from core.configuration.settings import Settings
-from core.contracts.schemas import DemoOrderRequest, MarketClass, MarketQuote, OrderSide
-from core.exceptions import ConfigurationError
-from services.risk.authority import IndependentRiskAuthority, RiskPolicy
+from core.contracts.schemas import DemoOrderRequest, MarketClass, MarketQuote, OrderSide, OrderType, RiskDecision
+from core.contracts.vocabulary import DataClass
+from core.exceptions import ConfigurationError, InvalidRequestError, LiveTradingDisabledError, PermissionDeniedError
+from services.markets.instruments import get_instrument
+from services.risk.authority import (
+    AccountState,
+    IndependentRiskAuthority,
+    MarketState,
+    PositionState,
+    RecentOrder,
+    order_fingerprint,
+)
+from services.risk.policy import RiskPolicy, validate_limits
+
+NOW = datetime(2026, 6, 10, 5, 30, tzinfo=UTC)
+BUY, SELL = OrderSide.BUY, OrderSide.SELL
 
 
-def _fresh_quote(instrument: str = "EURUSD", stale: bool = False) -> MarketQuote:
-    return MarketQuote(
-        instrument=instrument,
-        market=MarketClass.FOREX,
-        bid=1.08495,
-        ask=1.08505,
-        spread=0.00010,
-        timestamp=datetime.now(UTC) - timedelta(seconds=600 if stale else 1),
-        provider="deterministic_forex_fixture",
-        is_stale=stale,
-        staleness_seconds=600.0 if stale else 1.0,
+def quote(symbol: str = "RELIANCE.NS", bid: float = 1000.0, ask: float = 1000.1, **extra: Any) -> MarketQuote:
+    instrument = get_instrument(symbol)
+    fields: dict[str, Any] = {
+        "instrument": symbol,
+        "market": instrument.market,
+        "bid": bid,
+        "ask": ask,
+        "spread": ask - bid,
+        "timestamp": NOW,
+        "provider": "test",
+        "data_class": DataClass.LIVE,
+        "session_open": True,
+    }
+    fields.update(extra)
+    return MarketQuote(**fields)
+
+
+def order(**extra: Any) -> DemoOrderRequest:
+    fields: dict[str, Any] = {
+        "instrument": "RELIANCE.NS",
+        "side": BUY,
+        "quantity_lots": 100,
+        "stop_loss": 960.0,
+        "take_profit": 1080.0,
+        "idempotency_key": "key-000001",
+        "signal_timestamp": NOW - timedelta(seconds=30),
+    }
+    fields.update(extra)
+    return DemoOrderRequest(**fields)
+
+
+MARKET = MarketState(
+    quote=quote(),
+    fx_rate=1.0,
+    average_daily_quantity=1_000_000,
+    annual_volatility=0.25,
+    volatility_ratio=1.1,
+    previous_close=1002.0,
+    daily_volatility=0.015,
+)
+ACCOUNT = AccountState(currency="INR", equity=1e6, peak_equity=1e6, day_start_equity=1e6)
+
+
+def position(symbol: str = "TCS.NS", notional: float = 100_000.0, **extra: Any) -> PositionState:
+    instrument = get_instrument(symbol)
+    fields: dict[str, Any] = {
+        "symbol": symbol,
+        "side": BUY,
+        "quantity": 10,
+        "market": instrument.market,
+        "notional": notional,
+        "max_leverage": instrument.max_leverage,
+        "risk_to_stop": 1_000.0,
+        "base_currency": instrument.base_currency,
+        "quote_currency": instrument.quote_currency,
+        "sector": instrument.sector,
+        "issuer": instrument.issuer,
+    }
+    fields.update(extra)
+    return PositionState(**fields)
+
+
+def decide(
+    request: DemoOrderRequest | None = None,
+    market: MarketState = MARKET,
+    account: AccountState = ACCOUNT,
+    policy: RiskPolicy | None = None,
+    **extra: Any,
+) -> RiskDecision:
+    request = request or order()
+    authority = IndependentRiskAuthority(policy)
+    return authority.evaluate_order(
+        "user_1", request, get_instrument(request.instrument), market, account, now=NOW, **extra
     )
 
 
-def test_valid_demo_order_approved() -> None:
-    auth = IndependentRiskAuthority()
-    order = DemoOrderRequest(
-        instrument="EURUSD",
-        side=OrderSide.BUY,
-        quantity_lots=0.1,
-        stop_loss=1.08005,
-        take_profit=1.09505,
-        idempotency_key="ord_valid_1",
-    )
-    decision = auth.evaluate_order(
-        order,
-        _fresh_quote(),
-        account_equity=10000.0,
-        daily_realized_pnl=0.0,
-        open_positions_count=0,
-        current_exposure_lots=0.0,
-        emergency_stop_active=False,
-        is_duplicate_key=False,
-    )
-    assert decision.approved is True
-    assert decision.computed_risk_pct <= 0.02
+def failed(decision: RiskDecision) -> set[str]:
+    return {c.control for c in decision.checks if not c.passed}
 
 
-def test_risk_rejections_enforced() -> None:
-    auth = IndependentRiskAuthority(RiskPolicy())
-    q = _fresh_quote()
-
-    # 1. Emergency kill switch
-    order = DemoOrderRequest(
-        instrument="EURUSD", side=OrderSide.BUY, quantity_lots=0.1, stop_loss=1.08005, idempotency_key="key_0001"
-    )
-    d = auth.evaluate_order(
-        order,
-        q,
-        account_equity=10000.0,
-        daily_realized_pnl=0.0,
-        open_positions_count=0,
-        current_exposure_lots=0.0,
-        emergency_stop_active=True,
-        is_duplicate_key=False,
-    )
-    assert not d.approved and any("kill switch" in r for r in d.reasons)
-
-    # 2. Excessive per-trade risk (>2%)
-    big = DemoOrderRequest(
-        instrument="EURUSD", side=OrderSide.BUY, quantity_lots=2.0, stop_loss=1.07005, idempotency_key="key_0002"
-    )
-    d2 = auth.evaluate_order(
-        big,
-        q,
-        account_equity=10000.0,
-        daily_realized_pnl=0.0,
-        open_positions_count=0,
-        current_exposure_lots=0.0,
-        emergency_stop_active=False,
-        is_duplicate_key=False,
-    )
-    assert not d2.approved and any("Per-trade risk" in r for r in d2.reasons)
-
-    # 3. Missing stop-loss
-    no_sl = DemoOrderRequest(instrument="EURUSD", side=OrderSide.BUY, quantity_lots=0.1, idempotency_key="key_0003")
-    d3 = auth.evaluate_order(
-        no_sl,
-        q,
-        account_equity=10000.0,
-        daily_realized_pnl=0.0,
-        open_positions_count=0,
-        current_exposure_lots=0.0,
-        emergency_stop_active=False,
-        is_duplicate_key=False,
-    )
-    assert not d3.approved and any("Stop-loss is mandatory" in r for r in d3.reasons)
-
-    # 4. Daily loss limit breached
-    d4 = auth.evaluate_order(
-        order,
-        q,
-        account_equity=10000.0,
-        daily_realized_pnl=-600.0,
-        open_positions_count=0,
-        current_exposure_lots=0.0,
-        emergency_stop_active=False,
-        is_duplicate_key=False,
-    )
-    assert not d4.approved and any("Daily loss limit" in r for r in d4.reasons)
-
-    # 5. Stale quote & duplicate key & restricted instrument
-    d5 = auth.evaluate_order(
-        DemoOrderRequest(
-            instrument="BTCUSD", side=OrderSide.BUY, quantity_lots=0.1, stop_loss=1.0, idempotency_key="key_0005"
-        ),
-        _fresh_quote("BTCUSD", stale=True),
-        account_equity=10000.0,
-        daily_realized_pnl=0.0,
-        open_positions_count=5,
-        current_exposure_lots=5.0,
-        emergency_stop_active=False,
-        is_duplicate_key=True,
-    )
-    assert not d5.approved and len(d5.reasons) >= 4
+def test_the_base_case_is_approved_with_every_check_listed() -> None:
+    decision = decide()
+    assert decision.approved and decision.reasons == []
+    # Risk is (1000.10 - 960) x 100.
+    assert decision.computed_risk_amount == 4_010.0
+    assert decision.computed_risk_pct == pytest.approx(0.00401)
+    assert decision.order_value == 100_010.0
+    assert len(decision.checks) >= 25
+    assert all(c.detail for c in decision.checks)
 
 
-def test_live_trading_cannot_be_enabled_in_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("JARVIS_LIVE_TRADING_ENABLED", "true")
-    with pytest.raises(ConfigurationError):
-        Settings.from_env()
+FX_MARKET = replace(MARKET, quote=quote("EURUSD", 1.1000, 1.1001), fx_rate=90.0, previous_close=1.1)
+FX_ORDER = order(instrument="EURUSD", quantity_lots=0.1, stop_loss=1.0950, take_profit=1.12)
+
+
+CASES: list[tuple[str, dict[str, Any]]] = [
+    ("emergency_stop", {"account": replace(ACCOUNT, emergency_stop=True)}),
+    ("venue_connection", {"account": replace(ACCOUNT, venue_connected=False)}),
+    ("reconciliation", {"account": replace(ACCOUNT, reconciled=False)}),
+    ("account_value", {"account": replace(ACCOUNT, unpriced_symbols=("TCS.NS",))}),
+    ("account_value", {"account": replace(ACCOUNT, stale_symbols=("TCS.NS",))}),
+    ("data_consistency", {"account": replace(ACCOUNT, price_kinds=frozenset({True}))}),
+    ("daily_loss", {"account": replace(ACCOUNT, day_start_equity=1_060_000.0, peak_equity=1_060_000.0)}),
+    ("daily_loss", {"account": replace(ACCOUNT, day_start_equity=0.0)}),
+    ("drawdown", {"account": replace(ACCOUNT, peak_equity=1_120_000.0)}),
+    ("fresh_data", {"market": replace(MARKET, quote=quote(is_stale=True, stale_reason="it is 9 minutes old"))}),
+    ("liquidity_spread", {"market": replace(MARKET, quote=quote(ask=1005.0))}),
+    ("abnormal_price", {"market": replace(MARKET, previous_close=850.0)}),
+    ("liquidity_volume", {"market": replace(MARKET, average_daily_quantity=1_500)}),
+    ("volatility", {"market": replace(MARKET, annual_volatility=3.0)}),
+    ("volatility", {"market": replace(MARKET, annual_volatility=float("nan"))}),
+    ("volatility_spike", {"market": replace(MARKET, volatility_ratio=5.0)}),
+    ("reference_history", {"market": replace(MARKET, previous_close=None)}),
+    ("reference_history", {"market": replace(MARKET, annual_volatility=None)}),
+    ("signal_age", {"request": order(signal_timestamp=NOW - timedelta(minutes=6))}),
+    ("signal_age", {"request": order(signal_timestamp=NOW + timedelta(minutes=2))}),
+    ("signal_age", {"request": order(signal_timestamp=NOW.replace(tzinfo=None))}),
+    (
+        "order_rate",
+        {
+            "account": replace(
+                ACCOUNT,
+                recent_orders=tuple(RecentOrder("TCS.NS", BUY, i, NOW - timedelta(minutes=i)) for i in range(1, 21)),
+            )
+        },
+    ),
+    (
+        "duplicate_order",
+        {"account": replace(ACCOUNT, recent_orders=(RecentOrder("RELIANCE.NS", BUY, 100, NOW),))},
+    ),
+    ("quantity", {"request": order(quantity_lots=10.5)}),
+    ("short_selling", {"request": order(side=SELL, stop_loss=1040.0, take_profit=950.0)}),
+    ("stop_loss", {"request": order(stop_loss=1000.05)}),
+    ("take_profit", {"request": order(take_profit=990.0)}),
+    ("order_type", {"request": order(order_type=OrderType.STOP, stop_price=999.0)}),
+    ("order_type", {"request": order(order_type=OrderType.STOP)}),
+    ("order_type", {"request": order(order_type=OrderType.LIMIT)}),
+    ("risk_per_trade", {"request": order(quantity_lots=250, stop_loss=900.0)}),
+    ("total_open_risk", {"account": replace(ACCOUNT, positions=(position(risk_to_stop=58_000.0),))}),
+    ("total_open_risk", {"account": replace(ACCOUNT, positions=(position(notional=70_000.0, risk_to_stop=None),))}),
+    (
+        "open_positions",
+        {"policy": RiskPolicy(max_open_positions=1), "account": replace(ACCOUNT, positions=(position(),))},
+    ),
+    ("order_value", {"policy": RiskPolicy(max_order_value_multiple=0.05)}),
+    ("portfolio_exposure", {"policy": RiskPolicy(max_gross_exposure_multiple=0.05)}),
+    (
+        "margin",
+        {"account": replace(ACCOUNT, positions=(position("NIFTY50", 850_000.0),))},
+    ),
+    ("concentration", {"account": replace(ACCOUNT, positions=(position("RELIANCE.NS", 250_000.0),))}),
+    ("concentration", {"account": replace(ACCOUNT, positions=(position("RELIANCE.BO", 250_000.0),))}),
+    ("sector_concentration", {"account": replace(ACCOUNT, positions=(position("XOM", 550_000.0),))}),
+    (
+        "currency_lots",
+        {
+            "request": FX_ORDER,
+            "market": FX_MARKET,
+            "account": replace(ACCOUNT, positions=(position("GBPJPY", 100_000.0, quantity=5.0),)),
+        },
+    ),
+    (
+        "currency_concentration",
+        {
+            "request": FX_ORDER,
+            "market": FX_MARKET,
+            "account": replace(ACCOUNT, positions=tuple(position("USDJPY", 1_000.0, quantity=0.01) for _ in range(3))),
+        },
+    ),
+]
+
+
+@pytest.mark.parametrize(("control", "changes"), CASES, ids=[f"{i}-{c[0]}" for i, c in enumerate(CASES)])
+def test_each_control_refuses_on_its_own(control: str, changes: dict[str, Any]) -> None:
+    decision = decide(**changes)
+    assert not decision.approved
+    assert failed(decision) == {control}
+    assert decision.approval_token is None
+    assert decision.reasons and all(r.endswith(".") for r in decision.reasons)
+
+
+def test_every_control_in_the_source_has_a_case() -> None:
+    source = Path("services/risk/authority.py").read_text()
+    controls = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "add":
+            if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                controls.add(node.args[0].value)
+    covered = {c[0] for c in CASES} | {"valid_numbers", "valid_quote", "equity", "instrument_permitted"}
+    assert controls == covered
+
+
+def test_an_order_without_a_stop_counts_as_risking_everything() -> None:
+    decision = decide(order(stop_loss=None, take_profit=None))
+    assert {"stop_loss", "risk_per_trade", "total_open_risk"} == failed(decision)
+    assert decision.computed_risk_amount == 100_010.0
+
+
+@pytest.mark.parametrize("field", ["equity", "peak_equity", "day_start_equity"])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_numbers_that_are_not_numbers_are_refused(field: str, bad: float) -> None:
+    """The old authority approved orders when equity was NaN."""
+    decision = decide(account=replace(ACCOUNT, **{field: bad}))
+    assert not decision.approved and "valid_numbers" in failed(decision)
+    assert math.isfinite(decision.computed_risk_pct)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -1.0])
+def test_an_unusable_exchange_rate_is_refused(bad: float) -> None:
+    decision = decide(market=replace(MARKET, fx_rate=bad))
+    assert failed(decision) & {"valid_numbers", "valid_quote"}
+
+
+def test_unusable_quotes_are_refused() -> None:
+    crossed = quote().model_copy(update={"bid": 1001.0, "ask": 1000.0})
+    assert "valid_quote" in failed(decide(market=replace(MARKET, quote=crossed)))
+    broken = quote().model_copy(update={"bid": float("nan")})
+    assert "valid_numbers" in failed(decide(market=replace(MARKET, quote=broken)))
+
+
+@pytest.mark.parametrize("equity", [0.0, -100.0])
+def test_an_empty_account_cannot_trade(equity: float) -> None:
+    decision = decide(account=replace(ACCOUNT, equity=equity))
+    assert "equity" in failed(decision)
+
+
+@pytest.mark.parametrize("symbol", ["NIFTY50", "ES"])
+def test_instruments_that_are_not_for_paper_trading_are_refused(symbol: str) -> None:
+    market = replace(MARKET, quote=quote(symbol))
+    decision = decide(order(instrument=symbol, quantity_lots=1), market)
+    assert "instrument_permitted" in failed(decision)
+
+
+def test_real_money_orders_are_never_evaluated() -> None:
+    request = order().model_copy(update={"account_mode": "live"})
+    with pytest.raises(LiveTradingDisabledError):
+        decide(request)
+    authority = IndependentRiskAuthority()
+    with pytest.raises(LiveTradingDisabledError):
+        authority.verify_approval(decide(), "user_1", request, NOW)
+
+
+def test_the_second_check_of_a_waiting_order_ignores_the_signals_age() -> None:
+    old = order(signal_timestamp=NOW - timedelta(days=2))
+    assert failed(decide(old)) == {"signal_age"}
+    assert decide(old, triggered=True).approved
+
+
+# Approvals ------------------------------------------------------------------------------------------------
+
+
+def _approve(authority: IndependentRiskAuthority, request: DemoOrderRequest) -> RiskDecision:
+    decision = authority.evaluate_order("user_1", request, get_instrument(request.instrument), MARKET, ACCOUNT, now=NOW)
+    assert decision.approved
+    return decision
+
+
+def test_an_approval_covers_one_exact_order_for_one_user_for_a_short_time() -> None:
+    authority = IndependentRiskAuthority()
+    request = order()
+    decision = _approve(authority, request)
+    authority.verify_approval(decision, "user_1", request, NOW)
+    for changed in (
+        {"quantity_lots": 101},
+        {"side": SELL},
+        {"stop_loss": 950.0},
+        {"take_profit": None},
+        {"instrument": "TCS.NS"},
+        {"idempotency_key": "key-000002"},
+        {"order_type": OrderType.LIMIT, "limit_price": 999.0},
+    ):
+        with pytest.raises(PermissionDeniedError, match="does not match"):
+            authority.verify_approval(decision, "user_1", request.model_copy(update=changed), NOW)
+    with pytest.raises(PermissionDeniedError, match="does not match"):
+        authority.verify_approval(decision, "user_2", request, NOW)
+    with pytest.raises(PermissionDeniedError, match="expired"):
+        authority.verify_approval(decision, "user_1", request, NOW + timedelta(seconds=31))
+    with pytest.raises(PermissionDeniedError, match="does not match"):
+        IndependentRiskAuthority().verify_approval(decision, "user_1", request, NOW)
+
+
+@pytest.mark.parametrize("token", [None, "", "1", "abc.def", ".", "99999999999."])
+def test_malformed_approvals_are_refused(token: str | None) -> None:
+    authority = IndependentRiskAuthority()
+    decision = _approve(authority, order()).model_copy(update={"approval_token": token})
+    with pytest.raises(PermissionDeniedError):
+        authority.verify_approval(decision, "user_1", order(), NOW)
+
+
+def test_flipping_a_refusal_to_approved_does_not_help() -> None:
+    authority = IndependentRiskAuthority()
+    refused = decide(order(stop_loss=None))
+    forged = refused.model_copy(update={"approved": True, "reasons": []})
+    with pytest.raises(PermissionDeniedError):
+        authority.verify_approval(forged, "user_1", order(stop_loss=None), NOW)
+
+
+def test_the_fingerprint_does_not_depend_on_letter_case() -> None:
+    assert order_fingerprint("u", order(instrument="reliance.ns")) == order_fingerprint("u", order())
+
+
+# Policy ---------------------------------------------------------------------------------------------------
+
+
+def test_a_users_limits_only_tighten() -> None:
+    policy = RiskPolicy()
+    looser = {k: v * 10 for k, v in policy.as_dict().items() if k != "duplicate_window_seconds"}
+    assert policy.tightened(looser) == policy
+    tighter = policy.tightened({"max_open_positions": 2, "duplicate_window_seconds": 30, "unknown": 1})
+    assert tighter.max_open_positions == 2 and tighter.duplicate_window_seconds == 30
+    assert policy.tightened({"duplicate_window_seconds": 1}).duplicate_window_seconds == 3
+    decision = decide(limits=RiskPolicy(max_risk_per_trade_pct=0.001))
+    assert failed(decision) == {"risk_per_trade"}
+
+
+def test_the_operator_cannot_go_beyond_the_hard_ceilings() -> None:
+    assert RiskPolicy.from_json('{"max_open_positions": 5}').max_open_positions == 5
+    for raw in (
+        '{"max_risk_per_trade_pct": 0.5}',
+        '{"max_daily_loss_pct": 1}',
+        '{"max_open_positions": 0}',
+        '{"max_open_positions": 2.5}',
+        '{"max_open_positions": true}',
+        '{"made_up": 1}',
+        '{"max_risk_per_trade_pct": NaN}',
+        "[1]",
+        "not json",
+    ):
+        with pytest.raises(ConfigurationError):
+            RiskPolicy.from_json(raw)
+    with pytest.raises(InvalidRequestError):
+        validate_limits({"max_risk_per_trade_pct": -1})
+
+
+# Properties -----------------------------------------------------------------------------------------------
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    quantity=st.integers(min_value=1, max_value=5_000),
+    stop=st.floats(min_value=500.0, max_value=1_100.0),
+    held=st.lists(st.floats(min_value=0, max_value=400_000), max_size=6),
+    risk=st.floats(min_value=0, max_value=50_000),
+    equity=st.floats(min_value=1_000, max_value=5_000_000),
+)
+def test_whatever_is_approved_is_within_every_limit(
+    quantity: int, stop: float, held: list[float], risk: float, equity: float
+) -> None:
+    account = AccountState(
+        currency="INR",
+        equity=equity,
+        peak_equity=equity,
+        day_start_equity=equity,
+        positions=tuple(position("TCS.NS", n, risk_to_stop=risk) for n in held),
+    )
+    decision = decide(order(quantity_lots=quantity, stop_loss=round(stop, 1), take_profit=None), account=account)
+    if not decision.approved:
+        assert decision.approval_token is None and decision.reasons
+        return
+    policy = RiskPolicy()
+    value = quantity * 1000.1
+    assert (1000.1 - round(stop, 1)) * quantity <= policy.max_risk_per_trade_pct * equity * 1.000001
+    assert risk * len(held) + (1000.1 - round(stop, 1)) * quantity <= policy.max_open_risk_pct * equity * 1.000001
+    assert value <= policy.max_symbol_exposure_pct * equity * 1.000001
+    assert sum(held) + value <= policy.max_margin_use_pct * equity * 1.000001
+    assert len(held) < policy.max_open_positions
+    assert get_instrument("RELIANCE.NS").market is MarketClass.STOCKS

@@ -41,7 +41,12 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q"
+addopts = "-q --strict-markers"
+markers = [
+    "postgres: needs a PostgreSQL server, given by JARVIS_TEST_POSTGRES_URL",
+    "browser: needs a Chromium browser and Node.js with Playwright",
+    "live: talks to a real external service; never runs unless asked for by name",
+]
 filterwarnings = [
     "ignore::DeprecationWarning:starlette.*",
     "ignore:Using.*httpx.*with.*starlette.testclient:DeprecationWarning",

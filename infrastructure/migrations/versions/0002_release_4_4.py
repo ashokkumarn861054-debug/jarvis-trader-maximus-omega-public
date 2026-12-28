@@ -86,6 +86,10 @@ def _alter_existing_tables() -> None:
         batch.add_column(sa.Column("strategy_tag", sa.String(length=64), nullable=True))
         batch.add_column(sa.Column("analysis_id", sa.String(length=64), nullable=True))
         batch.add_column(sa.Column("account_epoch", sa.Integer(), server_default="0", nullable=False))
+        batch.add_column(sa.Column("pending_close_quantity", sa.Float(), nullable=True))
+        batch.add_column(sa.Column("close_requested_at", sa.DateTime(timezone=True), nullable=True))
+        batch.add_column(sa.Column("hold_reason", sa.Text(), nullable=True))
+        batch.add_column(sa.Column("evaluated_until", sa.DateTime(timezone=True), nullable=True))
         batch.add_column(sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True))
         batch.add_column(sa.Column("filled_at", sa.DateTime(timezone=True), nullable=True))
         batch.create_unique_constraint("uq_demo_orders_user_idempotency", ["user_id", "idempotency_key"])
@@ -290,6 +294,7 @@ def _create_new_tables() -> None:
         sa.Column("amount", sa.Float(), nullable=False),
         sa.Column("balance_after", sa.Float(), nullable=False),
         sa.Column("order_id", sa.String(length=64), nullable=True),
+        sa.Column("effective_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(["account_id"], ["demo_accounts.id"]),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
@@ -323,6 +328,20 @@ def _create_new_tables() -> None:
     op.create_index("ix_paper_fills_order_id", "paper_fills", ["order_id"])
     op.create_index("ix_paper_fills_user_id", "paper_fills", ["user_id"])
 
+    op.create_table(
+        "journal_entries",
+        sa.Column("id", sa.String(length=64), nullable=False),
+        sa.Column("user_id", sa.String(length=64), nullable=False),
+        sa.Column("order_id", sa.String(length=64), nullable=True),
+        sa.Column("note", sa.Text(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
+        sa.ForeignKeyConstraint(["order_id"], ["demo_orders.id"]),
+        sa.PrimaryKeyConstraint("id"),
+    )
+    op.create_index("ix_journal_entries_order_id", "journal_entries", ["order_id"])
+    op.create_index("ix_journal_entries_user_id", "journal_entries", ["user_id"])
+
 
 def _label_existing_rows() -> None:
     op.execute(
@@ -335,13 +354,15 @@ def _label_existing_rows() -> None:
         "peak_equity = CASE WHEN equity > balance THEN equity ELSE balance END"
     )
     op.execute(
-        "INSERT INTO account_ledger (account_id, user_id, epoch, kind, amount, balance_after, created_at) "
-        "SELECT id, user_id, 0, 'opening_balance', balance, balance, updated_at FROM demo_accounts"
+        "INSERT INTO account_ledger "
+        "(account_id, user_id, epoch, kind, amount, balance_after, effective_at, created_at) "
+        "SELECT id, user_id, 0, 'opening_balance', balance, balance, updated_at, updated_at FROM demo_accounts"
     )
 
 
 def downgrade() -> None:
     """Return to the old schema. The new tables and their contents are dropped, so take a backup first."""
+    op.drop_table("journal_entries")
     op.drop_table("paper_fills")
     op.drop_table("account_ledger")
     op.drop_table("strategy_versions")
@@ -360,6 +381,10 @@ def downgrade() -> None:
         for column in (
             "filled_at",
             "expires_at",
+            "evaluated_until",
+            "hold_reason",
+            "close_requested_at",
+            "pending_close_quantity",
             "account_epoch",
             "analysis_id",
             "strategy_tag",
