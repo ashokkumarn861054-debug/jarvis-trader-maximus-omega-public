@@ -132,10 +132,16 @@ const FRESH = {
   historical_file: ["fact", "From a file"],
   simulated: ["bad", "Simulated, not real"],
 };
-export function dataClass(name, stale = false) {
+export function dataClass(name) {
   const [kind, text] = FRESH[name] || ["plain", words(name || "unknown source")];
-  if (stale && name !== "simulated") return chip(name === "live" ? "Last price" : text, "warn");
   return chip(text, kind);
+}
+/** How fresh a price is. A price from before the market closed is real, but it is not live any more. */
+export function freshness(quote) {
+  if (quote.data_class === "simulated") return dataClass("simulated");
+  if (quote.session_open === false) return chip("Market closed, last price", "fact");
+  if (quote.is_stale) return chip("Old price", "warn");
+  return dataClass(quote.data_class);
 }
 
 export function card(title, options = {}, ...children) {
@@ -271,5 +277,5 @@ export const confirm = (title, text, label = "Continue", kind = "primary") =>
   dialog(title, h("p", null, text), [["Cancel", false], [label, true, kind]]);
 
 export function pageHead(title, text, actions) {
-  return h("div", { class: "page-head" }, h("h1", null, title), actions ? h("div", { class: "actions" }, actions) : null, text ? h("p", null, text) : null);
+  return h("div", { class: "page-head" }, h("div", { class: "row spread" }, h("h1", null, title), actions ? h("div", { class: "row" }, actions) : null), text ? h("p", null, text) : null);
 }

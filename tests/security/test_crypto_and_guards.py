@@ -14,6 +14,7 @@ from core.security.crypto import (
     encrypt_aes_256_gcm,
     generate_ed25519_keypair,
     hash_password,
+    password_problem,
     sign_ed25519,
     verify_ed25519,
     verify_password,
@@ -86,3 +87,21 @@ def test_prompt_injection_sanitizer_and_rate_limiter() -> None:
     limiter.check("client-1")
     with pytest.raises(RateLimitExceededError):
         limiter.check("client-1")
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "short", "elevenchars", "password12345", "P@ssw0rd!2026", "aaaaaaaaaaaaaaa", "123456789012345", "Trading!!!2026",
+        "jarvis-trader-2026", "meera.kapoor.99",
+    ],
+)  # fmt: skip
+def test_guessable_new_passwords_are_refused(password: str) -> None:
+    assert password_problem(password, "meera.kapoor@example.test") is not None
+
+
+@pytest.mark.parametrize(
+    "password", ["correct horse battery", "OmegaSecure#2026", "k3f9-xq2p-77da", "मेरा पासवर्ड बहुत लंबा"]
+)
+def test_good_new_passwords_are_accepted(password: str) -> None:
+    assert password_problem(password, "meera.kapoor@example.test") is None

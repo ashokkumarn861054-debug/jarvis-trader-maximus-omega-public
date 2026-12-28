@@ -40,7 +40,9 @@ def test_register_and_sign_in_return_a_working_token(server: Server) -> None:
     assert register(server, "second@example.test")["role"] == "trader"
 
 
-@pytest.mark.parametrize("email", ["no-at-sign", "two@@example.test", "a@nodot", "@example.test", "sp ace@example.test"])
+@pytest.mark.parametrize(
+    "email", ["no-at-sign", "two@@example.test", "a@nodot", "@example.test", "sp ace@example.test"]
+)
 def test_a_bad_address_is_refused(server: Server, email: str) -> None:
     answer = server.client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD})
     assert answer.status_code in (400, 422)
@@ -95,7 +97,9 @@ def test_the_page_gets_a_cookie_that_scripts_cannot_read(server: Server) -> None
 
 def test_a_change_with_the_cookie_needs_the_page_header_and_the_same_site(server: Server) -> None:
     """The browser sends the cookie on its own, so another site could otherwise make changes."""
-    server.client.post("/api/v1/auth/register", json={"email": "web@example.test", "password": PASSWORD, "cookie": True})
+    server.client.post(
+        "/api/v1/auth/register", json={"email": "web@example.test", "password": PASSWORD, "cookie": True}
+    )
     stop = {"active": True}
     plain = server.client.post("/api/v1/demo/emergency-stop", json=stop)
     assert plain.status_code == 403
@@ -134,7 +138,9 @@ def test_changing_the_password_ends_other_sessions_and_needs_the_old_one(server:
     assert old.status_code == 401
 
 
-@pytest.mark.parametrize("header", ["Basic abc", "Bearer", "Bearer ", "Bearer x.y", "Token abc", "Bearer " + "a" * 9000])
+@pytest.mark.parametrize(
+    "header", ["Basic abc", "Bearer", "Bearer ", "Bearer x.y", "Token abc", "Bearer " + "a" * 9000]
+)
 def test_a_broken_authorization_header_is_a_clean_refusal(server: Server, header: str) -> None:
     answer = server.client.get("/api/v1/auth/me", headers={"Authorization": header})
     assert answer.status_code == 401
@@ -169,7 +175,9 @@ def test_private_use_prices_allow_one_account_only(tmp_path: Path) -> None:
 def test_preferences_are_checked_and_kept(server: Server) -> None:
     person = server.person("chooser")
     assert person.get("/preferences").json()["default_instrument"] == "NIFTY50"
-    saved = person.put("/preferences", {"watchlist": ["reliance.ns", "TCS.NS", "RELIANCE.NS"], "default_timeframe": "h1"})
+    saved = person.put(
+        "/preferences", {"watchlist": ["reliance.ns", "TCS.NS", "RELIANCE.NS"], "default_timeframe": "h1"}
+    )
     assert saved.status_code == 200, saved.text
     now = person.get("/preferences").json()
     assert now["watchlist"] == ["RELIANCE.NS", "TCS.NS"]

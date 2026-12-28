@@ -63,6 +63,7 @@ def instrument_details(symbol: str, request: Request, caller: Reader) -> dict[st
         "calendar": item.calendar.describe(container.clock()),
         "eligibility": assess(item, container.settings.jurisdiction),
         "stored_history": container.market_data.stored_coverage(item.symbol),
+        "features": container.market_data.features_for(item.symbol),
     }
 
 

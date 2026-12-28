@@ -23,6 +23,7 @@ from core.security.crypto import (
     create_signed_token,
     hash_password,
     password_needs_rehash,
+    password_problem,
     verify_password,
     verify_signed_token,
 )
@@ -94,6 +95,13 @@ class AccountService:
             raise InvalidRequestError("Enter a valid email address.")
         return email
 
+    @staticmethod
+    def _new_hash(password: str, email: str = "") -> str:
+        problem = password_problem(password, email)
+        if problem is not None:
+            raise SecurityError(problem, code="WEAK_PASSWORD")
+        return hash_password(password)
+
     def register(self, email: str, password: str, *, role: str | None = None, force: bool = False) -> UserRecord:
         """Create an account. The first one on a server becomes its administrator.
 
@@ -102,7 +110,7 @@ class AccountService:
         address = self._email(email)
         if role is not None and role not in ROLES:
             raise InvalidRequestError(f"Unknown role. Choose from {', '.join(ROLES)}.")
-        hashed = hash_password(password)
+        hashed = self._new_hash(password, address)
         with self._db.session() as db:
             if db.get_bind().dialect.name == "postgresql":
                 db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _REGISTRATION_LOCK})
@@ -198,7 +206,9 @@ class AccountService:
     def change_password(self, user_id: str, current: str, new: str, address: str) -> UserRecord:
         """Change a password and end every other session."""
         self._confirm(user_id, current, address)
-        hashed = hash_password(new)
+        with self._db.read_session() as db:
+            email = self._user(db, user_id).email
+        hashed = self._new_hash(new, email)
         with self._db.session() as db:
             user = self._user(db, user_id)
             user.password_hash = hashed
@@ -439,7 +449,7 @@ class AccountService:
 
     def set_password(self, user_id: str, new: str) -> None:
         """For the operator's command line, when someone has forgotten theirs."""
-        hashed = hash_password(new)
+        hashed = self._new_hash(new)
         with self._db.session() as db:
             user = self._user(db, user_id)
             user.password_hash = hashed

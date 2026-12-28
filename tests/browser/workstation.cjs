@@ -1,0 +1,224 @@
+// Drives the workstation in Chromium. Prints one JSON line per step; the Python test reads them.
+const { chromium } = require("playwright");
+const [, , base, shots] = process.argv;
+const PASSWORD = "correct horse battery";
+const steps = [];
+let page;
+const noise = [];
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+async function step(name, run) {
+  noise.length = 0;
+  try {
+    await run();
+    check(!noise.length, `browser errors: ${noise.join(" | ")}`);
+    steps.push({ name, ok: true });
+  } catch (error) {
+    steps.push({ name, ok: false, detail: String(error.message).slice(0, 900) });
+    if (page) await page.screenshot({ path: `${shots}/failed-${steps.length}.png`, fullPage: true }).catch(() => {});
+  }
+}
+const settled = async () => {
+  await page.waitForTimeout(150);
+  await page.waitForFunction(() => !document.querySelector(".loading"), null, { timeout: 30000 });
+};
+const go = async (hash) => {
+  await page.evaluate((h) => { location.hash = h; }, hash);
+  await settled();
+};
+const card = (title) => page.locator("section.card", { has: page.locator("h2", { hasText: title }) }).first();
+const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "lab", "agents", "assistant", "news", "screenshot", "alerts", "system", "settings"];
+
+(async () => {
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  page.on("console", (m) => { if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) noise.push(m.text()); });
+  page.on("pageerror", (e) => noise.push(e.message));
+  page.on("response", (r) => { if (r.status() >= 500) noise.push(`${r.status()} ${r.url()}`); });
+
+  await step("a weak password is refused and a good one opens the workstation", async () => {
+    await page.goto(base);
+    await page.fill("input[type=email]", "browser@example.test");
+    await page.fill("input[type=password]", "password12345");
+    await page.click("button[type=submit]");
+    await page.waitForSelector(".notice.bad");
+    await page.fill("input[type=password]", PASSWORD);
+    await page.click("button[type=submit]");
+    await page.waitForSelector(".shell");
+    await settled();
+    check(await page.locator("h1").innerText() === "Dashboard", "the dashboard did not open");
+  });
+
+  const available = await page.locator(".side nav a").evaluateAll((links) => links.map((a) => a.getAttribute("href").slice(2)));
+  const pages = PAGES.filter((p) => available.includes(p.split("/")[0]));
+  for (const name of pages) {
+    await step(`page ${name} loads without errors`, async () => {
+      await go(`#/${name}`);
+      check(await page.locator("main h1").count() === 1, "the page has no heading");
+      check(!(await page.locator("main > .notice.bad").count()), await page.locator("main").innerText());
+      await page.screenshot({ path: `${shots}/${name.replace("/", "-")}.png`, fullPage: true });
+    });
+  }
+
+  await step("an order without a stop is refused with a reason", async () => {
+    await go("#/markets/RELIANCE.NS");
+    const form = card("Paper order");
+    await form.getByLabel("Quantity").fill("900");
+    await form.getByRole("button", { name: "Check risk and cost" }).click();
+    await form.locator(".notice.bad li").first().waitFor();
+    check(await form.getByRole("button", { name: "Place paper order" }).count() === 0, "a refused order can be placed");
+  });
+
+  await step("a checked order is placed once, shown, and closed", async () => {
+    const form = card("Paper order");
+    await form.getByLabel("Quantity").fill("10");
+    await form.getByLabel("Stop loss").fill("970");
+    await form.getByRole("button", { name: "Check risk and cost" }).click();
+    await form.locator(".notice.good").waitFor();
+    check(/₹11\.88/.test(await form.innerText()), "the charges are not shown");
+    await form.getByRole("button", { name: "Place paper order" }).dblclick();
+    await page.locator("#toasts > div").first().waitFor();
+    await go("#/trade");
+    const open = card("Open positions");
+    check(await open.locator("tbody tr").count() === 1, "there should be exactly one position");
+    check(/Long 10/.test(await open.innerText()), "the position is not described");
+    await open.getByRole("button", { name: "Close" }).click();
+    await open.locator(".empty").waitFor();
+    check(/Closed/.test(await card("Records").innerText()), "the closed trade is not in the records");
+  });
+
+  await step("the emergency stop asks first and then blocks orders", async () => {
+    await page.getByRole("button", { name: "Emergency stop" }).click();
+    await page.locator("dialog").getByRole("button", { name: "Stop now" }).click();
+    await page.locator(".notice.bad", { hasText: "Emergency stop is on" }).waitFor();
+    await page.getByRole("button", { name: "Emergency stop" }).click();
+    await page.locator("dialog").getByRole("button", { name: "Turn off" }).click();
+    await page.locator(".notice.bad", { hasText: "Emergency stop is on" }).waitFor({ state: "detached" });
+  });
+
+  await step("text from a person is shown as text and never runs", async () => {
+    await page.getByRole("button", { name: "Notes" }).click();
+    const text = "<img src=x onerror=\"window.hacked=1\"><script>window.hacked=1</script>";
+    await page.getByLabel("New note").fill(text);
+    await page.getByRole("button", { name: "Save note" }).click();
+    await card("Records").getByText(text).waitFor();
+    check(await page.evaluate(() => window.hacked === undefined), "the note ran as code");
+  });
+
+  await step("a back-test shows its evidence and its checks", async () => {
+    await go("#/lab");
+    await page.getByLabel("Bars of history").fill("400");
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.locator(".notice strong", { hasText: "Evidence:" }).waitFor({ timeout: 60000 });
+    await settled();
+    await page.screenshot({ path: `${shots}/lab-result.png`, fullPage: true });
+    check(await page.locator("figure.chart svg").count() >= 1, "there is no chart");
+  });
+
+  await step("the chart works with the keyboard and has a table", async () => {
+    await go("#/markets/RELIANCE.NS");
+    const chart = page.locator("figure.chart svg").first();
+    await chart.focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.locator("figure.chart .tip").first().waitFor();
+    check(/Close/.test(await page.locator("figure.chart .tip").first().innerText()), "the tooltip has no price");
+    await page.getByText("View as a table").first().click();
+    await page.locator("figure.chart table tbody tr").nth(50).waitFor();
+    check(await page.locator("figure.chart table tbody tr").count() > 50, "the table is empty");
+  });
+
+  await step("an alert can be made and deleted", async () => {
+    await go("#/alerts");
+    await page.getByRole("textbox", { name: "Instrument" }).fill("RELIANCE.NS");
+    await page.getByLabel("Value").fill("2000");
+    await page.getByRole("button", { name: "Create alert" }).click();
+    const list = card("Your alerts");
+    await list.getByText("RELIANCE.NS").waitFor();
+    await list.getByRole("button", { name: "Delete" }).click();
+    await list.locator(".empty").waitFor();
+  });
+
+  await step("an API key is shown once", async () => {
+    await go("#/settings");
+    await page.getByRole("button", { name: "Create a key" }).click();
+    await page.locator("dialog").getByRole("button", { name: "Create" }).click();
+    const key = await page.locator("dialog pre").innerText();
+    check(key.startsWith("jrv_"), "no key is shown");
+    await page.locator("dialog").getByRole("button", { name: "Done" }).click();
+    await settled();
+    check(!(await page.locator("main").innerText()).includes(key), "the full key is still on the page");
+  });
+
+  await step("search finds an instrument with the keyboard", async () => {
+    await page.getByRole("combobox", { name: "Find an instrument" }).fill("infosys");
+    await page.locator(".suggest a").first().waitFor();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /^#\/markets\/INFY/.test(location.hash), null, { timeout: 5000 });
+    await settled();
+    // The scripted source has no Infosys prices, so the page must say that instead of showing a number.
+    check(await page.locator(".notice.bad", { hasText: "No price is available" }).count() === 2, "the missing price is not explained");
+    noise.length = 0;
+  });
+
+  await step("no page scrolls sideways on a phone, and the menu opens", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const name of pages) {
+      await go(`#/${name}`);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(over <= 0, `${name} is ${over} pixels too wide`);
+    }
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page.locator(".side.open").waitFor();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: `${shots}/phone-menu.png` });
+    await page.locator(".side a", { hasText: "Dashboard" }).click();
+    await settled();
+    await page.screenshot({ path: `${shots}/phone.png`, fullPage: true });
+    await page.setViewportSize({ width: 1366, height: 900 });
+  });
+
+  await step("the dark theme is kept after a reload", async () => {
+    await go("#/settings");
+    await page.getByLabel("Colours").selectOption("dark");
+    await page.reload();
+    await settled();
+    check(await page.evaluate(() => document.documentElement.dataset.theme === "dark"), "the theme was forgotten");
+    await go("#/markets/RELIANCE.NS");
+    await page.screenshot({ path: `${shots}/dark.png`, fullPage: true });
+  });
+
+  await step("the API reference lists the routes", async () => {
+    await page.goto(`${base}/api/docs`);
+    await page.getByText("/api/v1/demo/orders", { exact: true }).first().waitFor();
+    await page.goto(base);
+    await settled();
+  });
+
+  await step("the page has no script or style that its own policy would block", async () => {
+    const inline = await page.evaluate(() => document.querySelectorAll("script:not([src]), style").length);
+    check(inline === 0, `${inline} inline scripts or styles`);
+    const kept = await page.evaluate(async () => {
+      const names = await caches.keys();
+      const urls = [];
+      for (const name of names) for (const request of await (await caches.open(name)).keys()) urls.push(request.url);
+      return urls;
+    });
+    check(!kept.some((url) => url.includes("/api/")), `API answers are cached: ${kept.filter((u) => u.includes("/api/"))}`);
+  });
+
+  await step("signing out closes the workstation", async () => {
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForSelector(".gate form");
+    const answer = await page.evaluate(() => fetch("/api/v1/auth/me").then((r) => r.status));
+    check(answer === 401, `the session still works (${answer})`);
+    noise.length = 0;
+  });
+
+  await browser.close();
+  console.log(JSON.stringify(steps));
+})().catch((error) => { console.log(JSON.stringify([...steps, { name: "the script ran to its end", ok: false, detail: String(error.stack) }])); process.exit(0); });

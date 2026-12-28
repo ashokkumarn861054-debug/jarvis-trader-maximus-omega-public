@@ -98,10 +98,10 @@ def test_settings(folder: Path, **changes: Any) -> Settings:
 test_settings.__test__ = False  # type: ignore[attr-defined]
 
 
-@contextmanager
-def running_server(
+def make_server(
     folder: Path, *, now: datetime = NSE_OPEN, data_class: DataClass = DataClass.LIVE, **changes: Any
-) -> Iterator[Server]:
+) -> Server:
+    """The application and its scripted prices, before it starts."""
     settings = test_settings(folder, **changes)
     clock = Clock(now)
     provider = ScriptedProvider(clock, data_class=data_class)
@@ -115,5 +115,11 @@ def running_server(
         ),
         clock=clock,
     )
-    with TestClient(create_app(container=container)) as client:
-        yield Server(client, container, clock, provider)
+    return Server(TestClient(create_app(container=container)), container, clock, provider)
+
+
+@contextmanager
+def running_server(folder: Path, **options: Any) -> Iterator[Server]:
+    server = make_server(folder, **options)
+    with server.client:
+        yield server

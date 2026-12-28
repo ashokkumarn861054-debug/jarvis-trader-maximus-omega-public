@@ -32,6 +32,38 @@ _PASSWORD_HASHER = PasswordHasher(
 )
 
 
+#: For new passwords. Shorter ones from earlier releases still work until they are changed.
+MIN_PASSWORD_LENGTH = 12
+#: The words most often found at the core of guessed passwords, plus this application's own names.
+_GUESSABLE = frozenset(
+    "password passwort passw pass qwerty qwertyuiop asdfgh asdfghjkl zxcvbn letmein welcome admin administrator login "
+    "iloveyou monkey dragon football cricket sunshine princess master superman batman trustno changeme default secret "
+    "test user guest root abc abcdef abcdefgh jarvis jarvistrader trader trading omega maximus nifty sensex india "
+    "money stock stocks invest".split()
+)
+
+
+def password_problem(password: str, email: str = "") -> str | None:
+    """Why a new password is too easy to guess, or ``None`` when it is acceptable."""
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return f"Use at least {MIN_PASSWORD_LENGTH} characters. A few unrelated words work well."
+    lower = password.lower()
+    swaps = str.maketrans("@$0134578", "asoleastb")
+    # "P@ssw0rd!2026" is "password" to an attacker, so common swaps and added digits do not count.
+    cores = {
+        "".join(c for c in text if c.isalpha())
+        for text in (lower, lower.translate(swaps), lower.rstrip("0123456789!?.#*-_").translate(swaps))
+    }
+    if len(set(password)) < 5:
+        return "This password repeats a few characters. Use a few unrelated words instead."
+    if cores & _GUESSABLE or "" in cores:
+        return "This password is one of the first that attackers try. Use a few unrelated words instead."
+    name = email.split("@")[0].lower()
+    if len(name) >= 4 and name in lower:
+        return "Do not use your email address in the password."
+    return None
+
+
 def hash_password(password: str) -> str:
     """Hash a password using Argon2id."""
     if len(password) < 8:

@@ -261,6 +261,15 @@ class MarketDataService:
             and (s.provider.capabilities.data_class is DataClass.SIMULATED) == simulated
         ]
 
+    def features_for(self, symbol: str) -> list[str]:
+        """The kinds of real data that the configured sources offer for an instrument."""
+        instrument = self.resolve(symbol)
+        return [
+            f.value
+            for f in Feature
+            if any(s.provider.configured() for s in self._candidates(instrument, f, simulated=False))
+        ]
+
     @property
     def simulation_enabled(self) -> bool:
         return any(

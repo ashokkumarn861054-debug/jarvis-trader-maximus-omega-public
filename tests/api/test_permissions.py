@@ -10,7 +10,7 @@ import pytest
 
 from apps.api.deps import Requires
 from apps.api.main import ROUTERS
-from tests.support.server import SHARE, Server, running_server
+from tests.support.server import PASSWORD, SHARE, Server, running_server
 
 #: The only routes anyone may call. Adding one here is a decision, not an accident.
 PUBLIC = {
@@ -113,7 +113,9 @@ def test_a_trading_key_can_trade_but_not_change_the_account(server: Server) -> N
     assert key.post("/research/backtest", {"instrument": SHARE}).status_code == 403
 
 
-@pytest.mark.parametrize("scopes", ["admin", "manage", "read,manage", ["read", "admin"], "root", "", "READ ,, everything"])
+@pytest.mark.parametrize(
+    "scopes", ["admin", "manage", "read,manage", ["read", "admin"], "root", "", "READ ,, everything"]
+)
 def test_a_key_with_an_unknown_or_account_permission_is_refused(server: Server, scopes: Any) -> None:
     owner = server.person(f"asker-{abs(hash(str(scopes))) % 10_000}")
     answer = owner.post("/keys", {"name": "key", "scopes": scopes})
@@ -191,16 +193,14 @@ def test_an_administrator_sees_everything_but_the_last_one_cannot_be_removed(tmp
     with running_server(tmp_path) as server:
         # The first account on a server is its administrator.
         first = server.client.post(
-            "/api/v1/auth/register", json={"email": "first@example.test", "password": "long enough"}
+            "/api/v1/auth/register", json={"email": "first@example.test", "password": PASSWORD}
         ).json()
         assert first["role"] == "admin"
         second = server.person("second")
         headers = {"Authorization": f"Bearer {first['access_token']}"}
         users = server.client.get("/api/v1/admin/users", headers=headers).json()
         assert [u["role"] for u in users] == ["admin", "trader"]
-        refused = server.client.put(
-            f"/api/v1/admin/users/{first['user_id']}", json={"role": "viewer"}, headers=headers
-        )
+        refused = server.client.put(f"/api/v1/admin/users/{first['user_id']}", json={"role": "viewer"}, headers=headers)
         assert refused.status_code == 409
         events = server.client.get("/api/v1/admin/audit", headers=headers).json()
         assert second.user_id in {e["actor_id"] for e in events}
