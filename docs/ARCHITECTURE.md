@@ -1,25 +1,67 @@
-# Architecture & Operational Documentation
+# Architecture
 
-## 1. Architectural Decisions (ADR-001)
+One Python application, one database, and a web page it serves itself. It runs on one computer or in one container.
 
-- **Modular Monolith over Microservices**: All domain services (`vision`, `ocr`, `ai_gateway`, `quantitative`, `market_structure`, `intelligence`, `market_data`, `risk`, `execution`, `monitoring`, `research`) live as cleanly separated Python packages injected via `AppContainer` in `apps/api/main.py`. This keeps memory footprint low and cloud deployment simple while preserving strict boundaries.
-- **Deterministic Core, Pluggable AI**: All arithmetic (indicators, swing structure, position sizing, risk/reward, backtesting, risk limits) executes in deterministic Python/NumPy/Pandas. The AI Gateway only synthesizes explanations/scenarios and degrades gracefully to `DeterministicLocalAdapter` when external credentials are absent.
-- **Single-Origin Web Workstation**: `apps/web/index.html` is served directly by FastAPI with strict Content-Security-Policy and security headers, eliminating cross-origin deployment friction for zero-install browser usage.
+```
+ browser (apps/web, no framework)          programs with an API key
+          \                                        /
+           FastAPI  (apps/api): sign-in, permissions, rate limits, security headers
+           |
+   +-------+---------+-------------+-------------+---------------+
+   |                 |             |             |               |
+ market data      paper account  strategy lab  130 agents    screenshots, news,
+ (services/        (services/    (services/    + supervisor  alerts, accounts
+  market_data)      execution)    research)    (services/
+   |                 |                          agents)
+   |            risk authority                   |
+   |            (services/risk)            AI gateway (optional)
+   |                 |                    (services/ai_gateway)
+   +---------- database (SQLite or PostgreSQL) and encrypted files ----------+
 
-## 2. Security Controls
+ background worker (apps/worker, or inside the web server): fills waiting orders and stops,
+ checks alerts, scores forecasts, checks the audit chain, deletes expired data
+```
 
-- **Passwords**: Argon2id (`time_cost=2, memory_cost=65536, parallelism=2`).
-- **Sessions**: HMAC-SHA256 signed expiring Bearer tokens.
-- **Private Screenshot Storage**: AES-256-GCM authenticated encryption at rest with `screenshot_id` as AAD; strict magic-byte validation (`PNG`, `JPEG`, `WebP`) and path-traversal rejection.
-- **Prompt Injection Defense**: All OCR-extracted text passes through `sanitize_untrusted_text()` before inspection; embedded directives are redacted and logged.
-- **Immutable Safety Lock**: `live_trading_enabled` is hard-typed `Literal[False]` in `Settings` and rejected at startup if `JARVIS_LIVE_TRADING_ENABLED=true`.
-- **Audit Integrity**: Every auth, screenshot analysis, risk rejection, demo fill/close, kill-switch toggle, and monitor trigger is appended to a SHA-256 hash-chained `audit_logs` table verifiable via `GET /api/v1/audit/verify`.
+## Folders
 
-## 3. Managed Cloud Deployment & Cost Estimate
+| Folder | What it holds |
+|---|---|
+| `apps/api` | The web server, the routes, and the container that wires the services together. |
+| `apps/web` | The workstation: plain HTML, CSS, and JavaScript modules, under a strict content security policy. |
+| `apps/worker` | The background jobs as their own process. |
+| `core` | Settings, shared types, money arithmetic, cryptography, guards, logging, and metrics. |
+| `services` | One folder per area: market data, markets and calendars, quantitative methods, research, risk, execution, agents, AI gateway, news, OCR, vision, monitoring, accounts, jobs. |
+| `adapters` | The OANDA practice adapter and a compatibility view of the instrument list. |
+| `infrastructure` | Database models and migrations, the Dockerfile, the Compose file, and the Render blueprint. |
 
-- **Blueprint**: `infrastructure/cloud/render.yaml` (Docker web service + managed PostgreSQL) and `infrastructure/docker/docker-compose.yml`.
-- **Estimated Starter Hosting Cost** (user authorization required before provisioning):
-  - Starter Web Service (512 MB–1 GB RAM): ~\$7/month
-  - Managed PostgreSQL Starter: ~\$7/month
-  - Optional AI / Market Data APIs: Pay-as-you-go (zero cost with `deterministic_local` + fixture feed)
-- **Rollback & Backup**: Use managed PostgreSQL daily snapshots + Git release tags (`v2.0.0`) verified by SHA-256 checksums and Ed25519 signatures.
+## Rules the design keeps
+
+- **A price is never made up.** If no source can answer, the request fails and says what each source said. Simulated
+  prices exist only when switched on and are labelled on every value.
+- **The risk authority decides every new position** and signs its approval. The venue refuses an order without one.
+  It imports nothing from agents, strategies, or models.
+- **Agents read and suggest; they cannot act.** Their permissions include previewing an order, never placing one, and
+  each needs the matching permission of the person asking.
+- **Model output is checked** before anyone sees it: numbers must come from the evidence.
+- **Every change of consequence is recorded** in a hash-chained, signed audit log.
+
+## One paper order, start to finish
+
+1. `POST /api/v1/demo/orders` with an idempotency key. The caller needs the `demo` permission.
+2. The paper engine gets a current quote and the account's state.
+3. The risk authority runs its checks ([RISK.md](RISK.md)) and returns a signed decision.
+4. The venue verifies the signature, applies spread, slippage, impact, and charges, and records the fill.
+5. The ledger, the position, and the audit log change in one transaction.
+
+## One question, start to finish
+
+1. `POST /api/v1/assistant/ask`. The supervisor works out the task and instrument (rules, or a model if set up).
+2. The chosen agents run in a thread pool with time limits; one that fails or lacks data says so.
+3. The supervisor combines their views, counts disagreement, and may preview (not place) a paper order.
+4. If a model wrote the text, it is checked against the evidence. The answer and every agent run are stored.
+
+## Scale
+
+The server is a single process by design. Rate limits and sign-in lockouts are counted per process, and a price feed
+or worker job takes a database lease so two processes do not do it twice. With PostgreSQL, several web processes can
+share the data; SQLite suits one person on one machine. Measured speed is in [READINESS.md](READINESS.md).

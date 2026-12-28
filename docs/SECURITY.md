@@ -1,19 +1,72 @@
-# Security Architecture & Audit Report — JARVIS TRADER MAXIMUS OMEGA 4.4.0
+# Security
 
-## 1. Cryptographic Controls (`core/security/crypto.py`)
-- **Password Hashing**: Argon2id (`time_cost=2`, `memory_cost=65536`, `parallelism=2`, 32-byte hash, 16-byte salt).
-- **Private Screenshot Storage**: AES-256-GCM authenticated encryption at rest with 96-bit random nonce and `screenshot_id` bound as Additional Authenticated Data (AAD).
-- **Release Integrity**: SHA-256 manifests (`SHA256SUMS.txt`) signed with Ed25519 (`SHA256SUMS.txt.sig`) and accompanied by `release_ed25519_public.pem`.
-- **Session Tokens**: HMAC-SHA256 signed URL-safe tokens with enforced expiration (`exp`) and constant-time digest comparison (`hmac.compare_digest`).
-- **API Keys**: SHA-256 hashed at rest (`api_keys.key_hash`); plaintext key is shown once at creation and revocable immediately via `DELETE /api/v1/keys/{key_id}`.
+This describes what the code does and what it does not. No outside party has tested it.
 
-## 2. Input, Network, Broker & AI Defenses
-- **Upload Validation**: Strict magic-byte verification (`PNG`, `JPEG`, `WebP`), Pillow decode verification, size cap (`10 MB` default), and `safe_join_path()` path-traversal rejection.
-- **Prompt-Injection Defense**: `sanitize_untrusted_text()` redacts embedded instruction-override directives from OCR text; `verify_narrative_evidence()` detects ungrounded numbers in AI narratives and downgrades to `WAIT`.
-- **SSRF Protection**: `validate_outbound_url()` blocks loopback, private RFC-1918, link-local, metadata (`169.254.169.254`), non-HTTP(S) schemes, and optional host allowlists.
-- **Fail-Closed Broker Safety**: `live_trading_enabled: Literal[False] = False` is immutable in `Settings`; `OandaPracticeAdapter` refuses `api-fxtrade.oanda.com` at construction time.
-- **Tamper-Evident Audit Chain**: SHA-256 hash-chained `audit_logs` table verifiable via `GET /api/v1/audit/verify`.
+## Signing in
 
-## 3. Automated Security & Dependency Audit Results (Mission 041)
-- **Secret Scan (`scripts/security_scan.py`)**: **PASS** (`tracked_secrets=0`, `live_trading_enabled=False`, `0` TODOs/placeholders).
-- **Dependency Audit (`pip-audit --local`)**: Executed in sandbox container OS; flagged pre-installed Debian system packages (notably `cryptography 38.0.4`, `h11 0.14.0`, `certifi 2026.1.4`, `dnspython 2.3.0`). **Remediation applied**: raised minimum safe floors in `requirements.txt` and `pyproject.toml` (`cryptography>=44.0.0`, `h11>=0.16.0`, `certifi>=2026.10.18`) so clean production Docker/venv builds install patched releases.
+- Passwords are hashed with Argon2id (64 MiB, 2 passes). New ones need 12 characters and are refused when they are
+  among the first an attacker would try or contain your email name.
+- A sign-in is a token signed with `JARVIS_SECRET_KEY` that expires (8 hours by default). The browser gets it as an
+  `HttpOnly`, `SameSite=Strict` cookie, marked `Secure` over HTTPS and always in staging and production.
+- A change made with the cookie also needs a header the page sends and a matching origin, which stops other sites
+  from making requests for you.
+- Wrong passwords are limited per address and per account at that address. An account is never locked for everyone,
+  so nobody can lock you out by guessing.
+- "Sign out everywhere" and changing the password end every other session.
+
+## Permissions
+
+| Role | Permissions |
+|---|---|
+| viewer | `read`, `manage` |
+| trader | `read`, `analyze`, `demo`, `manage` |
+| admin | all, including `admin` |
+
+API keys (`jrv_…`) are stored only as SHA-256 hashes, shown once, can expire, and can be revoked at once. A key can
+hold `read`, `analyze`, and `demo`, never more than its owner has, and never `manage` or `admin`. Every route that is
+not public declares one permission, and a test fails if a new route does not.
+
+## Requests and uploads
+
+- Per-caller rate limit (120 a minute by default) and body size limits.
+- Strict content security policy (`default-src 'none'`), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, and HSTS
+  over HTTPS. The page loads nothing from other sites.
+- `X-Forwarded-For` is believed only from proxies listed in `JARVIS_TRUSTED_PROXIES`.
+- Screenshots are checked by their first bytes (PNG, JPEG, WebP), size, and pixel count, then stored encrypted with
+  AES-256-GCM bound to their id, under a generated file name.
+- Text read from pictures and news is treated as data: hidden characters and instruction-like phrases are removed
+  before it can reach a model.
+- The application calls only the fixed hosts of its price and model providers, refuses redirects from price
+  sources, and has no feature that fetches a web address a user supplies. (The Ollama address is the operator's.)
+
+## Records
+
+Every consequential action is written to an audit log in which each entry hashes the one before it and is signed
+with a key derived from `JARVIS_SECRET_KEY`. `GET /api/v1/audit/verify` recomputes it. A change or a deletion in the
+middle is detected. It cannot detect removal of the newest entries, so keep backups. After the secret key is changed,
+older entries are reported as signed with another key.
+
+Secrets are removed from log lines. `GET /api/v1/security/sbom` lists every installed package.
+
+## Trading safety
+
+Real-money trading cannot be switched on: see [RISK.md](RISK.md#real-money). Agents cannot place orders.
+
+## Checks that run on every change
+
+`scripts/security_scan.py` (tracked secrets and live-trading lock), `bandit`, `pip-audit`, `ruff`, `mypy`, and the
+test suite, including tests of the permissions, the upload guard, the cookie rules, and the risk layer. One advisory
+is ignored: Pillow CVE-2026-137940, a crash in `ImageMath` integer division fed by a crafted TIFF. This application
+never calls `ImageMath` and does not accept TIFF files, and a test fails if `ImageMath` is ever used. No fixed release
+existed on 28 December 2026.
+
+## Not there yet
+
+- No second sign-in factor, no email verification, and no password reset by email (an administrator resets with
+  `python -m scripts.manage_users reset-password`).
+- Rate limits and lockouts are counted per server process.
+- TLS is not built in: put a reverse proxy or a host's HTTPS in front before opening the server to a network.
+- Secrets come from environment variables; there is no key management service or automatic rotation.
+- No external security review or penetration test.
+
+Please report a problem privately to the repository owner rather than in a public issue.
