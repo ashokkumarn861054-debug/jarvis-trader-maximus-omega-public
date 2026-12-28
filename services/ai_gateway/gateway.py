@@ -1,280 +1,300 @@
-"""Provider-independent AI Reasoning Gateway with HTTPX adapters, circuit breaker, budget & fallback."""
+"""Chooses a model for each task, keeps to the daily budget, and tries the next one when a call fails."""
 
 from __future__ import annotations
 
-import contextlib
+import hashlib
 import json
+import threading
 import time
-from dataclasses import dataclass, field
-from typing import Any, Protocol
+import uuid
+from collections import OrderedDict
+from collections.abc import Callable, Mapping
+from dataclasses import replace
+from datetime import UTC, datetime
+from typing import Any
 
-import httpx
+from pydantic import ValidationError
+from sqlalchemy import func, select
 
 from core.configuration.settings import Settings
-from core.exceptions import ProviderUnavailableError
+from core.observability import METRICS, get_logger
+from infrastructure.database.models import AIUsageRecord
+from infrastructure.database.session import DatabaseManager
+from services.ai_gateway.anthropic_provider import AnthropicProvider
+from services.ai_gateway.catalog import EFFORT, model_for
+from services.ai_gateway.contracts import (
+    AIProvider,
+    AIProviderError,
+    AIReply,
+    AIRequest,
+    AITask,
+    AIUnavailableError,
+    ModelSpec,
+    Route,
+)
+from services.ai_gateway.http_providers import GeminiProvider, OllamaProvider, OpenAIProvider
+from services.market_data.providers.base import CircuitBreaker
+
+log = get_logger(__name__)
+
+#: Providers whose key is set are tried in this order after the preferred one.
+ORDER = ("anthropic", "openai", "gemini", "ollama")
+LOCAL = "deterministic_local"
+_CACHE_SIZE = 256
+_CACHE_SECONDS = 600.0
 
 
-@dataclass
-class AIResponse:
-    provider: str
-    model: str
-    prompt_version: str
-    summary: str
-    alternative_scenario: str
-    estimated_tokens: int = 0
-    estimated_cost_usd: float = 0.0
-    latency_ms: float = 0.0
-    degraded_mode: bool = False
+def default_providers(settings: Settings) -> dict[str, AIProvider]:
+    timeout = settings.ai_timeout_seconds
+    return {
+        "anthropic": AnthropicProvider(settings.anthropic_api_key, timeout),
+        "openai": OpenAIProvider(settings.openai_api_key, timeout),
+        "gemini": GeminiProvider(settings.gemini_api_key, timeout),
+        "ollama": OllamaProvider(settings.ollama_base_url, timeout, enabled=settings.ai_primary_provider == "ollama"),
+    }
 
 
-class AIProviderAdapter(Protocol):
-    name: str
-    model: str
-
-    def is_configured(self) -> bool: ...
-
-    def synthesize_trade_narrative(self, context: dict[str, Any], prompt_version: str) -> AIResponse: ...
-
-
-class DeterministicLocalAdapter:
-    """Zero-cost deterministic synthesis adapter (always available, never fabricates remote calls)."""
-
-    name = "deterministic_local"
-    model = "jarvis-rule-synthesizer-v3"
-
-    def is_configured(self) -> bool:
-        return True
-
-    def synthesize_trade_narrative(self, context: dict[str, Any], prompt_version: str) -> AIResponse:
-        t0 = time.perf_counter()
-        direction = context.get("direction", "WAIT")
-        instrument = context.get("instrument", "UNKNOWN")
-        timeframe = context.get("timeframe", "UNKNOWN")
-        trend = context.get("trend", "ambiguous")
-        missing = context.get("missing_information", [])
-
-        if direction in ("WAIT", "NO TRADE"):
-            summary = (
-                f"Deterministic synthesis for {instrument} ({timeframe}): decision is {direction} "
-                f"because market trend is '{trend}' and required confluence or verified data is incomplete."
-            )
-            if missing:
-                summary += f" Missing elements: {', '.join(missing[:3])}."
-            alt = (
-                "Re-evaluate only after verified OHLCV data, clear swing structure, and a confirmed "
-                "close beyond the nearest key level are present."
-            )
-        else:
-            summary = (
-                f"Deterministic synthesis for {instrument} ({timeframe}): {direction} bias supported by "
-                f"'{trend}' structure and aligned quantitative indicators. Execute only on confirmation."
-            )
-            alt = "If price violates the invalidation level before confirmation, discard this setup and revert to WAIT."
-
-        return AIResponse(
-            provider=self.name,
-            model=self.model,
-            prompt_version=prompt_version,
-            summary=summary,
-            alternative_scenario=alt,
-            estimated_tokens=0,
-            estimated_cost_usd=0.0,
-            latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
-            degraded_mode=False,
-        )
-
-
-class HTTPExternalAIAdapter:
-    """Real HTTPX adapter for OpenAI/Anthropic/Gemini/Ollama endpoints with injectable transport."""
-
+class AIGateway:
     def __init__(
         self,
+        settings: Settings,
+        db: DatabaseManager,
         *,
-        name: str,
-        model: str,
-        endpoint: str,
-        api_key: str | None,
-        cost_per_1k_tokens: float = 0.0005,
-        timeout_seconds: float = 8.0,
-        client: httpx.Client | None = None,
+        providers: Mapping[str, AIProvider] | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
-        self.name = name
-        self.model = model
-        self.endpoint = endpoint
-        self._api_key = api_key
-        self.cost_per_1k_tokens = cost_per_1k_tokens
-        self.timeout_seconds = timeout_seconds
-        self._client = client
+        self._settings = settings
+        self._db = db
+        self._providers = dict(default_providers(settings) if providers is None else providers)
+        self._clock = clock
+        self._monotonic = monotonic
+        self._breakers = {name: CircuitBreaker(3, 60.0, clock=monotonic) for name in self._providers}
+        self._last_error: dict[str, str] = {}
+        self._last_success: dict[str, datetime] = {}
+        self._cache: OrderedDict[str, tuple[float, AIReply]] = OrderedDict()
+        self._lock = threading.Lock()
+        self._reserved = 0.0
 
-    def is_configured(self) -> bool:
-        return bool(self._api_key) if self.name != "ollama" else bool(self.endpoint)
+    # Choosing ------------------------------------------------------------------------------------------------
 
-    def _build_request(self, context: dict[str, Any], prompt_version: str) -> tuple[dict[str, str], dict[str, Any]]:
-        prompt = (
-            f"PromptVersion={prompt_version}. Produce concise JSON with keys 'summary' and "
-            f"'alternative_scenario' grounded strictly in: {json.dumps(context, default=str)}"
-        )
-        headers: dict[str, str] = {"Content-Type": "application/json"}
-        if self.name == "openai":
-            headers["Authorization"] = f"Bearer {self._api_key}"
-            body: dict[str, Any] = {
-                "model": self.model,
-                "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.1,
-            }
-        elif self.name == "anthropic":
-            headers["x-api-key"] = str(self._api_key)
-            headers["anthropic-version"] = "2023-06-01"
-            body = {
-                "model": self.model,
-                "max_tokens": 300,
-                "messages": [{"role": "user", "content": prompt}],
-            }
-        elif self.name == "gemini":
-            headers["x-goog-api-key"] = str(self._api_key)
-            body = {"contents": [{"parts": [{"text": prompt}]}]}
-        else:  # ollama local
-            body = {"model": self.model, "prompt": prompt, "stream": False}
-        return headers, body
+    def _chosen_model(self, provider: str) -> str | None:
+        return {
+            "anthropic": self._settings.anthropic_model,
+            "openai": self._settings.openai_model,
+            "gemini": self._settings.gemini_model,
+            "ollama": self._settings.ollama_model,
+        }.get(provider)
 
-    def synthesize_trade_narrative(self, context: dict[str, Any], prompt_version: str) -> AIResponse:
-        if not self.is_configured():
-            raise ProviderUnavailableError(f"Provider '{self.name}' requires valid API credentials before invocation.")
-        headers, body = self._build_request(context, prompt_version)
-        t0 = time.perf_counter()
-        try:
-            if self._client is not None:
-                resp = self._client.post(self.endpoint, headers=headers, json=body, timeout=self.timeout_seconds)
-            else:
-                resp = httpx.post(self.endpoint, headers=headers, json=body, timeout=self.timeout_seconds)
-            if resp.status_code == 429:
-                raise ProviderUnavailableError(f"Provider '{self.name}' rate limited (HTTP 429).")
-            resp.raise_for_status()
-            data = resp.json()
-        except ProviderUnavailableError:
-            raise
-        except Exception as exc:
-            raise ProviderUnavailableError(f"Provider '{self.name}' request failed: {exc}") from exc
+    def route(self, task: AITask) -> Route:
+        """The models for a task, best first. Nothing is chosen when only the local rules are configured."""
+        first = self._settings.ai_primary_provider
+        names = [n for n in dict.fromkeys((first, *ORDER)) if n in self._providers and self._providers[n].configured()]
+        return Route(task, EFFORT[task], [model_for(n, task, self._chosen_model(n)) for n in names])
 
-        text = ""
-        tokens = 0
-        if self.name == "openai":
-            text = str(data.get("choices", [{}])[0].get("message", {}).get("content", ""))
-            tokens = int(data.get("usage", {}).get("total_tokens", 120))
-        elif self.name == "anthropic":
-            text = str(data.get("content", [{}])[0].get("text", ""))
-            tokens = int(data.get("usage", {}).get("output_tokens", 120))
-        elif self.name == "gemini":
-            cands = data.get("candidates", [{}])
-            parts = cands[0].get("content", {}).get("parts", [{}]) if cands else [{}]
-            text = str(parts[0].get("text", ""))
-            tokens = int(data.get("usageMetadata", {}).get("totalTokenCount", 120))
-        else:
-            text = str(data.get("response", ""))
-            tokens = int(data.get("eval_count", 80))
+    @property
+    def available(self) -> bool:
+        return any(p.configured() for p in self._providers.values())
 
-        summary = text.strip() or f"{self.name} returned empty content."
-        alt = "Monitor invalidation level and revert to WAIT if structure breaks."
-        with contextlib.suppress(json.JSONDecodeError, ValueError):
-            parsed = json.loads(summary)
-            if isinstance(parsed, dict):
-                summary = str(parsed.get("summary", summary))
-                alt = str(parsed.get("alternative_scenario", alt))
+    # Budget --------------------------------------------------------------------------------------------------
 
-        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-        cost = round((tokens / 1000.0) * self.cost_per_1k_tokens, 6)
-        return AIResponse(
-            provider=self.name,
-            model=self.model,
-            prompt_version=prompt_version,
-            summary=summary,
-            alternative_scenario=alt,
-            estimated_tokens=tokens,
-            estimated_cost_usd=cost,
-            latency_ms=latency_ms,
-            degraded_mode=False,
-        )
+    def _today(self) -> str:
+        return self._clock().strftime("%Y-%m-%d")
 
+    def spent_today(self) -> float:
+        with self._db.read_session() as db:
+            total = db.execute(
+                select(func.coalesce(func.sum(AIUsageRecord.cost_usd), 0.0)).where(AIUsageRecord.day == self._today())
+            ).scalar_one()
+        return float(total)
 
-@dataclass
-class AIGateway:
-    """Routes AI synthesis tasks with fallback, circuit breaker, and daily budget tracking."""
+    def _reserve(self, amount: float) -> bool:
+        """Set the most a call can cost aside first, so that calls at the same time cannot overspend together."""
+        with self._lock:
+            if self.spent_today() + self._reserved + amount > self._settings.ai_daily_budget_usd:
+                return False
+            self._reserved += amount
+            return True
 
-    settings: Settings
-    prompt_version: str = "omega-4.4.0-narrative-v1"
-    daily_spend_usd: float = 0.0
-    total_tokens_used: int = 0
-    _adapters: dict[str, AIProviderAdapter] = field(default_factory=dict)
-    _failure_counts: dict[str, int] = field(default_factory=dict)
+    def _release(self, amount: float) -> None:
+        with self._lock:
+            self._reserved = max(0.0, self._reserved - amount)
 
-    def __post_init__(self) -> None:
-        self._adapters = {
-            "deterministic_local": DeterministicLocalAdapter(),
-            "openai": HTTPExternalAIAdapter(
-                name="openai",
-                model="gpt-4o-mini",
-                endpoint="https://api.openai.com/v1/chat/completions",
-                api_key=self.settings.openai_api_key,
-                cost_per_1k_tokens=0.00015,
-            ),
-            "anthropic": HTTPExternalAIAdapter(
-                name="anthropic",
-                model="claude-3-5-sonnet-latest",
-                endpoint="https://api.anthropic.com/v1/messages",
-                api_key=self.settings.anthropic_api_key,
-                cost_per_1k_tokens=0.003,
-            ),
-            "gemini": HTTPExternalAIAdapter(
-                name="gemini",
-                model="gemini-2.5-pro",
-                endpoint="https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent",
-                api_key=self.settings.gemini_api_key,
-                cost_per_1k_tokens=0.00125,
-            ),
-            "ollama": HTTPExternalAIAdapter(
-                name="ollama",
-                model="llama3.2:3b",
-                endpoint=f"{self.settings.ollama_base_url.rstrip('/')}/api/generate",
-                api_key=None,
-                cost_per_1k_tokens=0.0,
-            ),
-        }
+    @staticmethod
+    def _worst_cost(request: AIRequest, model: ModelSpec) -> float:
+        # Three characters a token is a careful guess for English, and an image is at most about 5,000 tokens.
+        prompt = (len(request.system) + len(request.prompt)) // 3 + 5_000 * len(request.images)
+        return model.cost(prompt, request.max_output_tokens)
 
-    def register_adapter(self, name: str, adapter: AIProviderAdapter) -> None:
-        """Allow dependency injection of custom/test adapters."""
-        self._adapters[name] = adapter
+    # Calling -------------------------------------------------------------------------------------------------
 
-    def provider_status(self) -> list[dict[str, Any]]:
-        statuses: list[dict[str, Any]] = []
-        for name, adapter in self._adapters.items():
-            statuses.append(
-                {
-                    "provider": name,
-                    "model": adapter.model,
-                    "configured": adapter.is_configured(),
-                    "requires_credentials": name not in ("deterministic_local", "ollama"),
-                    "circuit_open": self._failure_counts.get(name, 0) >= 3,
-                }
-            )
-        return statuses
+    @staticmethod
+    def _cache_key(request: AIRequest, model: ModelSpec) -> str:
+        """Every part of the question counts, so two instruments can never share an answer."""
+        schema = json.dumps(request.schema.model_json_schema(), sort_keys=True) if request.schema else ""
+        parts = [request.user_id or "", model.provider, model.id, request.task.value, request.system, request.prompt]
+        digest = hashlib.sha256()
+        for part in [*(p.encode() for p in (*parts, schema)), *(i.data for i in request.images)]:
+            digest.update(len(part).to_bytes(8, "big") + part)
+        return digest.hexdigest()
 
-    def synthesize(self, context: dict[str, Any], preferred_provider: str | None = None) -> AIResponse:
-        if self.daily_spend_usd >= self.settings.ai_daily_budget_usd:
-            resp = self._adapters["deterministic_local"].synthesize_trade_narrative(context, self.prompt_version)
-            resp.degraded_mode = True
-            return resp
+    def _cached(self, key: str) -> AIReply | None:
+        with self._lock:
+            found = self._cache.get(key)
+            if found is None or self._monotonic() - found[0] > _CACHE_SECONDS:
+                self._cache.pop(key, None)
+                return None
+            self._cache.move_to_end(key)
+            return replace(found[1], from_cache=True, cost_usd=0.0, latency_ms=0.0)
 
-        target = preferred_provider or self.settings.ai_primary_provider
-        if target in self._adapters and self._failure_counts.get(target, 0) < 3:
+    def complete(self, request: AIRequest) -> AIReply:
+        """The first usable answer, or ``AIUnavailableError`` with what was tried."""
+        route = self.route(request.task)
+        attempts: list[dict[str, str]] = []
+        for model in route.models:
+            if request.images and not model.vision:
+                attempts.append({"provider": model.provider, "outcome": "This model cannot read images."})
+                continue
+            key = self._cache_key(request, model)
+            kept = self._cached(key)
+            if kept is not None:
+                METRICS.increment("ai_cache_hits_total", task=request.task.value)
+                return kept
+            if not self._breakers[model.provider].allow():
+                attempts.append({"provider": model.provider, "outcome": "Paused after repeated errors."})
+                continue
             try:
-                resp = self._adapters[target].synthesize_trade_narrative(context, self.prompt_version)
-                self.daily_spend_usd += resp.estimated_cost_usd
-                self.total_tokens_used += resp.estimated_tokens
-                self._failure_counts[target] = 0
-                return resp
-            except ProviderUnavailableError:
-                self._failure_counts[target] = self._failure_counts.get(target, 0) + 1
+                reply = self._call(request, model, route.effort)
+            except AIProviderError as exc:
+                attempts.append({"provider": model.provider, "outcome": exc.message})
+                continue
+            with self._lock:
+                self._cache[key] = (self._monotonic(), reply)
+                while len(self._cache) > _CACHE_SIZE:
+                    self._cache.popitem(last=False)
+            return reply
+        if not route.models:
+            raise AIUnavailableError("No AI model is set up. The application's fixed rules are used instead.")
+        raise AIUnavailableError("No AI model could answer.", attempts)
 
-        fallback = self._adapters["deterministic_local"].synthesize_trade_narrative(context, self.prompt_version)
-        fallback.degraded_mode = target != "deterministic_local"
-        return fallback
+    def _call(self, request: AIRequest, model: ModelSpec, effort: str) -> AIReply:
+        provider = self._providers[model.provider]
+        breaker = self._breakers[model.provider]
+        worst = self._worst_cost(request, model) if provider.paid else 0.0
+        if provider.paid and not self._reserve(worst):
+            breaker.release()
+            raise AIProviderError(
+                "budget",
+                f"Today's AI budget of ${self._settings.ai_daily_budget_usd:g} does not cover another call to "
+                f"{model.title}.",
+            )
+        started = self._monotonic()
+        status, used_in, used_out, cost = "ok", 0, 0, 0.0
+        try:
+            raw = provider.complete(request, model, effort)
+            used_in, used_out = raw.input_tokens, raw.output_tokens
+            # A fallback inside the provider can answer with another model, which has its own price.
+            served = model if raw.model.startswith(model.id) else model_for(model.provider, request.task, raw.model)
+            cost = served.cost(used_in, used_out, raw.cached_tokens)
+            data = None
+            if request.schema is not None:
+                try:
+                    data = request.schema.model_validate_json(raw.text)
+                except ValidationError as exc:
+                    raise AIProviderError(
+                        "invalid_answer", f"{model.title}'s answer did not have the required form.",
+                        input_tokens=used_in, output_tokens=used_out,
+                    ) from exc  # fmt: skip
+            breaker.record_success()
+            self._last_success[model.provider] = self._clock()
+            return AIReply(
+                text=raw.text, data=data, provider=model.provider, model=raw.model, input_tokens=used_in,
+                output_tokens=used_out, cached_tokens=raw.cached_tokens, cost_usd=cost,
+                latency_ms=(self._monotonic() - started) * 1000.0,
+            )  # fmt: skip
+        except AIProviderError as exc:
+            status = exc.kind
+            used_in, used_out = max(used_in, exc.input_tokens), max(used_out, exc.output_tokens)
+            cost = max(cost, model.cost(used_in, used_out))
+            self._last_error[model.provider] = exc.message
+            if exc.provider_fault:
+                breaker.record_failure(exc.retry_after)
+            else:
+                breaker.record_success()
+            log.warning("ai_call_failed", extra={"provider": model.provider, "model": model.id, "kind": exc.kind})
+            raise
+        finally:
+            elapsed = (self._monotonic() - started) * 1000.0
+            self._record(request, model, status, used_in, used_out, cost, elapsed)
+            if provider.paid:
+                self._release(worst)
+
+    def _record(
+        self, request: AIRequest, model: ModelSpec, status: str, used_in: int, used_out: int, cost: float, ms: float
+    ) -> None:
+        METRICS.increment("ai_calls_total", provider=model.provider, task=request.task.value, status=status)
+        METRICS.observe_ms("ai_call_duration_ms", ms, provider=model.provider)
+        with self._db.session() as db:
+            db.add(
+                AIUsageRecord(
+                    id=f"ai_{uuid.uuid4().hex[:20]}",
+                    user_id=request.user_id,
+                    day=self._today(),
+                    provider=model.provider,
+                    model=model.id,
+                    task=request.task.value,
+                    status=status,
+                    input_tokens=used_in,
+                    output_tokens=used_out,
+                    cost_usd=cost,
+                    latency_ms=ms,
+                    created_at=self._clock(),
+                )  # fmt: skip
+            )
+
+    # Reporting -----------------------------------------------------------------------------------------------
+
+    def status(self) -> dict[str, Any]:
+        """What is set up and what it has cost. "Working" means a call succeeded since the application started."""
+        providers = []
+        for name, provider in self._providers.items():
+            configured = provider.configured()
+            if not configured:
+                state = "not_configured"
+            elif self._breakers[name].state == "open":
+                state = "paused"
+            elif name in self._last_success:
+                state = "connected"
+            else:
+                state = "failing" if name in self._last_error else "not_tested"
+            main = model_for(name, AITask.EXPLAIN, self._chosen_model(name))
+            providers.append(
+                {
+                    "id": name,
+                    "title": provider.title,
+                    "status": state,
+                    "detail": None if configured and state != "failing" else (
+                        self._last_error.get(name) if configured else provider.not_configured_reason()
+                    ),
+                    "model": main.id,
+                    "price_per_million_tokens": {"input": main.input_price, "output": main.output_price},
+                    "price_source": main.price_source or None,
+                    "price_checked_on": main.price_checked_on or None,
+                    "notes": main.notes or None,
+                    "last_success_at": self._last_success[name].isoformat() if name in self._last_success else None,
+                }
+            )  # fmt: skip
+        return {
+            "mode": "model" if self.available else "rules",
+            "primary": self._settings.ai_primary_provider,
+            "providers": providers,
+            "budget_usd": self._settings.ai_daily_budget_usd,
+            "spent_today_usd": round(self.spent_today(), 6),
+            "tasks": {
+                task.value: [m.id for m in self.route(task).models] or [LOCAL] for task in AITask
+            },
+        }  # fmt: skip
+
+    def close(self) -> None:
+        for provider in self._providers.values():
+            provider.close()
