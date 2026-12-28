@@ -1,0 +1,676 @@
+"""Division C: statistics and probability."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+from pydantic import Field
+
+from core.contracts.vocabulary import EvidenceLabel, Timeframe
+from core.exceptions import InsufficientDataError
+from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need
+from services.agents.tools import aligned_returns, log_returns, number, percent, squash
+from services.quantitative import forecasting, montecarlo, regimes, statistics
+
+C = Division("C")
+_GROUP = (Need.BARS, Need.GROUP)
+
+
+@C.agent(
+    "statistical_analysis",
+    "Statistical analysis",
+    purpose="Describes how returns are distributed and whether past returns say anything about the next one.",
+    method="Moments, a normality test, and a joint test of the first ten autocorrelations",
+    minimum_bars=100,
+    outputs={
+        "distribution": "Average, spread, skew, tails, and extremes of returns",
+        "memory_p_value": "Chance of seeing such autocorrelation in independent returns",
+        "has_memory": "Whether returns depend on earlier ones",
+        "size_has_memory": "Whether the size of moves depends on earlier sizes",
+    },
+    limits=("Describes the past sample. Markets change their behaviour.",),
+)
+def statistical_analysis(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    r = log_returns(ctx.bars())
+    facts = statistics.describe(r)
+    _, p_value = statistics.ljung_box(r)
+    _, size_p = statistics.ljung_box(np.abs(r))
+    tails = "fatter" if facts["excess_kurtosis"] > 0.5 else "about the same"
+    return AgentOutput(
+        f"The usual bar moves {percent(facts['std'], 2)}, with tails {tails} as in a normal distribution. Past returns "
+        f"{'do' if p_value < 0.05 else 'do not'} help to predict the next one.",
+        {
+            "distribution": facts, "memory_p_value": p_value, "has_memory": p_value < 0.05,
+            "size_has_memory": size_p < 0.05,
+        },
+    )  # fmt: skip
+
+
+class FirstTouchParams(AgentParams):
+    target: float = Field(default=0.05, gt=0, le=1, description="Rise that counts as success, as a fraction")
+    stop: float = Field(default=0.03, gt=0, lt=1, description="Fall that counts as failure, as a fraction")
+    bars_ahead: int = Field(default=20, ge=1, le=250, description="How many bars to wait")
+
+
+@C.agent(
+    "probability_modeling",
+    "Probability of target before stop",
+    purpose="Estimates how likely the price is to rise by one amount before it falls by another.",
+    method="Replays blocks of past returns 4,000 times without their average drift and counts which side comes first",
+    params=FirstTouchParams,
+    minimum_bars=150,
+    evidence=EvidenceLabel.MODEL_OUTPUT,
+    outputs={
+        "target_first": "Probability that the target is reached first",
+        "stop_first": "Probability that the stop is reached first",
+        "neither": "Probability that neither is reached in time",
+        "break_even": "Probability of the target that a trade needs just to break even",
+        "expected_value": "Average result per trade before costs, as a fraction",
+    },
+    limits=("Assumes no drift, so it shows the shape of the odds and not a forecast.", "Uses closing prices only."),
+)
+def probability_modeling(ctx: AgentContext, params: FirstTouchParams) -> AgentOutput:
+    r = log_returns(ctx.bars())
+    growth = montecarlo.simulate_paths(r, params.bars_ahead, paths=4_000, drift=0.0)
+    up, down = growth >= 1 + params.target, growth <= 1 - params.stop
+    never = growth.shape[1]
+    first_up = np.where(up.any(axis=1), up.argmax(axis=1), never)
+    first_down = np.where(down.any(axis=1), down.argmax(axis=1), never)
+    won, lost = float(np.mean(first_up < first_down)), float(np.mean(first_down < first_up))
+    ended = growth[(first_up == never) & (first_down == never), -1] - 1
+    value = won * params.target - lost * params.stop + (float(ended.sum()) / len(growth) if len(ended) else 0.0)
+    even = params.stop / (params.stop + params.target)
+    return AgentOutput(
+        f"The target comes first in {percent(won, 0)} of replays and the stop in {percent(lost, 0)}. To break even the "
+        f"target would have to win {percent(even, 0)} of decided trades.",
+        {
+            "target_first": won, "stop_first": lost, "neither": 1 - won - lost, "break_even": even,
+            "expected_value": value,
+        },
+    )  # fmt: skip
+
+
+@C.agent(
+    "bayesian_inference",
+    "Bayesian updating",
+    purpose="Updates a cautious starting belief about rising bars and average return with the evidence.",
+    method="Beta belief for the share of rising bars and a normal belief for the average return, starting at no edge",
+    minimum_bars=60,
+    evidence=EvidenceLabel.MODEL_OUTPUT,
+    outputs={
+        "rising_share": "Believed share of rising bars with its 95% range",
+        "chance_above_half": "Probability that rising bars are really more common than falling ones",
+        "chance_positive_average": "Probability that the true average return is positive",
+        "believed_average": "Believed average return per bar",
+    },
+    limits=("The starting belief is that there is no edge, so short histories barely move it.",),
+)
+def bayesian_inference(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    r = log_returns(ctx.bars())
+    moved = r[r != 0]
+    belief = statistics.BetaBelief(50.0, 50.0).update(int((moved > 0).sum()), int((moved < 0).sum()))
+    # Before looking, an average beyond a tenth of the usual move per bar would be surprising.
+    prior = statistics.NormalBelief(0.0, (0.1 * float(r.std(ddof=1))) ** 2)
+    average = prior.update(r, float(r.var(ddof=1)))
+    above, positive = belief.probability_above(0.5), average.probability_positive()
+    low, high = belief.interval()
+    return AgentOutput(
+        f"Rising bars are believed to make up {percent(belief.mean)} (between {percent(low)} and {percent(high)}). The "
+        f"average return is positive with probability {percent(positive, 0)}.",
+        {
+            "rising_share": {"mean": belief.mean, "low": low, "high": high}, "chance_above_half": above,
+            "chance_positive_average": positive, "believed_average": average.mean,
+        },
+        stance=2 * positive - 1,
+        confidence=min(0.4, abs(2 * positive - 1)),
+    )  # fmt: skip
+
+
+@C.agent(
+    "hypothesis_testing",
+    "Calendar effects",
+    purpose="Tests popular claims, such as 'Mondays are weak', and keeps only the ones that survive the test.",
+    method="Difference in average return for each weekday and the turn of the month, corrected for testing several",
+    minimum_bars=250,
+    outputs={
+        "average_return": "Test of whether the average daily return differs from zero",
+        "effects": "Each tested claim with its size and corrected p-value",
+        "survivors": "Claims that remain after the correction",
+    },
+    limits=("Calendar effects that others know about tend to disappear.",),
+)
+def hypothesis_testing(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    s = ctx.daily(2000)
+    r = log_returns(s)
+    days = [c.timestamp for c in s.candles[1:]]
+    months = [d.month for d in days]
+    groups = {
+        name: np.array([d.weekday() == i for d in days])
+        for i, name in enumerate(("Monday", "Tuesday", "Wednesday", "Thursday", "Friday"))
+    }
+    # The last trading day of a month is known only once the next month has begun.
+    last_day = np.array([i + 1 < len(months) and months[i] != months[i + 1] for i in range(len(months))])
+    first_day = np.concatenate([[False], last_day[:-1]])
+    groups["turn of the month"] = last_day | first_day
+    rows = []
+    for name, chosen in groups.items():
+        if chosen.sum() < 20:
+            continue
+        fit = statistics.regress(r, chosen.astype(float)[:, None], robust_lags=5)
+        rows.append(
+            {"claim": name, "difference": fit.coefficients[1], "p_value": fit.p_values[1], "days": int(chosen.sum())}
+        )
+    for row, p in zip(rows, statistics.adjust_p_values([float(str(x["p_value"])) for x in rows]), strict=True):
+        row["corrected_p_value"] = p
+    survivors = [str(x["claim"]) for x in rows if float(str(x["corrected_p_value"])) < 0.05]
+    return AgentOutput(
+        f"Of {len(rows)} calendar claims, {len(survivors)} survive the test"
+        + (f": {', '.join(survivors)}." if survivors else ". What looks like a pattern is most likely chance."),
+        {"average_return": statistics.mean_test(r), "effects": rows, "survivors": survivors},
+    )
+
+
+@C.agent(
+    "correlation",
+    "Correlation with peers",
+    purpose="Shows which similar instruments move together with this one, and which could spread risk.",
+    method="Correlation of daily returns with every listed peer over a year and over the last 30 days",
+    needs=_GROUP,
+    minimum_bars=80,
+    outputs={
+        "peers": "Correlation with each peer, highest first",
+        "average": "Average correlation",
+        "best_spread": "Peer with the lowest correlation",
+        "rising": "Whether correlations rose in the last 30 days, which weakens spreading risk",
+    },
+    limits=("Correlation rises in market falls, just when spreading risk is needed.",),
+)
+def correlation(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    symbol = ctx.instrument.symbol
+    found = ctx.group([symbol, *ctx.peers(12)], minimum=2, minimum_bars=80)
+    names, table = aligned_returns(found)
+    own = table[:, names.index(symbol)]
+    rows = []
+    for i, name in enumerate(names):
+        if name != symbol:
+            fit = statistics.correlation(own, table[:, i])
+            rows.append({"symbol": name, "correlation": fit.pearson, "recent": fit.recent})
+    rows.sort(key=lambda x: -float(str(x["correlation"])))
+    average = float(np.mean([float(str(x["correlation"])) for x in rows]))
+    recent = [float(str(x["recent"])) for x in rows if x["recent"] is not None]
+    rising = bool(recent and np.mean(recent) > average + 0.1)
+    return AgentOutput(
+        f"{symbol} moves most like {rows[0]['symbol']} ({number(float(str(rows[0]['correlation'])))}) and least like "
+        f"{rows[-1]['symbol']} ({number(float(str(rows[-1]['correlation'])))}). The average is {number(average)}.",
+        {"peers": rows, "average": average, "best_spread": rows[-1]["symbol"], "rising": rising},
+    )
+
+
+@C.agent(
+    "cointegration",
+    "Cointegration",
+    purpose="Looks for a peer whose price stays in a stable long-run relation with this one.",
+    method="Engle-Granger test against each peer; the more peers are tried, the stricter the limit",
+    needs=_GROUP,
+    minimum_bars=250,
+    outputs={
+        "tests": "Test result against each peer, strongest first",
+        "partner": "Peer that passes, if any",
+        "limit": "Significance level that was required",
+    },
+    limits=("A past relation can end for good, for example after a merger.",),
+)
+def cointegration(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    symbol = ctx.instrument.symbol
+    found = ctx.group([symbol, *ctx.peers(12)], count=500, minimum=2, minimum_bars=250)
+    base = found[symbol]
+    rows = []
+    for name, other in found.items():
+        if name == symbol:
+            continue
+        ctx.check()
+        shared = sorted(set(base.epochs.tolist()) & set(other.epochs.tolist()))
+        if len(shared) < 250:
+            continue
+        y, x = (np.log(z.closes[np.isin(z.epochs, shared)]) for z in (base, other))
+        fit = statistics.engle_granger(y, x)
+        rows.append(
+            {
+                "symbol": name, "statistic": fit.test.statistic, "hedge_ratio": fit.hedge_ratio,
+                "half_life_bars": fit.half_life, "spread_deviations": fit.zscore,
+                "passes_5pct": fit.test.statistic < fit.test.critical_5,
+                "passes_1pct": fit.test.statistic < fit.test.critical_1,
+            }
+        )  # fmt: skip
+    if not rows:
+        raise InsufficientDataError("No peer shares 250 trading days with this instrument.")
+    rows.sort(key=lambda z: float(str(z["statistic"])))
+    strict = len(rows) >= 4
+    partner = rows[0] if rows[0]["passes_1pct" if strict else "passes_5pct"] else None
+    return AgentOutput(
+        f"{symbol} stays in a stable relation with {partner['symbol']}."
+        if partner
+        else f"None of {len(rows)} peers has a stable long-run relation with {symbol}.",
+        {"tests": rows, "partner": partner, "limit": 0.01 if strict else 0.05},
+    )
+
+
+@C.agent(
+    "regression",
+    "Market regression",
+    purpose="Splits this instrument's returns into the market's part and its own.",
+    method="Regression of daily returns on the market index with errors that allow for changing volatility",
+    needs=_GROUP,
+    minimum_bars=100,
+    outputs={
+        "benchmark": "Index used as the market",
+        "beta": "Usual change when the market moves 1%",
+        "beta_range": "95% range of beta",
+        "yearly_alpha": "Yearly return that the market does not explain",
+        "alpha_p_value": "Chance of seeing such an alpha by luck",
+        "explained": "Share of movement that comes from the market",
+    },
+    limits=("Beta is an average of the period and changes with time.",),
+)
+def regression(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    symbol, market = ctx.instrument.symbol, ctx.benchmark
+    found = ctx.group([symbol, market], count=500, minimum=2, minimum_bars=100)
+    names, table = aligned_returns(found, 100)
+    fit = statistics.regress(table[:, names.index(symbol)], table[:, [names.index(market)]], robust_lags=5)
+    beta, error = fit.coefficients[1], fit.standard_errors[1]
+    alpha = fit.coefficients[0] * ctx.instrument.calendar.periods_per_year(Timeframe.D1)
+    real = fit.p_values[0] < 0.05
+    extra = "It beat or lagged the market by more than chance." if real else "There is no proven extra return."
+    return AgentOutput(
+        f"{symbol} moves {beta:.2f}% for each 1% in {market}, which explains {percent(fit.r_squared, 0)} of its "
+        "movement. "
+        f"{extra}",
+        {
+            "benchmark": market, "beta": beta, "beta_range": [beta - 1.96 * error, beta + 1.96 * error],
+            "yearly_alpha": alpha, "alpha_p_value": fit.p_values[0], "explained": fit.r_squared,
+        },
+        stance=squash(alpha, 0.3) if real else 0.0,
+        confidence=0.3 if real else 0.05,
+    )  # fmt: skip
+
+
+class HorizonParams(AgentParams):
+    bars_ahead: int = Field(default=5, ge=1, le=60, description="How many bars ahead")
+
+
+@C.agent(
+    "time_series",
+    "Time-series forecast",
+    purpose="Gives a price range for the next bars, and a direction only when a model has earned it.",
+    method="Compares drift, autoregressive, and smoothing models with 'no change' on unseen bars",
+    params=HorizonParams,
+    minimum_bars=250,
+    evidence=EvidenceLabel.FORECAST,
+    timeout=30,
+    outputs={
+        "forecast": "Chosen model, 80% and 90% ranges, chance of a rise, and each model's test",
+        "has_edge": "Whether any model beat 'no change'",
+    },
+    limits=("Most of the time no model beats 'no change'. Then only the range is meaningful.",),
+)
+def time_series(ctx: AgentContext, params: HorizonParams) -> AgentOutput:
+    s = ctx.bars()
+    found = forecasting.best_forecast(log_returns(s), float(s.closes[-1]), params.bars_ahead)
+    low, high = found["range_80"]
+    chance = float(found["probability_up"])
+    text = f"In {params.bars_ahead} bars the price is likely (80%) between {number(low)} and {number(high)}."
+    text += (
+        f" The {str(found['model']).replace('_', ' ')} model gives a rise a {percent(chance, 0)} chance."
+        if found["has_edge"]
+        else " No model could tell the direction better than chance."
+    )
+    return AgentOutput(
+        text,
+        {"forecast": found, "has_edge": found["has_edge"]},
+        stance=2 * chance - 1 if found["has_edge"] else 0.0,
+        confidence=0.4 if found["has_edge"] else 0.05,
+    )
+
+
+@C.agent(
+    "mean_reversion_research",
+    "Mean reversion research",
+    purpose="Tests whether the price tends to return to an average, which some strategies need.",
+    method="Unit-root test, Hurst exponent, and the variance of 10-bar moves against 1-bar moves",
+    minimum_bars=250,
+    outputs={
+        "returns_to_average": "Verdict of the three tests together",
+        "unit_root_test": "Test of whether the price wanders freely",
+        "hurst": "Below 0.5 returns to an average, above 0.5 trends",
+        "variance_ratio": "Below 1 returns to an average, above 1 trends",
+        "half_life_bars": "Bars until half of a deviation is gone",
+    },
+    limits=("Share prices almost never pass the strict test. Spreads between two shares sometimes do.",),
+)
+def mean_reversion_research(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    s = ctx.bars()
+    prices, r = np.log(s.closes), log_returns(s)
+    root, hurst = statistics.adf_test(prices), statistics.hurst_exponent(prices)
+    long_moves = prices[10:] - prices[:-10]
+    ratio = float(long_moves.var(ddof=1) / (10 * r.var(ddof=1)))
+    votes = [root.stationary, hurst < 0.45, ratio < 0.85]
+    trending = [hurst > 0.55, ratio > 1.15]
+    verdict = "yes" if sum(votes) >= 2 else "trends instead" if all(trending) else "no clear answer"
+    return AgentOutput(
+        {
+            "yes": "The price tends to return to its average.",
+            "trends instead": "The price tends to keep going, so buying dips blindly fits it badly.",
+            "no clear answer": "The price behaves much like a random walk, with no clear pull to an average.",
+        }[verdict]
+        + f" (Hurst {hurst:.2f}, variance ratio {ratio:.2f})",
+        {
+            "returns_to_average": verdict, "unit_root_test": root, "hurst": hurst, "variance_ratio": ratio,
+            "half_life_bars": statistics.half_life(prices) if votes[0] else None,
+        },
+    )  # fmt: skip
+
+
+@C.agent(
+    "statistical_arbitrage",
+    "Statistical arbitrage",
+    purpose="Asks whether this share is cheap or dear against what its peers' common moves imply.",
+    method="Removes the main common factors of the peer group and measures the leftover's distance from its average",
+    needs=_GROUP,
+    minimum_bars=130,
+    outputs={
+        "score": "Leftover in standard deviations; beyond 2 is unusual",
+        "half_life_bars": "Days until half of the gap usually closes",
+        "tradeable": "Whether the leftover returns to its average fast enough to use",
+        "factors": "How many common factors were removed",
+        "explained": "Share of the movement that the common factors explain",
+    },
+    limits=("Needs selling short, which delivery trading in Indian shares does not allow.",),
+)
+def statistical_arbitrage(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    symbol = ctx.instrument.symbol
+    found = ctx.group([symbol, *ctx.peers(20)], minimum=6, minimum_bars=130)
+    names, table = aligned_returns(found, 120)
+    own = names.index(symbol)
+    others = [i for i in range(len(names)) if i != own]
+    parts = statistics.principal_components(table[:, others], [names[i] for i in others], count=3)
+    count = max(1, min(3, int(parts["meaningful_factors"])))
+    window = min(120, len(table))
+    fit = statistics.regress(table[-window:, own], np.asarray(parts["scores"])[-window:, :count])
+    gap = np.cumsum(fit.residuals)
+    half = statistics.half_life(gap)
+    score = float((gap[-1] - gap.mean()) / gap.std(ddof=1)) if gap.std() > 0 else 0.0
+    usable = half is not None and half < window / 4
+    speed = f"and such gaps halve in about {half:.0f} days" if usable and half else "but its gaps do not close reliably"
+    return AgentOutput(
+        f"{symbol} is {abs(score):.1f} deviations {'above' if score > 0 else 'below'} what its peers imply, {speed}.",
+        {
+            "score": score, "half_life_bars": half, "tradeable": usable, "factors": count, "explained": fit.r_squared,
+        },
+        stance=-squash(score, 2.0) if usable and abs(score) > 1 else 0.0,
+        confidence=0.3 if usable and abs(score) > 1.5 else 0.05,
+    )  # fmt: skip
+
+
+@C.agent(
+    "pairs_trading_research",
+    "Pair search",
+    purpose="Searches the peer group for two shares whose prices stay close, and checks that this lasted.",
+    method="Smallest distance between scaled prices in the first half; the pair must also hold in the second half",
+    needs=_GROUP,
+    minimum_bars=250,
+    outputs={
+        "pairs": "Closest pairs with their distance in both halves",
+        "stable": "Pairs that also stayed close later",
+        "tested": "How many pairs were compared",
+    },
+    limits=("Only finds candidates. The pair back-test shows whether trading them would have paid.",),
+)
+def pairs_trading_research(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    found = ctx.group([ctx.instrument.symbol, *ctx.peers(14)], count=500, minimum=3, minimum_bars=250)
+    names, table = aligned_returns(found, 240)
+    prices = np.vstack([np.zeros(len(names)), np.cumsum(table, axis=0)])
+    half = len(prices) // 2
+    rows = []
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            spread = prices[:, i] - prices[:, j]
+            early, late = spread[:half], spread[half:] - spread[half]
+            rows.append(
+                {
+                    "first": names[i], "second": names[j], "distance_before": float(early.std(ddof=1)),
+                    "distance_after": float(late.std(ddof=1)), "drift_after": float(late[-1]),
+                }
+            )  # fmt: skip
+    rows.sort(key=lambda x: float(str(x["distance_before"])))
+    best = rows[:5]
+    stable = [
+        f"{x['first']} and {x['second']}" for x in best
+        if float(str(x["distance_after"])) < 1.5 * float(str(x["distance_before"]))
+        and abs(float(str(x["drift_after"]))) < 2 * float(str(x["distance_before"]))
+    ]  # fmt: skip
+    return AgentOutput(
+        f"Of {len(rows)} pairs, the five closest were checked again on later data and {len(stable)} stayed close"
+        + (f": {'; '.join(stable)}." if stable else "."),
+        {"pairs": best, "stable": stable, "tested": len(rows)},
+    )
+
+
+@C.agent(
+    "factor_modeling",
+    "Factor model",
+    purpose="Explains returns by market, momentum, and low-volatility factors built from the peer group.",
+    method="Builds each factor from the group's own shares and regresses this instrument on all of them",
+    needs=_GROUP,
+    minimum_bars=200,
+    outputs={
+        "loadings": "Sensitivity to each factor with its p-value",
+        "explained": "Share of movement that the factors explain",
+        "unexplained_yearly_return": "Yearly return that is left",
+        "group_size": "Number of shares used to build the factors",
+    },
+    limits=("The factors come from a small group of large shares and only resemble the academic ones.",),
+)
+def factor_modeling(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    symbol = ctx.instrument.symbol
+    found = ctx.group([symbol, *ctx.peers(24)], count=400, minimum=8, minimum_bars=200)
+    names, table = aligned_returns(found, 190)
+    own = table[:, names.index(symbol)]
+    group = np.delete(table, names.index(symbol), axis=1)
+    lookback, start = 63, 63
+    third = max(2, group.shape[1] // 3)
+    momentum, calm = [], []
+    for t in range(start, len(group)):
+        past = group[t - lookback : t]  # yesterday and earlier only
+        strong = np.argsort(past.sum(axis=0))
+        quiet = np.argsort(past.std(axis=0))
+        momentum.append(group[t, strong[-third:]].mean() - group[t, strong[:third]].mean())
+        calm.append(group[t, quiet[:third]].mean() - group[t, quiet[-third:]].mean())
+    factors = np.column_stack([group[start:].mean(axis=1), momentum, calm])
+    fit = statistics.regress(own[start:], factors, robust_lags=5)
+    labels = ("market", "momentum", "low_volatility")
+    loadings = {n: {"loading": fit.coefficients[i + 1], "p_value": fit.p_values[i + 1]} for i, n in enumerate(labels)}
+    real = [n.replace("_", " ") for n in labels if loadings[n]["p_value"] < 0.05]
+    return AgentOutput(
+        f"The factors explain {percent(fit.r_squared, 0)} of the movement. "
+        + (f"Clear links: {', '.join(real)}." if real else "None of the links is clear."),
+        {
+            "loadings": loadings, "explained": fit.r_squared,
+            "unexplained_yearly_return": fit.coefficients[0] * ctx.instrument.calendar.periods_per_year(Timeframe.D1),
+            "group_size": group.shape[1],
+        },
+    )  # fmt: skip
+
+
+@C.agent(
+    "monte_carlo",
+    "Monte Carlo simulation",
+    purpose="Shows the spread of possible prices and the worst dips on the way, by two different methods.",
+    method="4,000 paths from replayed blocks of returns and 4,000 from a bell curve, both without drift",
+    params=HorizonParams,
+    minimum_bars=150,
+    evidence=EvidenceLabel.MODEL_OUTPUT,
+    outputs={
+        "replayed": "Percentiles, chance of loss, and dips from replayed returns",
+        "bell_curve": "The same from a normal distribution",
+        "difference": "How much worse the bad case is when real tails are used",
+    },
+    limits=("Assumes that the future is made of moves like the past ones. New kinds of shocks are not in it.",),
+)
+def monte_carlo(ctx: AgentContext, params: HorizonParams) -> AgentOutput:
+    r = log_returns(ctx.bars())
+    real = montecarlo.simulate_summary(r, params.bars_ahead, paths=4_000).as_dict()
+    ctx.check()
+    bell = montecarlo.simulate_summary(r, params.bars_ahead, paths=4_000, method="normal").as_dict()
+    bad = {name: float(next(iter(view["percentiles"].values()))) for name, view in (("real", real), ("bell", bell))}
+    for view in (real, bell):
+        view.pop("fan", None)
+    return AgentOutput(
+        f"In one of twenty cases the price is at least {percent(abs(bad['real']))} lower after {params.bars_ahead} "
+        "bars; "
+        f"dips on the way exceed {percent(real['worst_drawdown_95'])} in one of twenty.",
+        {"replayed": real, "bell_curve": bell, "difference": bad["real"] - bad["bell"]},
+    )
+
+
+class ScenarioParams(AgentParams):
+    market_move: float = Field(default=-0.1, ge=-0.9, le=1.0, description="Move of the market index as a fraction")
+
+
+@C.agent(
+    "scenario_modeling",
+    "What-if scenarios",
+    purpose="Answers 'what would this do if the market fell 10%?' with an honest range.",
+    method="Regression on the market index, separately for falling days, with the leftover movement as uncertainty",
+    needs=_GROUP,
+    params=ScenarioParams,
+    minimum_bars=120,
+    evidence=EvidenceLabel.HYPOTHESIS,
+    outputs={
+        "scenario": "The assumed move of the market",
+        "expected": "Expected move of this instrument",
+        "range_90": "90% range around it",
+        "beta_all": "Sensitivity over all days",
+        "beta_falling": "Sensitivity on days when the market fell",
+        "price": "Price that the expected move leads to",
+    },
+    limits=("Links between markets often change in a crash, so the real range is wider.",),
+)
+def scenario_modeling(ctx: AgentContext, params: ScenarioParams) -> AgentOutput:
+    symbol, market = ctx.instrument.symbol, ctx.benchmark
+    found = ctx.group([symbol, market], count=750, minimum=2, minimum_bars=120)
+    names, table = aligned_returns(found, 100)
+    y, x = table[:, names.index(symbol)], table[:, names.index(market)]
+    fit = statistics.regress(y, x[:, None])
+    fall = x < 0
+    down = statistics.regress(y[fall], x[fall][:, None]) if fall.sum() >= 40 else fit
+    beta = down.coefficients[1] if params.market_move < 0 else fit.coefficients[1]
+    centre = beta * math.log1p(params.market_move)
+    # The shock is spread over about ten days, each with its own unexplained movement.
+    spread = math.sqrt(10 * fit.residual_std**2 + (fit.standard_errors[1] * math.log1p(params.market_move)) ** 2)
+    low, high = math.expm1(centre - 1.645 * spread), math.expm1(centre + 1.645 * spread)
+    expected = math.expm1(centre)
+    return AgentOutput(
+        f"If {market} moved {percent(params.market_move, 0)}, {symbol} would move about {percent(expected)}, most "
+        "likely "
+        f"between {percent(low)} and {percent(high)}.",
+        {
+            "scenario": {"market": market, "move": params.market_move}, "expected": expected, "range_90": [low, high],
+            "beta_all": fit.coefficients[1], "beta_falling": down.coefficients[1],
+            "price": float(found[symbol].closes[-1]) * (1 + expected),
+        },
+    )  # fmt: skip
+
+
+@C.agent(
+    "regime_detection",
+    "Regime detection",
+    purpose="Names the present market condition, so that a strategy is used only where it was shown to work.",
+    method="Fixed rules for trend, range, and volatility; a hidden Markov model and a change test as second opinions",
+    minimum_bars=200,
+    timeout=30,
+    outputs={
+        "regime": "Main condition, everything that applies, and the measurements behind it",
+        "hidden_state": "Calm or wild state of the hidden Markov model with its probability and usual length",
+        "recent_change": "Whether the behaviour changed lately",
+        "agree": "Whether rules and model agree about volatility",
+    },
+    limits=("The limits between conditions are conventions, not laws.",),
+)
+def regime_detection(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    s = ctx.bars()
+    reading = regimes.classify_regime(s)
+    model = regimes.choose_hmm(log_returns(s))
+    ctx.check()
+    chances = model.filtered(log_returns(s))[-1]
+    state = int(np.argmax(chances))
+    order = np.argsort(model.deviations)
+    calmness = ("calm" if state == order[0] else "wild") if model.states > 1 else "single"
+    lasting = model.expected_duration()[state] if model.states > 1 else None
+    change = regimes.cusum_change(s)
+    wild = regimes.Regime.HIGH_VOLATILITY in reading.active
+    agree = calmness == "single" or wild == (calmness == "wild")
+    return AgentOutput(
+        f"The market is {reading.primary.value.replace('_', ' ')}"
+        + (
+            f" and in its {calmness} state with probability {percent(float(chances[state]), 0)}."
+            if model.states > 1
+            else "."
+        )
+        + (f" {' '.join(reading.reasons[:2])}" if reading.reasons else ""),
+        {
+            "regime": reading,
+            "hidden_state": {"state": calmness, "probability": float(chances[state]), "usual_length_bars": lasting},
+            "recent_change": change,
+            "agree": agree,
+        },
+        stance=0.4 * reading.direction if reading.primary is regimes.Regime.TRENDING else 0.0,
+        confidence=0.3 if reading.primary is regimes.Regime.TRENDING else 0.1,
+    )
+
+
+@C.agent(
+    "forecast_evaluation",
+    "Forecast evaluation",
+    purpose="Checks the forecasts this application made before against what really happened.",
+    method="Brier score against always saying 50%, calibration, and how often the price stayed in the range",
+    needs=(Need.FORECASTS,),
+    outputs={
+        "scored": "Forecasts whose outcome is known",
+        "waiting": "Forecasts still open",
+        "brier": "Average squared error of the probabilities; 0.25 is what a coin gets",
+        "skill": "Improvement over a coin; negative is worse",
+        "inside_range": "Share of outcomes inside the 80% range",
+        "by_model": "The same figures for each model",
+    },
+    limits=("Below about 100 scored forecasts, good and bad luck still dominate.",),
+)
+def forecast_evaluation(ctx: AgentContext, params: AgentParams) -> AgentOutput:
+    rows = ctx.forecasts()
+    done = [f for f in rows if f["outcome_price"] is not None and f["data_class"] != "simulated"]
+    if not done:
+        raise InsufficientDataError(f"No forecast has been scored yet; {len(rows)} are waiting for their date.")
+
+    def grade(items: list[dict[str, object]]) -> dict[str, float | int]:
+        p = np.array([float(str(f["probability_up"])) for f in items])
+        start, end = (np.array([float(str(f[k])) for f in items]) for k in ("reference_price", "outcome_price"))
+        inside = [
+            float(str(f["interval_low"])) <= e <= float(str(f["interval_high"]))
+            for f, e in zip(items, end, strict=True)
+        ]
+        brier = float(np.mean((p - (end > start)) ** 2))
+        return {"count": len(items), "brier": brier, "skill": 1 - brier / 0.25, "inside_range": float(np.mean(inside))}
+
+    total = grade(done)
+    models = {str(f["model"]) for f in done}
+    return AgentOutput(
+        f"{len(done)} forecasts were scored. They are {'better' if total['skill'] > 0 else 'no better'} than a coin, "
+        "and "
+        f"{percent(float(total['inside_range']), 0)} of prices stayed inside the 80% range.",
+        {
+            "scored": len(done), "waiting": len(rows) - len(done), "brier": total["brier"], "skill": total["skill"],
+            "inside_range": total["inside_range"],
+            "by_model": {m: grade([f for f in done if f["model"] == m]) for m in sorted(models)},
+        },
+        warnings=["Fewer than 100 forecasts were scored, so this can still be luck."] if len(done) < 100 else [],
+    )  # fmt: skip
