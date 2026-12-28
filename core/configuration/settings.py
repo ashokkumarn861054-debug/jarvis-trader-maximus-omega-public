@@ -256,6 +256,10 @@ class Settings:
         """True where weak or missing secrets are refused."""
         return self.env in _STRICT_ENVIRONMENTS
 
+    def secret_values(self) -> list[str]:
+        """Every secret that is set, for the log redactor."""
+        return [v for name in _SECRET_FIELDS if isinstance(v := getattr(self, name, None), str) and v]
+
     def redacted(self) -> dict[str, Any]:
         """Settings safe to log: secrets are reported only as set or not set."""
         out: dict[str, Any] = {}

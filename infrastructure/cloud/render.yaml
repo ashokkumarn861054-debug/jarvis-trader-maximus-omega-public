@@ -1,17 +1,23 @@
+# Render blueprint. Applying it creates paid resources, so nothing here runs by itself: see docs/DEPLOYMENT.md.
+# Render reads "render.yaml" from the repository root; point the blueprint at this path when you create it.
 services:
   - type: web
-    name: jarvis-trader-maximus-omega
+    name: jarvis-trader
     runtime: docker
     dockerfilePath: ./infrastructure/docker/Dockerfile
-    plan: starter
+    plan: 0.5c-512mb
     healthCheckPath: /api/v1/health
+    disk:
+      name: jarvis-data
+      mountPath: /app/data
+      sizeGB: 1
     envVars:
       - key: JARVIS_ENV
         value: production
-      - key: JARVIS_LIVE_TRADING_ENABLED
-        value: "false"
       - key: JARVIS_SECRET_KEY
         generateValue: true
+      - key: JARVIS_ENCRYPTION_KEY_B64
+        sync: false  # you enter it once; keep a copy, or stored pictures become unreadable
       - key: JARVIS_DATABASE_URL
         fromDatabase:
           name: jarvis-postgres
@@ -19,4 +25,4 @@ services:
 
 databases:
   - name: jarvis-postgres
-    plan: starter
+    plan: 0.1c-256mb

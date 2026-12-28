@@ -44,8 +44,7 @@ class _WebFiles(StaticFiles):
 def create_app(settings: Settings | None = None, *, container: AppContainer | None = None) -> FastAPI:
     """Build the application. Tests pass their own settings or services."""
     cfg = settings or (container.settings if container is not None else Settings.from_env(environment()))
-    secrets = [cfg.secret_key, cfg.openai_api_key, cfg.anthropic_api_key, cfg.gemini_api_key, cfg.broker_api_key]
-    configure_logging(cfg.log_level, as_json=cfg.log_json, secrets=[s for s in secrets if s])
+    configure_logging(cfg.log_level, as_json=cfg.log_json, secrets=cfg.secret_values())
     services = container or AppContainer(cfg)
 
     @asynccontextmanager

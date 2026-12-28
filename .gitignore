@@ -24,3 +24,5 @@ htmlcov/
 *.log
 node_modules/
 test-results/
+backups/
+infrastructure/docker/.env

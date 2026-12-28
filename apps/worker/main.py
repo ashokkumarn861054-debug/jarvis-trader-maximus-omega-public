@@ -16,7 +16,7 @@ from apps.api.container import AppContainer
 from core.configuration.envfile import environment
 from core.configuration.settings import Settings
 from core.exceptions import ConfigurationError
-from core.observability import get_logger
+from core.observability import configure_logging, get_logger
 
 log = get_logger(__name__)
 
@@ -26,7 +26,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--once", action="store_true", help="run the jobs that are due, then exit")
     args = parser.parse_args(argv)
     try:
-        container = AppContainer(Settings.from_env(environment()))
+        settings = Settings.from_env(environment())
+        configure_logging(settings.log_level, as_json=settings.log_json, secrets=settings.secret_values())
+        container = AppContainer(settings)
         container.settings.storage_dir.mkdir(parents=True, exist_ok=True)
         container.prepare_database()
     except ConfigurationError as exc:
