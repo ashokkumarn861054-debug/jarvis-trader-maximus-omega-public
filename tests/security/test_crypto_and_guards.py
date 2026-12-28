@@ -92,8 +92,8 @@ def test_prompt_injection_sanitizer_and_rate_limiter() -> None:
 @pytest.mark.parametrize(
     "password",
     [
-        "short", "elevenchars", "password12345", "P@ssw0rd!2026", "aaaaaaaaaaaaaaa", "123456789012345", "Trading!!!2026",
-        "jarvis-trader-2026", "meera.kapoor.99",
+        "short", "elevenchars", "password12345", "P@ssw0rd!2026", "aaaaaaaaaaaaaaa", "123456789012345",
+        "Trading!!!2026", "jarvis-trader-2026", "meera.kapoor.99",
     ],
 )  # fmt: skip
 def test_guessable_new_passwords_are_refused(password: str) -> None:

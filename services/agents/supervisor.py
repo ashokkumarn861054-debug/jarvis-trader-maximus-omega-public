@@ -364,8 +364,8 @@ def _rules_answer(
         lines.append("Warning: these results rest on simulated prices and say nothing about any real market.")
     if kind in ("market_analysis", "trade_idea") and symbol is not None:
         lines.append(f"{symbol}: the evidence {_LEAN[view['label']]}" + (
-            f", with {int(view['agreement'] * 100 + 0.5)}% of the weighted opinions agreeing." if view["agreement"] is not None
-            else "."))  # fmt: skip
+            f", with {int(view['agreement'] * 100 + 0.5)}% of the weighted opinions agreeing."
+            if view["agreement"] is not None else "."))  # fmt: skip
         ranked = sorted(
             (r for r in done if r.stance is not None), key=lambda r: -abs(r.stance or 0) * (r.confidence or 0)
         )
