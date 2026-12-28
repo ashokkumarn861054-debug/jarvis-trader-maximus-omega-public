@@ -165,6 +165,28 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
     noise.length = 0;
   });
 
+  await step("an agent can be opened and run, and shows its figures", async () => {
+    await go("#/agents");
+    check((await page.locator("main").innerText()).includes("129 of 129 agents"), "the list of agents is not complete");
+    await page.getByLabel("Search agents").fill("trend");
+    await page.locator("tbody tr", { has: page.locator("strong", { hasText: /^Trend$/ }) }).getByRole("button", { name: "Details and run" }).click();
+    await page.locator("dialog").getByRole("button", { name: "Run on the chosen instrument" }).click();
+    await settled();
+    const shown = await card("All agents").page().locator("main").innerText();
+    check(shown.includes("Done"), `the agent did not finish: ${shown.slice(0, 300)}`);
+  });
+
+  await step("a question is answered, and suggesting an order places nothing", async () => {
+    const positions = async () => page.evaluate(async () => (await (await fetch("/api/v1/demo/portfolio")).json()).open_positions_count);
+    const before = await positions();
+    await go("#/assistant");
+    await page.getByRole("button", { name: "Should I buy Reliance?" }).click();
+    await page.locator(".talk .said.jarvis h3, .talk .said.jarvis .notice").first().waitFor({ timeout: 60000 });
+    const answer = await page.locator(".talk").innerText();
+    check(answer.includes("RELIANCE.NS") && answer.includes("Nothing has been placed") || answer.includes("No order suggested"), answer.slice(0, 400));
+    check(await positions() === before, "asking a question changed the paper account");
+  });
+
   await step("no page scrolls sideways on a phone, and the menu opens", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const name of pages) {

@@ -370,7 +370,7 @@ class AgentContext:
         needed = self._spec.minimum_bars if minimum is None else minimum
         if len(series) < max(2, needed):
             raise InsufficientDataError(
-                f"This needs at least {max(2, needed)} {frame.value} bars of {series.symbol}, and only {len(series)} "
+                f"This needs at least {max(2, needed)} {frame.label} bars of {series.symbol}, and only {len(series)} "
                 "are available."
             )
         return self._seen(series)

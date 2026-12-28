@@ -89,7 +89,7 @@ export function ticket(ctx, { symbol = "", onPlaced = () => {}, side = "BUY" } =
     h("div", { class: "row" }, h("button", { type: "submit" }, "Check risk and cost"), place),
     result,
   );
-  form.fill = (values) => { if (values.stop) stop.value = values.stop; if (values.symbol) instrument.value = values.symbol; forget(); };
+  form.fill = (values) => { if (values.stop) stop.value = values.stop; if (values.symbol) instrument.value = values.symbol; if (values.quantity) quantity.value = values.quantity; if (values.target) target.value = values.target; forget(); };
   return form;
 }
 

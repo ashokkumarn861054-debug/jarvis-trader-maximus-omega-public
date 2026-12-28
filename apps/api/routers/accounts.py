@@ -82,6 +82,7 @@ def sign_in_options(request: Request) -> dict[str, Any]:
         "app": container.settings.app_name,
         "version": container.settings.version,
         "live_trading_enabled": False,
+        "simulation_enabled": container.settings.simulation_enabled,
     }
 
 

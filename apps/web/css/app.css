@@ -303,6 +303,9 @@ dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top
 .talk .said { padding: 11px 14px; border-radius: 12px; background: var(--surface-2); max-width: 86ch; }
 .talk .said.you { background: var(--accent-soft); justify-self: end; }
 .talk .said p + p { margin-top: 8px; }
+.talk:not(:empty) { margin-top: 16px; }
+.talk .said { min-width: 0; justify-self: stretch; }
+.talk .said.you { justify-self: end; }
 
 @media (max-width: 860px) {
   .shell { grid-template-columns: minmax(0, 1fr); }

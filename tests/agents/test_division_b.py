@@ -69,7 +69,7 @@ def test_multi_timeframe_agrees_when_all_climb_and_warns_when_one_is_missing() -
     assert out.stance == pytest.approx(1.0)
     partial = run("multi_timeframe", FakeData(*(ramp("RELIANCE.NS", 100, 0.01, timeframe=f) for f in frames[:2])))
     assert set(partial.data["directions"]) == {"D1", "W1"}
-    assert any("MN1" in w for w in partial.warnings)
+    assert any("monthly" in w for w in partial.warnings)
 
 
 def test_momentum_reports_a_stretched_climb() -> None:

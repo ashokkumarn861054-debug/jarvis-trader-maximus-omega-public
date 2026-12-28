@@ -57,6 +57,14 @@ class Timeframe(StrEnum):
         return _TIMEFRAME_SECONDS[self]
 
     @property
+    def label(self) -> str:
+        """The name to show people: "weekly", "15-minute"."""
+        unit, count = self.value.rstrip("0123456789"), self.value.lstrip("SMHDWN")
+        if unit in ("D", "W", "MN"):
+            return {"D": "daily", "W": "weekly", "MN": "monthly"}[unit]
+        return f"{count}-{ {'S': 'second', 'M': 'minute', 'H': 'hour'}[unit]}"
+
+    @property
     def delta(self) -> timedelta:
         return timedelta(seconds=self.seconds)
 
