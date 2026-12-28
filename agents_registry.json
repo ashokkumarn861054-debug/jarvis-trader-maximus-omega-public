@@ -22,7 +22,7 @@
    "division_title": "Market intelligence",
    "title": "Global market monitoring",
    "purpose": "Shows how the main kinds of assets moved and whether the moves point to risk being taken or avoided.",
-   "method": "Compares 1-day, 5-day, and 21-day changes of one liquid stand-in for each asset kind",
+   "method": "Compares 1-day, 5-day, and 21-day changes of one liquid stand-in for each asset kind, and the 20-day return of risky stand-ins with safe ones, each in its own volatility",
    "data_needed": [
     "group"
    ],
@@ -37,17 +37,24 @@
    "outputs": {
     "moves": "Change of each asset over 1, 5, and 21 days",
     "rising_share": "Share of the assets that rose over 21 days",
+    "risk_appetite": "Risky minus safe 20-day return in units of volatility, or none",
+    "mood": "risk_on, risk_off, mixed, or none when either side has too few prices",
     "open_now": "Which of these markets are open at this moment",
     "missing": "Assets without prices, with the reason"
    },
    "limitations": [
-    "Each asset kind is one fund, index, or pair, not the whole market."
+    "Each asset kind is one fund, index, or pair, not the whole market.",
+    "Calling a market risk-on or risk-off uses a fixed cut-off, which is a convention and not a fitted value."
    ],
    "implementation": "services.agents.divisions.a_market:global_market_monitoring",
    "status": "verified",
    "test_evidence": [
     {
      "test": "tests.agents.test_division_a::test_global_market_monitoring_names_leaders_and_missing",
+     "result": "passed"
+    },
+    {
+     "test": "tests.agents.test_division_a::test_global_market_monitoring_names_the_mood",
      "result": "passed"
     },
     {

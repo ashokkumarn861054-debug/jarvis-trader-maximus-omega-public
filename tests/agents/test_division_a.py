@@ -20,6 +20,17 @@ def test_global_market_monitoring_names_leaders_and_missing() -> None:
     assert "Indian shares did best" in out.summary
     assert "Oil worst" in out.summary
     assert set(out.data["missing"]) == {"Dollar in rupees", "Bitcoin"}
+    assert out.data["mood"] is None, "straight lines have no volatility to measure a move against"
+
+
+@pytest.mark.parametrize(("risky", "safe", "mood"), [(0.01, -0.01, "risk_on"), (-0.01, 0.01, "risk_off")])
+def test_global_market_monitoring_names_the_mood(risky: float, safe: float, mood: str) -> None:
+    drifts = {"NIFTY50": risky, "SPY": risky, "TLT": safe, "GLD": safe}
+    data = FakeData(*(walk(s, 120, drift=d, volatility=0.004) for s, d in drifts.items()))
+    out = run("global_market_monitoring", data, None)
+    assert out.data["mood"] == mood
+    assert abs(out.data["risk_appetite"]) >= 1.0
+    assert ("Risky assets are beating" in out.summary) == (mood == "risk_on")
 
 
 def test_equity_market_counts_breadth() -> None:

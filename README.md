@@ -1,31 +1,62 @@
-# JARVIS TRADER — MAXIMUS OMEGA 4.4.0
+# JARVIS TRADER — Maximus Omega 4.4.0
 
-A modular, security-first, multimodal AI trading intelligence and paper-trading platform built on Python 3.11+, FastAPI, OpenCV, Tesseract OCR, NumPy/Pandas/SciPy, SQLAlchemy 2.0 + Alembic, and a 9-tab responsive browser workstation UI.
+Market research and paper trading that you run on your own computer. It shows prices with their source and age, runs
+130 analysis agents, back-tests strategies with charges and spread included, and keeps a paper account behind an
+independent risk layer.
 
-> **Immutable Safety Lock:** Real-money live trading is permanently disabled (`live_trading_enabled = false`) across configuration, the Independent Risk Authority, and the fail-closed Live Execution Boundary.
+**It cannot trade real money**, and nothing in it can predict prices. What it shows is research, not financial advice.
 
-## Core Subsystems
+## Quick start
 
-- **Multimodal Screenshot Intelligence & Visual Annotator (`services/vision`, `services/ocr`)**: OpenCV quality/region/candle/Hough-line analysis, annotated PNG export (`POST /api/v1/screenshots/annotate`), Tesseract OCR with prompt-injection sanitization, and AES-256-GCM encrypted private storage.
-- **8-Layer Market Intelligence & Advanced Quantitative Engine (`services/quantitative`, `services/market_structure`, `services/intelligence`)**: SMA, EMA, WMA, Wilder RSI, MACD, ATR, ADX, Bollinger Bands, Stochastic, VWAP, Fibonacci levels, Order Blocks, HH/HL/LH/LL, BOS, CHoCH, Liquidity Sweeps, Fair Value Gaps, Garman-Klass/EWMA volatility, Hurst R/S exponent, Bayesian Beta-Binomial posterior, and 3-way temporal walk-forward L2 logistic ML regime classifier with baseline comparison, Precision/Recall/F1, and drift detection.
-- **10-Specialist Autonomous Agent Orchestrator (`services/agents`)**: Bounded multi-specialist coordination with contradiction detection, least-privilege RBAC, and mandatory human approval gate.
-- **AI Reasoning Gateway (`services/ai_gateway`)**: Capability-aware MoE router, cosine-similarity SemanticCache (~417x hit speedup), Playbook RAG, Hallucination & Evidence Verification Gate, calibration tracker, and HTTPX adapters for OpenAI, Anthropic, Gemini, Ollama, and deterministic local fallback.
-- **Multi-Market Data, News & Paper Trading (`services/market_data`, `services/news`, `services/risk`, `services/execution`)**: Forex-first validated registry, Twelve Data & Alpha Vantage adapters with circuit breakers, provider diagnostics, news deduplication & event-risk warnings, Independent Risk Authority, and full paper trading lifecycle (configurable balance, partial closes, unrealized/realized P&L, equity curve, analytics, hash-chained audit trail).
-- **9-Tab Trading Workstation (`apps/web/index.html`)**: Served directly by FastAPI at `/` with OpenAPI docs at `/api/docs`.
-
-## Quick Start & Verification
+Python 3.11 or newer.
 
 ```bash
+python -m venv .venv && . .venv/bin/activate      # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python3 -m alembic upgrade head
-uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
+python -m apps.api                                 # then open http://127.0.0.1:8000
 ```
 
-```bash
-ruff format --check .
-ruff check .
-mypy core services adapters infrastructure apps
-PYTHONPATH=. python3 scripts/security_scan.py
-pytest -v --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps
-PYTHONPATH=. python3 scripts/live_smoke_test.py
-```
+Register (the first account is the administrator). For Indian shares and indices, put
+`JARVIS_UPSTOX_PRIVATE_USE_ACK=true` in a file called `.env` and restart: it confirms you hold an Upstox account and
+use its prices only for yourself. More in [docs/INSTALLATION.md](docs/INSTALLATION.md).
+
+With the server running, `python examples/first_analysis.py --email you@example.com` asks the assistant about
+RELIANCE and previews a paper order from the command line.
+
+## What it does
+
+- **Prices** from Upstox (India), Twelve Data, Alpha Vantage, Frankfurter, Binance, Kraken, Coinbase, or your own
+  CSV and NSE/BSE daily files. A missing price is reported as missing, never filled in.
+- **Analysis**: 130 agents in ten areas, from trend and volatility to portfolio risk, each saying what data it lacks.
+  An assistant picks the agents, combines their views, and shows disagreement.
+- **Strategy lab**: 14 built-in strategies and your own rules, tested on data kept unseen, with costs.
+- **Paper trading** in rupees or dollars with a ledger, charges, stops, a journal, and an emergency stop.
+- **Alerts**, news you add yourself, chart screenshot reading, and a signed audit log.
+- **AI models** are optional (Anthropic, OpenAI, Gemini, or Ollama). A model may plan and write; its numbers are
+  checked against the evidence.
+
+## What needs something from you
+
+| For | You need |
+|---|---|
+| Indian shares | An Upstox account, and the confirmation above |
+| US shares, currencies | A free Twelve Data or Alpha Vantage key |
+| AI-written answers | An API key from Anthropic (`JARVIS_ANTHROPIC_API_KEY`), OpenAI, or Google, or a local Ollama |
+| Real-money trading | Not available in this version |
+
+## How far it is verified
+
+See [docs/READINESS.md](docs/READINESS.md) for measured results, [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for
+what is missing, and [PROJECT_COMPLETION_STATE.md](PROJECT_COMPLETION_STATE.md) for each requirement.
+
+## Documentation
+
+| Guide | About |
+|---|---|
+| [Installation](docs/INSTALLATION.md), [Configuration](docs/CONFIGURATION.md) | Running it and every setting |
+| [Architecture](docs/ARCHITECTURE.md), [Database](docs/DATABASE.md), [API](docs/API.md) | How it is built |
+| [Markets and sources](docs/MARKETS.md) | What prices exist and their terms |
+| [Agents](docs/AGENTS.md), [AI models](docs/AI_MODELS.md) | The 130 agents and optional models |
+| [Strategies](docs/STRATEGIES.md), [Risk](docs/RISK.md), [Brokers](docs/BROKERS.md) | Back-testing, limits, execution |
+| [Security](docs/SECURITY.md), [Testing](docs/TESTING.md), [Development](docs/DEVELOPMENT.md) | Quality |
+| [Deployment](docs/DEPLOYMENT.md), [Operations](docs/OPERATIONS.md) | Servers, backups, upgrades, problems |

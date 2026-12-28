@@ -10,7 +10,7 @@ Every agent declares what data it needs, how long it may run, and its limits. An
 
 | # | Agent | What it does | Needs | Limits |
 |---|---|---|---|---|
-| 1 | `global_market_monitoring` | Shows how the main kinds of assets moved and whether the moves point to risk being taken or avoided. | history of several instruments | Each asset kind is one fund, index, or pair, not the whole market. |
+| 1 | `global_market_monitoring` | Shows how the main kinds of assets moved and whether the moves point to risk being taken or avoided. | history of several instruments | Each asset kind is one fund, index, or pair, not the whole market. Calling a market risk-on or risk-off uses a fixed cut-off, which is a convention and not a fitted value. |
 | 2 | `equity_market` | Checks whether a share market's move is carried by many shares or only a few. | price history, history of several instruments | Uses the large companies this application lists, not every share on the exchange. |
 | 3 | `forex_market` | Ranks currencies by their own strength instead of looking at one pair at a time. | history of several instruments | Needs at least four pairs that connect the currencies. |
 | 4 | `cryptocurrency_market` | Tells whether bitcoin or the smaller coins lead, and how wild the market is at present. | history of several instruments | Covers only the coins this application lists. |

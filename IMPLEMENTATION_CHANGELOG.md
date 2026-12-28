@@ -1,0 +1,37 @@
+# Implementation changelog
+
+Commits of the rebuild on the branch `claude/project-thread-dtl88x`, oldest first. It started from commit
+`58c9559`. Times are UTC. The newest commits, including the one that added this list, are in `git log`.
+
+| Commit | Time | What changed |
+|---|---|---|
+| `3b35041` | 2026-12-28 13:21 | wip: real market data layer, instrument registry, calendars, and database migrations |
+| `72b8f7b` | 2026-12-28 13:45 | wip: paper trading engine, signed risk approvals, real trading charges, database tests |
+| `92dc0c9` | 2026-12-28 13:53 | wip: analytics library for indicators, volatility, statistics, regimes, tails, and forecasts |
+| `5e8c53f` | 2026-12-28 14:10 | wip: machine learning and neural modules, analytics tested against reference libraries |
+| `f380aa0` | 2026-12-28 14:17 | wip: alerts, live-trading gate, OANDA practice adapter, and input guards rebuilt with tests |
+| `b07ffe3` | 2026-12-28 14:33 | wip: strategy lab with event-driven, vectorised, portfolio and pairs back-tests, validation checks, and portfolio risk analytics |
+| `910f01d` | 2026-12-28 14:45 | wip: server rebuilt with roles, scopes, API keys, background worker, and new routes |
+| `ec66cf8` | 2026-12-28 14:50 | wip: API tests, page styles, and page building blocks |
+| `5a423c3` | 2026-12-28 15:07 | Web workstation: nine pages, sign-in, charts, order ticket, strategy lab, API reference, and a browser test |
+| `07bf816` | 2026-12-28 15:08 | Simple start command, .env support, and pinned dependencies |
+| `c50ad63` | 2026-12-28 15:17 | AI gateway: four providers, daily budget, fallback, recovery, and checked answers |
+| `3218ca6` | 2026-12-28 19:07 | 129 specialist agents in ten divisions on one guarded framework |
+| `ab86e86` | 2026-12-28 19:14 | Supervisor, agent runner, the agents' data door, and assistant routes |
+| `a56d8c1` | 2026-12-28 19:28 | Test every agent, the runner, the supervisor, and the assistant routes |
+| `a022169` | 2026-12-28 19:35 | Add the Agents and Assistant pages |
+| `2d41d25` | 2026-12-28 19:36 | Fix a test assertion and two long lines |
+| `9131929` | 2026-12-28 19:46 | Add news, chart screenshots, and the routes of earlier releases |
+| `b723dac` | 2026-12-28 19:49 | Add the worker process, migration, account, and backup tools |
+| `50c7184` | 2026-12-28 19:55 | Rebuild the container, compose, Render, and CI files |
+| `3c53db6` | 2026-12-28 20:00 | Add order blocks and reward-to-risk back, and update the spread test |
+| `3786a5d` | 2026-12-28 20:04 | Test every route and page call, widen the secret scan, and fix price labels |
+| `1624604` | 2026-12-28 20:06 | Add journey, opening-hours, and outdated-price tests |
+| `f585912` | 2026-12-28 20:10 | Move the earlier tests onto the new code and rewrite the helper scripts |
+| `8f2e9be` | 2026-12-28 20:15 | Make format, type, and security checks pass |
+| `9fd0cbe` | 2026-12-28 20:18 | Let the alembic command import the application |
+| `6d2cd36` | 2026-12-28 20:26 | Add the agent registry and the API and database reference, written from the code |
+| `324d00a` | 2026-12-28 20:29 | Handle weekend-dated daily bars, and ask Alpha Vantage only for what free keys give |
+| `19e5696` | 2026-12-28 20:30 | Add the market and price-source reference, written from the code |
+| `edf913e` | 2026-12-28 20:32 | Remove the news API key setting, which nothing reads |
+| `87e495b` | 2026-12-28 20:36 | Write the guides for configuration, design, strategies, risk, models, brokers, and security |

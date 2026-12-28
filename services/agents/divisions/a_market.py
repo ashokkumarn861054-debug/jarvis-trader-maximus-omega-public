@@ -21,6 +21,7 @@ from services.agents.framework import (
 from services.agents.tools import aligned_returns, log_returns, move, number, percent, squash
 from services.markets.instruments import MarketCategory, all_instruments, get_instrument
 from services.quantitative import derivatives, statistics, volatility
+from services.quantitative.regimes import risk_appetite
 from services.research.fundamentals import CurrencyMacroSnapshot, evaluate_fx_fundamentals
 
 A = Division("A")
@@ -37,21 +38,30 @@ _WORLD = {
     "Dollar in rupees": "USDINR",
     "Bitcoin": "BTCUSD",
 }
+#: Which of the stand-ins people buy when they are willing to take risk, and which when they are not.
+_RISKY = ("Indian shares", "US shares", "Oil", "Bitcoin")
+_SAFE = ("US bonds", "Gold")
 
 
 @A.agent(
     "global_market_monitoring",
     "Global market monitoring",
     purpose="Shows how the main kinds of assets moved and whether the moves point to risk being taken or avoided.",
-    method="Compares 1-day, 5-day, and 21-day changes of one liquid stand-in for each asset kind",
+    method="Compares 1-day, 5-day, and 21-day changes of one liquid stand-in for each asset kind, and the 20-day "
+    "return of risky stand-ins with safe ones, each in its own volatility",
     needs=(Need.GROUP,),
     outputs={
         "moves": "Change of each asset over 1, 5, and 21 days",
         "rising_share": "Share of the assets that rose over 21 days",
+        "risk_appetite": "Risky minus safe 20-day return in units of volatility, or none",
+        "mood": "risk_on, risk_off, mixed, or none when either side has too few prices",
         "open_now": "Which of these markets are open at this moment",
         "missing": "Assets without prices, with the reason",
     },
-    limits=("Each asset kind is one fund, index, or pair, not the whole market.",),
+    limits=(
+        "Each asset kind is one fund, index, or pair, not the whole market.",
+        "Calling a market risk-on or risk-off uses a fixed cut-off, which is a convention and not a fitted value.",
+    ),
 )
 def global_market_monitoring(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     found = ctx.group(_WORLD.values(), minimum_bars=25)
@@ -62,12 +72,21 @@ def global_market_monitoring(ctx: AgentContext, params: AgentParams) -> AgentOut
     ]
     rising = float(np.mean([m["month"] > 0 for m in moves]))  # type: ignore[operator]
     best, worst = max(moves, key=lambda m: m["month"]), min(moves, key=lambda m: m["month"])  # type: ignore[arg-type,return-value]
+    returns = {names[s]: log_returns(b) for s, b in found.items()}
+    appetite = risk_appetite(
+        {n: r for n, r in returns.items() if n in _RISKY}, {n: r for n, r in returns.items() if n in _SAFE}
+    )
+    mood = None if appetite is None else "risk_on" if appetite >= 1.0 else "risk_off" if appetite <= -1.0 else "mixed"
+    leaning = {"risk_on": " Risky assets are beating safe ones.", "risk_off": " Safe assets are beating risky ones."}
     return AgentOutput(
         f"Over 21 trading days {best['asset']} did best ({percent(best['month'])}) and {worst['asset']} worst "  # type: ignore[arg-type]
-        f"({percent(worst['month'])}); {percent(rising, 0)} of {len(moves)} asset kinds rose.",  # type: ignore[arg-type]
+        f"({percent(worst['month'])}); {percent(rising, 0)} of {len(moves)} asset kinds rose."  # type: ignore[arg-type]
+        + leaning.get(mood or "", ""),
         {
             "moves": moves,
             "rising_share": rising,
+            "risk_appetite": appetite,
+            "mood": mood,
             "open_now": {names[s]: get_instrument(s).calendar.is_open(ctx.now) for s in found},
             "missing": {names[s]: why for s, why in ctx.missing.items()},
         },

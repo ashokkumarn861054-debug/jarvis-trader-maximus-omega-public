@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.4.0, rebuilt] - 2026-12-28
+
+The application was rebuilt after an audit of the earlier 4.4.0 code. The audit found that prices were produced by
+a formula, several risk limits could never fire, and a read-only API key could place paper trades. Claims of full
+coverage and verification in the entries below should not be relied on. They are kept as history.
+
+### Changed
+- Prices now come only from named sources or imported files, and the application says "no data" when it has none.
+- New money, order, fee, and risk rules, shared by the paper account and the back-tester.
+- New research tools, 130 specialist agents with a supervisor, and access to local or cloud language models.
+- Sign-in, roles, API key scopes, a signed audit log, and safer handling of uploads.
+- A new web application that works on phones, with a strict content security policy.
+- New database layout with a migration from the old one. Old paper orders are labelled simulated.
+
+### Removed
+- The old made-up price feed, the old workstation page, and the earlier status reports.
+
+The full list of commits is in [IMPLEMENTATION_CHANGELOG.md](IMPLEMENTATION_CHANGELOG.md).
+
 ## [2.0.0] - 2026-12-23
 ### Added
 - Phase 0: Environment-aware configuration with immutable `live_trading_enabled=False`, Argon2id/AES-256-GCM/Ed25519/SHA-256 cryptography, SSRF/path-traversal/prompt-injection/rate-limit guards, SQLAlchemy 2.0 ORM with hash-chained audit logs, GitHub Actions CI, Docker & Render deployment configs.

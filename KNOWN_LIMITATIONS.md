@@ -1,0 +1,89 @@
+# Known limitations
+
+What this application does not do, does only roughly, or has not been checked. Read this before you rely on a number.
+
+## The largest
+
+- It trades on paper only. There is no code that can send a real order.
+- No forecast here is certain, and a good back-test is not a promise about the future.
+- Binance, Kraken, Coinbase, and Frankfurter could not be reached from the build machine. Those adapters
+  have been tested only against replies written from the providers' documentation. The order-book and trade-flow
+  agents need Binance or Kraken, so they have never run on real data.
+- No AI model has been called for real. No key or local model was available, so the model adapters have been tested
+  only against stand-ins. Everything works without a model.
+- No news source is connected. The news pages weigh only what you type in.
+- Nothing has been deployed to a server on the internet, so nothing here has been proven to run around the clock.
+
+## Money and paper trading
+
+- A position in an instrument priced in another currency is treated as financed in that currency. Its profit and
+  loss moves with the exchange rate, and the money paid for it does not.
+- Dividends, interest, overnight financing, and borrowing fees are not applied to paper positions.
+- Share splits and bonus issues are not applied for you. A price jump of 35% or more pauses the automatic stop and
+  asks you to adjust the position. A smaller one, such as a 1-for-4 bonus, is not noticed and can set off a
+  stop-loss.
+- An Indian share bought and sold on the same day is charged as a delivery trade, not an intraday trade.
+- Trading charges for foreign exchange, US shares, crypto, and futures outside India are assumptions, not a
+  broker's price list.
+  Indian charges follow Zerodha's published list as read on 28 December 2026 and change with budgets and circulars.
+- The highest account value, which the drawdown limit is measured from, is recorded when the account is revalued, so
+  a peak between two checks is missed.
+- Just after a trade, stops and targets are checked against live prices only, until the next full bar.
+- An order filled inside a bar is stamped with the time the bar started.
+- The orders-per-hour limit does not count rejected orders.
+- Paper orders created by an earlier release are labelled simulated, because that release used made-up prices.
+
+## Market data
+
+- Free data plans are limited, and most are for personal use only. NSE's terms do not allow automated collection, so
+  its files can only be imported by hand. Upstox data is for private use: with it switched on, registration closes
+  after the first account.
+- Indian exchange holidays are loaded for 2026 and 2027 only. Holidays for London, Tokyo, Hong Kong, Frankfurt,
+  foreign exchange, and futures are not loaded.
+- There is no option price history, so option strategies cannot be back-tested.
+- Price history is used as the source provides it. Where a source does not adjust for splits, a split looks like a
+  price move in charts and back-tests.
+
+## Research and back-tests
+
+- A back-test runs in the instrument's own currency and charges no borrowing fees or dividends.
+- The instruments were chosen today, so companies that failed are missing and results look better than they were.
+- History has no buy and sell quotes, so the spread is assumed.
+- Pairs trading needs short selling, which Indian cash shares do not allow overnight.
+- Deep-learning and sequence models need thousands of bars before they have anything to learn from.
+- The names given to market conditions (trending, ranging, risk-on, and so on) use fixed cut-offs, which are
+  conventions and not fitted values. Risk-on and risk-off are judged only by the global market monitoring agent.
+- Stress cases are illustrations, not predictions. Option prices use the Black-Scholes model, which is for options
+  that can be exercised only at expiry.
+
+## Agents, models, and reading pictures
+
+- News tone comes from a word list, which misses irony and context.
+- Reading a chart screenshot reports what is in the picture and never gives a direction.
+- An agent that runs out of time is reported as timed out, but its calculation stops only when it next checks.
+- The OANDA practice-account adapter is not connected to any page or route and has never been used with a real
+  account.
+
+## Accounts, security, and operations
+
+- Email addresses are not verified, there is no two-factor sign-in, and there is no password reset by email. The
+  server's owner can reset a password from the command line.
+- Sign-in protection and request limits are counted in each server process. Running several copies multiplies the
+  allowance.
+- The result of checking the audit log is reused for 30 seconds.
+- Alerts appear inside the application only. Nothing is sent by email, text message, or push.
+- One advisory for the Pillow image library (CVE-2026-137940) is skipped by the dependency check. It needs a
+  crafted TIFF file and a function this application does not use. See [docs/SECURITY.md](docs/SECURITY.md).
+
+## Speed
+
+- A full assistant answer, which runs about fifteen agents, takes around 2.6 seconds on 4 CPUs.
+- With 16 people asking at once, the slowest 1% of requests take close to 3 seconds.
+
+## Not tried
+
+- Windows and macOS.
+- A real phone or tablet. The pages were checked in a browser set to a phone-sized screen.
+- The container's text-recognition install step was run only by the automatic checks on GitHub.
+
+The repository has no licence file, so others have no stated right to use the code.
