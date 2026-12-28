@@ -12,9 +12,9 @@ from core.contracts.schemas import OHLCVCandle, OrderSide, OrderType
 from core.exceptions import InvalidRequestError
 from services.execution.costs import (
     Product,
+    assumed_spread,
     india_futures_costs,
     india_options_costs,
-    assumed_spread,
     round_trip_cost_fraction,
     trading_costs,
 )

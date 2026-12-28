@@ -819,3 +819,16 @@ def test_the_clock_type_is_used_everywhere(desk: Desk) -> None:
     row = desk.engine.reports.orders(USER)[0]
     assert row["created_at"] == row["filled_at"] == desk.clock.now.isoformat()
     assert row["side"] == OrderSide.BUY.value
+
+
+def test_a_stop_is_not_applied_to_an_outdated_price(desk: Desk) -> None:
+    desk.buy(RELIANCE, 100, 950.0)
+    desk.clock.advance(minutes=1)
+    desk.provider.quote_age = timedelta(minutes=10)
+    desk.price(RELIANCE, 900.0, 900.2)
+    assert desk.engine.process_account(USER)["events"] == []
+    assert desk.engine.reports.orders(USER)[0]["status"] == "FILLED"
+    desk.provider.quote_age = timedelta(0)
+    desk.price(RELIANCE, 900.0, 900.2)
+    assert [e["event"] for e in desk.engine.process_account(USER)["events"]] != []
+    assert desk.engine.reports.orders(USER)[0]["status"] == "CLOSED"
