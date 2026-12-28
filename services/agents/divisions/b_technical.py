@@ -9,7 +9,7 @@ import numpy as np
 from pydantic import Field
 
 from core.contracts.vocabulary import Timeframe
-from core.exceptions import InsufficientDataError
+from core.exceptions import InsufficientDataError, NoMarketDataError
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, NotApplicable
 from services.agents.tools import last, log_returns, move, number, percent, side_word, squash
 from services.quantitative import indicators as ind
@@ -248,7 +248,7 @@ def multi_timeframe(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     for frame in frames:
         try:
             s = ctx.bars(120, frame, minimum=26)
-        except InsufficientDataError as exc:
+        except (InsufficientDataError, NoMarketDataError) as exc:
             if frame is ctx.timeframe:
                 raise
             ctx.warn(exc.message)
@@ -647,7 +647,8 @@ def indicator_confluence(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     votes = {k: last(v) for k, v in families.items() if math.isfinite(last(v))}
     table = np.column_stack([families[k] for k in votes])
     table = table[np.isfinite(table).all(axis=1)]
-    overlap = np.nan_to_num(np.corrcoef(table, rowvar=False), nan=0.0)
+    with np.errstate(invalid="ignore", divide="ignore"):  # a family that never changed overlaps with nothing
+        overlap = np.nan_to_num(np.corrcoef(table, rowvar=False), nan=0.0)
     np.fill_diagonal(overlap, 1.0)
     # Entropy of the correlation matrix's eigenvalues: 1 when all say the same, the count when all differ.
     share = np.clip(np.linalg.eigvalsh(overlap), 1e-12, None)

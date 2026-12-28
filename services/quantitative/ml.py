@@ -413,7 +413,8 @@ def rank_features(data: Dataset, *, redundancy: float = 0.9) -> dict[str, Any]:
     for row, q in zip(rows, adjust_p_values(p_values), strict=True):
         row["adjusted_p_value"] = q
     rows.sort(key=lambda r: -abs(r["rank_correlation"]))
-    correlation = np.atleast_2d(np.corrcoef(data.features.values, rowvar=False))
+    with np.errstate(invalid="ignore", divide="ignore"):  # a measurement that never changes correlates with nothing
+        correlation = np.atleast_2d(np.corrcoef(data.features.values, rowvar=False))
     kept: list[str] = []
     dropped: dict[str, str] = {}
     for row in rows:

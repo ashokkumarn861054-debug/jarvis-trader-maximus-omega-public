@@ -1,0 +1,160 @@
+"""The supervisor weighs the agents, proposes at most a paper order, and keeps a language model on a short lead."""
+
+from __future__ import annotations
+
+import itertools
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from core.contracts.vocabulary import DataClass
+from core.exceptions import InvalidRequestError, ProviderUnavailableError
+from services.agents.framework import AGENTS, AgentResult, AgentStatus
+from services.agents.platform import Caller
+from services.agents.supervisor import Commentary, Plan, Supervisor, _contradictions, _weigh
+from tests.support.server import SHARE, Server, running_server
+
+ALL_SCOPES = frozenset({"read", "analyze", "demo", "manage"})
+_people = itertools.count()
+
+
+@pytest.fixture
+def server(tmp_path: Path) -> Iterator[Server]:
+    with running_server(tmp_path) as running:
+        yield running
+
+
+def result(agent_id: str, stance: float | None, confidence: float, title: str | None = None) -> AgentResult:
+    spec = AGENTS[agent_id]
+    return AgentResult(
+        agent_id, title or spec.title, spec.division, AgentStatus.OK, f"{agent_id} says so.", 1.0, "calculated",
+        stance=stance, confidence=confidence,
+    )  # fmt: skip
+
+
+@dataclass
+class Reply:
+    data: Any
+    model: str = "test-model"
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"model": self.model}
+
+
+class Model:
+    """Stands in for the AI gateway: returns what the test wrote, whatever was asked."""
+
+    available = True
+
+    def __init__(self, plan: Any = None, commentary: Any = None) -> None:
+        self.plan, self.commentary = plan, commentary
+        self.prompts: list[str] = []
+
+    def complete(self, request: Any) -> Reply:
+        self.prompts.append(request.prompt)
+        answer = self.plan if request.schema is Plan else self.commentary
+        if isinstance(answer, Exception):
+            raise answer
+        return Reply(answer)
+
+
+def ask(server: Server, question: str, model: Model | None = None, **options: Any) -> dict[str, Any]:
+    user = server.person(f"asker{next(_people)}").user_id
+    supervisor = server.container.supervisor
+    if model is not None:
+        supervisor = Supervisor(server.container.agent_runner, model)  # type: ignore[arg-type]
+    data = server.container.agent_platform.session(Caller(user, "trader", ALL_SCOPES), **options)
+    answer = supervisor.ask(data, question)
+    answer["orders_after"] = data.account.orders()
+    return answer
+
+
+def test_opinions_are_weighed_by_confidence_and_need_agreement() -> None:
+    up = [result("trend", 0.8, 0.8), result("momentum", 0.6, 0.6)]
+    assert _weigh(up)["label"] == "leans_up"
+    split = [result("trend", 0.8, 0.5), result("momentum", -0.8, 0.5)]
+    assert _weigh(split)["label"] == "mixed"
+    assert _weigh([result("volatility", None, 0.0)])["label"] == "no_view"
+    assert _contradictions(split) == ["Trend point up while Momentum point down."]
+
+
+def test_a_trade_question_ends_in_a_proposal_at_most(server: Server) -> None:
+    answer = ask(server, f"Should I buy {SHARE}?")
+    assert (answer["task"], answer["status"], answer["answer_by"]) == ("trade_idea", "ok", "rules")
+    assert answer["proposal"]["action"] in {"no_trade", "consider_paper_order"}
+    if answer["proposal"]["action"] == "consider_paper_order":
+        assert answer["proposal"]["requires_your_approval"] is True
+        assert answer["proposal"]["order"]["side"] in {"BUY", "SELL"}
+    assert answer["orders_after"] == []
+    assert "not financial advice" in answer["disclaimer"]
+
+
+def test_simulated_prices_never_lead_to_a_proposal(tmp_path: Path) -> None:
+    with running_server(tmp_path, data_class=DataClass.SIMULATED) as server:
+        unasked = ask(server, f"Should I buy {SHARE}?")
+        practice = ask(server, f"Should I buy {SHARE}?", simulated=True)
+    # Without being asked for, simulated prices are not used at all.
+    assert (unasked["data"]["real"], unasked["proposal"]["reason"]) == (None, "There are no prices to judge from.")
+    assert practice["data"]["real"] is False
+    assert practice["proposal"]["action"] == "no_trade"
+    assert "simulated" in practice["answer"]
+
+
+def test_a_question_without_an_instrument_asks_which(server: Server) -> None:
+    answer = ask(server, "Should I buy?")
+    assert answer["status"] == "needs_instrument"
+    assert answer["agents"] == []
+
+
+@pytest.mark.parametrize("question", ["?", "x" * 2001], ids=["too short", "too long"])
+def test_questions_must_have_a_sensible_length(server: Server, question: str) -> None:
+    with pytest.raises(InvalidRequestError):
+        ask(server, question)
+
+
+def test_a_model_may_only_choose_agents_that_exist(server: Server) -> None:
+    plan = Plan(task="market_analysis", instrument=SHARE, agents=["trend", "place_live_order", "momentum", "volume"])
+    answer = ask(server, f"Look at {SHARE}", Model(plan=plan, commentary=ProviderUnavailableError("offline")))
+    assert answer["planned_by"] == "test-model"
+    assert [a["agent_id"] for a in answer["agents"]] == ["trend", "momentum", "volume"]
+    assert answer["answer_by"] == "rules"
+    assert answer["answer_checks"] == ["offline"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["The price will reach 98765.4 next week.", "This trade is a guaranteed profit."],
+)
+def test_a_model_answer_with_made_up_numbers_or_promises_is_not_shown(server: Server, text: str) -> None:
+    plan = Plan(task="market_analysis", instrument=SHARE, agents=["trend", "momentum", "volume"])
+    answer = ask(server, f"Look at {SHARE}", Model(plan=plan, commentary=Commentary(answer=text, against=[])))
+    assert answer["answer_by"] == "rules"
+    assert answer["answer"] != text
+    assert answer["answer_checks"]
+
+
+def test_a_model_answer_that_sticks_to_the_evidence_is_shown(server: Server) -> None:
+    plan = Plan(task="market_analysis", instrument=SHARE, agents=["trend", "momentum", "volume"])
+    words = Commentary(answer="The agents do not give a reason to trade.", against=["Volume is thin."])
+    model = Model(plan=plan, commentary=words)
+    answer = ask(server, f"Look at {SHARE}", model)
+    assert (answer["answer_by"], answer["answer"]) == ("test-model", words.answer)
+    assert "Evidence:" in model.prompts[-1]
+
+
+def test_an_unknown_task_from_the_model_falls_back_to_the_rules(server: Server) -> None:
+    model = Model(plan=Plan(task="move_money", instrument=None, agents=[]), commentary=ProviderUnavailableError("no"))
+    answer = ask(server, "How is my portfolio risk?", model)
+    assert (answer["task"], answer["planned_by"]) == ("portfolio_risk", "rules")
+
+
+def test_answers_are_kept_for_the_person(server: Server) -> None:
+    person = server.person("bella")
+    made = person.post("/assistant/ask", {"question": "Is the system healthy?"}).json()
+    listed = person.get("/assistant/answers").json()
+    assert made["session_id"] in str(listed)
+    other = server.person("carl")
+    assert other.get(f"/assistant/answers/{made['session_id']}").status_code == 404

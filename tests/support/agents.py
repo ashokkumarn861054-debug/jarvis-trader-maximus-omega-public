@@ -218,15 +218,18 @@ def populate(data: FakeData) -> FakeData:
     }  # fmt: skip
     account.order_rows = [
         {"order_id": "o1", "instrument": "RELIANCE.NS", "side": "BUY", "status": "FILLED", "quantity_lots": 10,
-         "initial_quantity": 10, "created_at": at, "rejection_reason": None},
+         "initial_quantity": 10, "created_at": at, "rejection_reason": None, "order_type": "MARKET",
+         "requested_price": 100.0},
         {"order_id": "o2", "instrument": "RELIANCE.NS", "side": "BUY", "status": "FILLED", "quantity_lots": 10,
          "initial_quantity": 10, "created_at": (NOW - timedelta(hours=2) + timedelta(seconds=40)).isoformat(),
-         "rejection_reason": None},
+         "rejection_reason": None, "order_type": "MARKET", "requested_price": 100.0},
     ]  # fmt: skip
     account.fill_rows = [
-        {"fill_id": "f1", "order_id": "o1", "instrument": "RELIANCE.NS", "side": "BUY", "quantity": 10,
+        {"fill_id": "f1", "kind": "open", "commission": 1.0, "fx_rate": 1.0,
+         "order_id": "o1", "instrument": "RELIANCE.NS", "side": "BUY", "quantity": 10,
          "reference_price": 100.0, "fill_price": 100.05, "created_at": at},
-        {"fill_id": "f2", "order_id": "o2", "instrument": "RELIANCE.NS", "side": "BUY", "quantity": 10,
+        {"fill_id": "f2", "kind": "open", "commission": 1.0, "fx_rate": 1.0,
+         "order_id": "o2", "instrument": "RELIANCE.NS", "side": "BUY", "quantity": 10,
          "reference_price": 100.0, "fill_price": 100.04, "created_at": at},
     ]  # fmt: skip
     account.ledger_rows = [
@@ -268,3 +271,13 @@ def populate(data: FakeData) -> FakeData:
                       "disk_total_bytes": 100e9, "disk_free_bytes": 50e9, "database_bytes": 2e6, "threads": 9},
     }  # fmt: skip
     return data
+
+
+def ramp(symbol: str, count: int = 300, rate: float = 0.003, *, start: float = 100.0, **options: Any) -> CandleSeries:
+    """A straight climb (or fall) of the same share of the price on every bar."""
+    return prices(symbol, start * (1 + rate) ** np.arange(count), **options)
+
+
+def path(symbol: str, returns: Sequence[float] | np.ndarray, *, start: float = 100.0, **options: Any) -> CandleSeries:
+    """Prices built from the chosen log returns."""
+    return prices(symbol, start * np.exp(np.cumsum(np.asarray(returns, dtype=float))), **options)

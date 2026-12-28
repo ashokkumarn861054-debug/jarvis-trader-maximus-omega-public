@@ -169,11 +169,13 @@ class Supervisor:
     # Proposal ----------------------------------------------------------------------------------------------
 
     def _propose(
-        self, data: PlatformData, symbol: str, view: dict[str, Any], results: list[AgentResult], real: bool
+        self, data: PlatformData, symbol: str, view: dict[str, Any], results: list[AgentResult], real: bool | None
     ) -> dict[str, Any]:
         def no(reason: str) -> dict[str, Any]:
             return {"action": "no_trade", "reason": reason}
 
+        if real is None:
+            return no("There are no prices to judge from.")
         if not real:
             return no("The prices are simulated, so they say nothing about the market.")
         if view["label"] not in ("leans_up", "leans_down"):
@@ -201,7 +203,7 @@ class Supervisor:
         # The stop is placed from the present price, not from the last close, which may lie on the other side.
         entry = quote.ask if sign > 0 else quote.bid
         order = {
-            "instrument": item.symbol, "side": side, "quantity_lots": quantity, "order_type": "market",
+            "instrument": item.symbol, "side": side.upper(), "quantity_lots": quantity, "order_type": "MARKET",
             "stop_loss": item.round_price(entry - sign * distance),
             "take_profit": item.round_price(entry + 2 * sign * distance),
         }  # fmt: skip
@@ -324,11 +326,12 @@ def _against(results: list[AgentResult], view: dict[str, Any]) -> list[str]:
     return [f"{r.title}: {r.summary}" for r in opposed[:3]]
 
 
-def _real_data(results: list[AgentResult], simulated: bool) -> bool:
+def _real_data(results: list[AgentResult], simulated: bool) -> bool | None:
+    """Whether every price behind the answer was real. ``None`` when no price was used at all."""
     if simulated:
         return False
     flags = [r.is_real_data for r in results if r.is_real_data is not None]
-    return all(flags)
+    return all(flags) if flags else None
 
 
 def _sources(results: list[AgentResult]) -> list[dict[str, Any]]:
@@ -345,7 +348,7 @@ _LEAN = {"leans_up": "leans up", "leans_down": "leans down", "mixed": "is mixed"
 
 def _rules_answer(
     kind: str, symbol: str | None, results: list[AgentResult], view: dict[str, Any], proposal: dict[str, Any] | None,
-    real: bool,
+    real: bool | None,
 ) -> str:  # fmt: skip
     """The answer written by fixed rules, used when no model is set up."""
     done = [r for r in results if r.status is AgentStatus.OK]
@@ -357,7 +360,7 @@ def _rules_answer(
             )
         return f"I could not answer this: {reason}"
     lines = []
-    if not real:
+    if real is False:
         lines.append("Warning: these results rest on simulated prices and say nothing about any real market.")
     if kind in ("market_analysis", "trade_idea") and symbol is not None:
         lines.append(f"{symbol}: the evidence {_LEAN[view['label']]}" + (
@@ -383,7 +386,7 @@ def _rules_answer(
                 else f"would refuse it: {' '.join(proposal['risk_reasons'][:2])}"
             )
             lines.append(
-                f"A paper order you could consider: {order['side']} {order['quantity_lots']:,.10g} "
+                f"A paper order you could consider: {order['side'].lower()} {order['quantity_lots']:,.10g} "
                 f"{order['instrument']} with a stop at {order['stop_loss']:,.10g}. The risk layer {allowed}"
                 f"{'' if allowed.endswith('.') else '.'} Nothing has been placed."
             )

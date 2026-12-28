@@ -30,7 +30,7 @@ _REPORT = {
     "strategy": "The rule that was tested and its settings",
     "unseen": "Results on the bars that were kept aside",
     "buy_and_hold": "Yearly return and largest fall of simply holding, over the same bars",
-    "evidence": "strong, moderate, weak, or none, from ten checks",
+    "evidence": "some, weak, or none, from the lab's checks",
     "failed_checks": "Checks that the strategy did not pass",
 }
 
