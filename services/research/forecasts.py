@@ -27,9 +27,7 @@ class ForecastBook:
         self._db, self._md = db, market_data
         self._clock = clock or (lambda: datetime.now(UTC))
 
-    def record(
-        self, user_id: str, series: CandleSeries, forecast: Mapping[str, Any]
-    ) -> str | None:
+    def record(self, user_id: str, series: CandleSeries, forecast: Mapping[str, Any]) -> str | None:
         """Keep one forecast made from ``series``. The same model and last bar are recorded once."""
         if not series.is_real or len(series) == 0:
             return None

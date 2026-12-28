@@ -51,7 +51,8 @@ def upsert_bars(db: Session, rows: Sequence[dict[str, Any]]) -> int:
     if not rows:
         return 0
     table = CandleRecord.__table__
-    assert isinstance(table, Table)  # noqa: S101 - narrows the type for mypy
+    if not isinstance(table, Table):
+        raise TypeError("The candle table is not a table.")
     dialect = db.get_bind().dialect.name
     insert = postgresql.insert if dialect == "postgresql" else sqlite.insert
     now = datetime.now(UTC)

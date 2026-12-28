@@ -97,3 +97,12 @@ def test_the_scanner_finds_a_committed_secret(tmp_path: Path, label: str, secret
     (tmp_path / "notes.txt").write_text(f"token = {secret}\n", encoding="utf-8")
     subprocess.run(["git", "add", "notes.txt"], cwd=tmp_path, check=True)  # noqa: S607
     assert scan_repository(tmp_path) == [f"notes.txt: matched {label}"]
+
+
+def test_the_unfixed_pillow_advisory_stays_out_of_reach() -> None:
+    """The dependency audit skips CVE-2026-137940 only because nothing here uses ImageMath or reads TIFF files."""
+    sources = [
+        p for folder in ("apps", "core", "services", "infrastructure", "scripts") for p in (ROOT / folder).rglob("*.py")
+    ]
+    assert sources
+    assert [str(p.relative_to(ROOT)) for p in sources if "ImageMath" in p.read_text(encoding="utf-8")] == []

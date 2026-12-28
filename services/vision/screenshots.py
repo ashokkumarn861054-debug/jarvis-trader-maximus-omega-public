@@ -90,16 +90,26 @@ class ScreenshotService:
         with self._db.session() as db:
             db.add(
                 ScreenshotRecord(
-                    id=screenshot_id, user_id=user_id, storage_filename=filename, mime_type=quality.mime_type,
-                    sha256=quality.sha256, size_bytes=quality.file_size_bytes, encrypted=True,
+                    id=screenshot_id,
+                    user_id=user_id,
+                    storage_filename=filename,
+                    mime_type=quality.mime_type,
+                    sha256=quality.sha256,
+                    size_bytes=quality.file_size_bytes,
+                    encrypted=True,
                     created_at=self._clock(),
                 )  # fmt: skip
             )
             db.add(
                 AnalysisRecord(
-                    id=report["analysis_id"], user_id=user_id, screenshot_id=screenshot_id,
-                    instrument=symbol or "-", timeframe=frame or "-", direction="not_judged",
-                    report_json=report, created_at=self._clock(),
+                    id=report["analysis_id"],
+                    user_id=user_id,
+                    screenshot_id=screenshot_id,
+                    instrument=symbol or "-",
+                    timeframe=frame or "-",
+                    direction="not_judged",
+                    report_json=report,
+                    created_at=self._clock(),
                 )  # fmt: skip
             )
         return report

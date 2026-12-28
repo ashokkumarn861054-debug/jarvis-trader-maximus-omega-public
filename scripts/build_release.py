@@ -22,9 +22,7 @@ from core.security.crypto import generate_ed25519_keypair, sha256_file, sign_ed2
 
 def _public_from(private_pem: bytes) -> bytes:
     key = serialization.load_pem_private_key(private_pem, password=None)
-    return key.public_key().public_bytes(
-        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
-    )
+    return key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
 
 
 def main(argv: list[str]) -> int:

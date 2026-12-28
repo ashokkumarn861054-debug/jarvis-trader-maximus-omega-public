@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 import socket
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tempfile
 import time
@@ -23,6 +23,11 @@ def _free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
         return int(probe.getsockname()[1])
+
+
+def _expect(condition: bool, problem: str) -> None:
+    if not condition:
+        raise AssertionError(problem)
 
 
 def _check(answer: httpx.Response) -> httpx.Response:
@@ -43,7 +48,8 @@ def main() -> int:
             "JARVIS_MARKET_DATA_PROVIDERS": "stored",
             "JARVIS_SIMULATION_ENABLED": "true",
         }
-        server = subprocess.Popen(  # noqa: S603
+        # Fixed arguments, no shell.
+        server = subprocess.Popen(  # noqa: S603  # nosec B603
             [sys.executable, "-m", "uvicorn", "apps.api.main:app", "--host", "127.0.0.1", "--port", str(port)],
             cwd=ROOT,
             env=env,
@@ -63,30 +69,28 @@ def main() -> int:
                     time.sleep(0.2)
 
                 health = _check(client.get("/api/v1/health")).json()
-                assert health["live_trading_enabled"] is False
-                assert "<html" in _check(client.get("/")).text.lower()
+                _expect(health["live_trading_enabled"] is False, "real-money trading must be off")
+                _expect("<html" in _check(client.get("/")).text.lower(), "the page was not served")
                 _check(client.get("/web/js/app.js"))
-                made = _check(
-                    client.post(
-                        "/api/v1/auth/register",
-                        json={"email": "smoke@example.test", "password": "correct horse battery"},
-                    )
-                ).json()
+                # For an account in a database that is thrown away when the check ends.
+                login = {"email": "smoke@example.test", "password": "correct horse battery"}  # nosec B105
+                made = _check(client.post("/api/v1/auth/register", json=login)).json()
                 client.headers["Authorization"] = f"Bearer {made['access_token']}"
                 quote = _check(client.get("/api/v1/markets/quote/EURUSD")).json()
-                assert quote["data_class"] == "simulated", "a simulated price must say so"
+                _expect(quote["data_class"] == "simulated", "a simulated price must say so")
                 order = {"instrument": "EURUSD", "side": "BUY", "order_type": "MARKET", "quantity_lots": 0.01,
                          "stop_loss": quote["bid"] * 0.99, "idempotency_key": "smoke-order-000001"}  # fmt: skip
                 _check(client.post("/api/v1/demo/orders", json=order))
                 answer = _check(
                     client.post("/api/v1/assistant/ask", json={"question": "Trend of EURUSD?", "simulated": True})
                 ).json()
-                assert answer["agents"], "the assistant ran no agents"
+                _expect(bool(answer["agents"]), "the assistant ran no agents")
                 audit = _check(client.get("/api/v1/audit/verify")).json()
-                assert audit["audit_chain_valid"] is True
+                _expect(audit["audit_chain_valid"] is True, "the audit chain is broken")
+                events = _check(client.get("/api/v1/audit/logs")).json()
                 print(
                     f"SMOKE_PASS version={health['version']} agents_run={len(answer['agents'])} "
-                    f"audit_events={audit['total_events']}"
+                    f"audit_events={len(events)}"
                 )
         finally:
             server.terminate()

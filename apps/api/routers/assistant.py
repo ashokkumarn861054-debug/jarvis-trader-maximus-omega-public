@@ -159,9 +159,7 @@ def ask(body: AskBody, request: Request, caller: Analyst) -> dict[str, Any]:
 
 
 @router.get("/assistant/answers")
-def answers(
-    request: Request, caller: Reader, limit: Annotated[int, Query(ge=1, le=100)] = 25
-) -> list[dict[str, Any]]:
+def answers(request: Request, caller: Reader, limit: Annotated[int, Query(ge=1, le=100)] = 25) -> list[dict[str, Any]]:
     query = (
         select(AnalysisRecord)
         .where(AnalysisRecord.user_id == caller.user_id, AnalysisRecord.id.startswith("ask_", autoescape=True))

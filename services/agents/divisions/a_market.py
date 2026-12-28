@@ -579,10 +579,11 @@ def news_and_events(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     return AgentOutput(
         text,
         {
-            "score": score, "news": len(news), "events": [e["title"] for e in events],
+            "score": score,
+            "news": len(news),
+            "events": [e["title"] for e in events],
             "high_impact_soon": found["high_impact_soon"],
         },  # fmt: skip
         stance=score * 0.6 if leaning else None,
         confidence=min(0.35, 0.1 + 0.05 * len(news)) if leaning else None,
     )
-

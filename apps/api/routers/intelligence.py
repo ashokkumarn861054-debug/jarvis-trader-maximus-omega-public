@@ -190,9 +190,7 @@ def advanced(body: MarketBody, request: Request, caller: Analyst) -> dict[str, A
 
 
 @router.get("/analyses")
-def analyses(
-    request: Request, caller: Reader, limit: Annotated[int, Query(ge=1, le=100)] = 25
-) -> list[dict[str, Any]]:
+def analyses(request: Request, caller: Reader, limit: Annotated[int, Query(ge=1, le=100)] = 25) -> list[dict[str, Any]]:
     query = (
         select(AnalysisRecord)
         .where(AnalysisRecord.user_id == caller.user_id)

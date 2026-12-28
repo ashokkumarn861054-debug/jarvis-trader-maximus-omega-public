@@ -14,7 +14,7 @@ import argparse
 import os
 import shutil
 import sqlite3
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tarfile
 import tempfile
@@ -41,7 +41,8 @@ def _postgres(url: URL, program: str, *args: str) -> None:
         raise ConfigurationError(f"{program} is not installed. Install the PostgreSQL client tools.")
     env = {**os.environ, "PGPASSWORD": url.password or ""}
     where = ["--host", url.host or "localhost", "--port", str(url.port or 5432), "--username", url.username or "jarvis"]
-    subprocess.run([program, *where, "--dbname", url.database or "jarvis", *args], env=env, check=True)  # noqa: S603
+    # Fixed program, no shell.
+    subprocess.run([program, *where, "--dbname", url.database or "jarvis", *args], env=env, check=True)  # noqa: S603  # nosec B603
 
 
 def create(settings: Settings, folder: Path, include_keys: bool) -> Path:

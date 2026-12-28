@@ -52,7 +52,8 @@ _STATUS: tuple[tuple[type[JarvisError], int], ...] = (
 
 #: Security errors about the content of a request, not about who sent it.
 _CODE_STATUS = {
-    "WEAK_PASSWORD": 422,
+    # An error code, not a password.
+    "WEAK_PASSWORD": 422,  # nosec B105
     "PATH_TRAVERSAL": 400,
     "SSRF_BLOCKED": 400,
     "PAYLOAD_TOO_LARGE": 413,

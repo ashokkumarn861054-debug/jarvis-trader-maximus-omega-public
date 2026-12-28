@@ -236,7 +236,7 @@ class PaperTradingEngine:
         )
         return {
             # A preview can never be used as an approval.
-            "decision": decision.model_copy(update={"approval_token": None}).model_dump(mode="json"),
+            "decision": decision.model_copy(update={"approval_token": None}).model_dump(mode="json"),  # nosec B105
             "estimated_fill_price": execution.fill_price,
             "reward_to_risk": reward_to_risk(execution.fill_price, order.stop_loss, order.take_profit),
             "estimated_costs": execution.costs.as_dict(),
@@ -307,7 +307,8 @@ class PaperTradingEngine:
         # The rejection is raised only after the transaction that recorded it has been saved.
         if result is None:
             METRICS.increment("paper_orders_total", outcome="rejected")
-            assert rejected is not None
+            if rejected is None:
+                raise RuntimeError("A refused order has no reason recorded.")
             raise rejected
         METRICS.increment("paper_orders_total", outcome=str(result.order["status"]).lower())
         return result

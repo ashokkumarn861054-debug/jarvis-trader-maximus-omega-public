@@ -628,7 +628,8 @@ def cluster_states(features: FeatureSet, returns_after: FloatArray | None = None
         tried[k] = quality
         if best is None or quality > best[0]:
             best = (quality, k, labels)
-    assert best is not None
+    if best is None:
+        raise InsufficientDataError("No grouping of the data could be formed.")
     quality, count, labels = best
     groups = []
     for k in range(count):

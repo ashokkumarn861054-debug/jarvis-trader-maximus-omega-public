@@ -95,7 +95,7 @@ def place_order(body: DemoOrderRequest, request: Request, caller: Trader) -> dic
     decision = None
     if result.decision is not None:
         # The signed approval is for the execution engine only.
-        decision = result.decision.model_copy(update={"approval_token": None}).model_dump(mode="json")
+        decision = result.decision.model_copy(update={"approval_token": None}).model_dump(mode="json")  # nosec B105
     return {**result.order, "risk_decision": decision, "replayed": result.replayed}
 
 

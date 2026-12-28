@@ -27,7 +27,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from apps.api.main import create_app  # noqa: E402
 from core.configuration.settings import Settings  # noqa: E402
 
-PASSWORD = "correct horse battery"  # noqa: S105
+# For a throwaway local account.
+PASSWORD = "correct horse battery"  # noqa: S105  # nosec B105
 
 
 def settings_for(folder: Path) -> Settings:
@@ -45,15 +46,16 @@ def settings_for(folder: Path) -> Settings:
 
 
 def operations(client: TestClient, headers: dict[str, str]) -> list[tuple[str, int, Callable[[], Any]]]:
-    def get(path: str) -> Any:
-        answer = client.get(f"/api/v1{path}", headers=headers)
-        assert answer.status_code == 200, f"{path}: {answer.status_code} {answer.text[:200]}"
+    def checked(path: str, answer: Any) -> Any:
+        if answer.status_code != 200:
+            raise RuntimeError(f"{path}: {answer.status_code} {answer.text[:200]}")
         return answer
 
+    def get(path: str) -> Any:
+        return checked(path, client.get(f"/api/v1{path}", headers=headers))
+
     def post(path: str, body: dict[str, Any]) -> Any:
-        answer = client.post(f"/api/v1{path}", json=body, headers=headers)
-        assert answer.status_code == 200, f"{path}: {answer.status_code} {answer.text[:200]}"
-        return answer
+        return checked(path, client.post(f"/api/v1{path}", json=body, headers=headers))
 
     agents = ["trend", "momentum", "volatility", "support_resistance", "statistical_analysis"]
     order = {"instrument": "EURUSD", "side": "BUY", "order_type": "MARKET", "quantity_lots": 0.01, "stop_loss": 0.9,

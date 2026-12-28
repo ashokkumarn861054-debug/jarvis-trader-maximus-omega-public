@@ -188,7 +188,8 @@ class JsonHttpClient:
         last: ProviderError | None = None
         for attempt in range(2):
             if attempt:
-                self._sleep(0.2 + random.random() * 0.3)  # noqa: S311 - retry jitter, not a secret
+                # Retry jitter, not a secret.
+                self._sleep(0.2 + random.random() * 0.3)  # noqa: S311  # nosec B311
             try:
                 return self._get_once(url, params, accept_error_body)
             except ProviderError as exc:

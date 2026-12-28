@@ -154,7 +154,8 @@ def auction_estimate(book: OrderBookSnapshot) -> dict[str, Any]:
         matched, surplus = min(demand, supply), demand - supply
         if best is None or (matched, -abs(surplus)) > (best[1], -abs(best[2])):
             best = (price, matched, surplus)
-    assert best is not None
+    if best is None:
+        raise InsufficientDataError("There is no price at which orders could be matched.")
     return {"price": best[0], "matched": best[1], "surplus": best[2], "crossed": book.best_bid >= book.best_ask}
 
 

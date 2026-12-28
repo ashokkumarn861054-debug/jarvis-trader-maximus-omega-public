@@ -9,7 +9,7 @@ from __future__ import annotations
 import importlib.metadata
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404
 import sys
 from pathlib import Path
 
@@ -32,7 +32,8 @@ def scan_repository(root: Path) -> list[str]:
     """``file: matched kind`` for every tracked file that holds something shaped like a key."""
     findings: list[str] = []
     git = shutil.which("git") or "/usr/bin/git"
-    tracked = subprocess.run(  # noqa: S603
+    # Fixed arguments, no shell.
+    tracked = subprocess.run(  # noqa: S603  # nosec B603
         [git, "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=True
     ).stdout.split("\0")
     for name in filter(None, tracked):

@@ -60,7 +60,8 @@ def _session_response(request: Request, response: Response, user: UserRecord, co
     token = container.accounts.issue_token(user)
     body: dict[str, Any] = {"user_id": user.id, "email": user.email, "role": user.role}
     if not cookie:
-        return {**body, "access_token": token, "token_type": "bearer"}
+        # The token type.
+        return {**body, "access_token": token, "token_type": "bearer"}  # nosec B105
     response.set_cookie(
         SESSION_COOKIE,
         token,

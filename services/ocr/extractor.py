@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from typing import Literal
 
 import cv2
 import numpy as np
@@ -100,7 +101,7 @@ class ChartOCRExtractor:
         header_prep = self._prepare_for_ocr(bgr[0 : max(40, int(h * 0.22)), 0:w])
         price_axis_prep = self._prepare_for_ocr(bgr[0:h, int(w * 0.80) : w])
 
-        status = "read"
+        status: Literal["read", "unavailable", "failed"] = "read"
         try:
             header_text = pytesseract.image_to_string(header_prep, config="--psm 6", timeout=20)
             full_text = pytesseract.image_to_string(full_prep, config="--psm 6", timeout=20)
@@ -171,4 +172,3 @@ class ChartOCRExtractor:
             extracted_price_ticks=price_ticks,
             extracted_annotations=sorted(set(found_annotations)),
         )
-

@@ -131,9 +131,7 @@ def test_only_ed25519_keys_sign_and_verify() -> None:
     private = key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
     )
-    public = key.public_key().public_bytes(
-        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
-    )
+    public = key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
     with pytest.raises(SecurityError, match="Ed25519"):
         sign_ed25519(b"data", private)
     assert verify_ed25519(b"data", b"\x00" * 64, public) is False

@@ -29,14 +29,16 @@ def entry_on_bar(
     if order_type is OrderType.MARKET:
         return BarFill(bar.open, "market_open", True)
     if order_type is OrderType.LIMIT:
-        assert limit_price is not None
+        if limit_price is None:
+            raise ValueError("A limit order needs a limit price.")
         if (bar.open <= limit_price) if buying else (bar.open >= limit_price):
             return BarFill(bar.open, "limit_at_open", True)
         # A touch is not enough: others are ahead in the queue. The price has to trade through the limit.
         if (bar.low < limit_price) if buying else (bar.high > limit_price):
             return BarFill(limit_price, "limit", False)
         return None
-    assert stop_price is not None
+    if stop_price is None:
+        raise ValueError("A stop order needs a stop price.")
     if (bar.open >= stop_price) if buying else (bar.open <= stop_price):
         return BarFill(bar.open, "stop_gap", True)
     if (bar.high >= stop_price) if buying else (bar.low <= stop_price):

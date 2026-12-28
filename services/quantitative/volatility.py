@@ -200,7 +200,8 @@ def fit_garch(returns: FloatArray) -> GarchFit:
         )
         if best is None or result.fun < best.fun:
             best = result
-    assert best is not None
+    if best is None:
+        raise InsufficientDataError("The volatility model could not be fitted.")
     mu, omega, alpha, beta = (float(v) for v in best.x)
     residuals = x - mu
     variance = _garch_variance(residuals, omega, alpha, beta, start)

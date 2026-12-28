@@ -77,7 +77,9 @@ jobs:
         run: |
           PYTHONPATH=. python scripts/security_scan.py
           bandit -q -r apps core services adapters infrastructure scripts
-          pip-audit -r requirements.txt --no-deps --disable-pip
+          # CVE-2026-137940 (Pillow 13.0.0, no fixed release yet) is in ImageMath integer division, which this
+          # application never calls. tests/release/test_web_and_scanner.py fails if that changes.
+          pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
 
       - name: Migrations go up and down
         run: |

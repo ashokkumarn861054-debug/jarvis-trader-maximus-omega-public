@@ -162,7 +162,7 @@ class NewsService:
             .limit(limit)
         )
         with self._db.read_session() as db:
-            rows = [
+            rows: list[dict[str, Any]] = [
                 {
                     "id": r.id, "kind": r.kind, "title": r.title, "source": r.source, "url": r.url,
                     "classification": r.classification, "impact": r.impact, "affects": list(r.affected_json),

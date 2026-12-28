@@ -58,9 +58,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         db = DatabaseManager(settings.database_url, audit_secret=settings.secret_key)
         accounts = AccountService(db, settings)
         if args.command == "list":
-            for user in accounts.users():
-                state = "" if user["active"] else " (disabled)"
-                print(f"{user['email']}  {user['role']}{state}")
+            for entry in accounts.users():
+                state = "" if entry["active"] else " (disabled)"
+                print(f"{entry['email']}  {entry['role']}{state}")
         elif args.command == "create":
             made = accounts.register(args.email, _password(), role=args.role, force=True)
             print(f"Created {made.email} as {made.role}.")
