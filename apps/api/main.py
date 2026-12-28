@@ -22,6 +22,7 @@ from apps.api.container import AppContainer
 from apps.api.errors import install_error_handlers
 from apps.api.middleware import RequestContextMiddleware, parse_networks
 from apps.api.routers import accounts, alerts, markets, paper, research, risk, system
+from core.configuration.envfile import environment
 from core.configuration.settings import Settings
 from core.observability import configure_logging, get_logger
 
@@ -42,7 +43,7 @@ class _WebFiles(StaticFiles):
 
 def create_app(settings: Settings | None = None, *, container: AppContainer | None = None) -> FastAPI:
     """Build the application. Tests pass their own settings or services."""
-    cfg = settings or (container.settings if container is not None else Settings.from_env())
+    cfg = settings or (container.settings if container is not None else Settings.from_env(environment()))
     secrets = [cfg.secret_key, cfg.openai_api_key, cfg.anthropic_api_key, cfg.gemini_api_key, cfg.broker_api_key]
     configure_logging(cfg.log_level, as_json=cfg.log_json, secrets=[s for s in secrets if s])
     services = container or AppContainer(cfg)
