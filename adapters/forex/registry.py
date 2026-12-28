@@ -1,10 +1,14 @@
-"""Validated Forex instrument metadata and extensible multi-market registry."""
+"""Forex view of the unified instrument registry.
+
+Kept so that existing imports continue to work. New code should use :mod:`services.markets.instruments`.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 from core.contracts.schemas import MarketClass
+from services.markets.instruments import Instrument, all_instruments, find_instrument
 
 
 @dataclass(frozen=True)
@@ -24,44 +28,43 @@ class InstrumentSpec:
     sessions: tuple[str, ...] = ("Sydney", "Tokyo", "London", "New York")
 
 
-FOREX_INSTRUMENTS: dict[str, InstrumentSpec] = {
-    "EURUSD": InstrumentSpec("EURUSD", MarketClass.FOREX, "EUR", "USD", 0.0001, 0.00001, 100000.0, 0.01, 50.0, 1.0, 5),
-    "GBPUSD": InstrumentSpec("GBPUSD", MarketClass.FOREX, "GBP", "USD", 0.0001, 0.00001, 100000.0, 0.01, 50.0, 1.3, 5),
-    "USDJPY": InstrumentSpec("USDJPY", MarketClass.FOREX, "USD", "JPY", 0.01, 0.001, 100000.0, 0.01, 50.0, 1.1, 3),
-    "AUDUSD": InstrumentSpec("AUDUSD", MarketClass.FOREX, "AUD", "USD", 0.0001, 0.00001, 100000.0, 0.01, 50.0, 1.2, 5),
-    "USDCAD": InstrumentSpec("USDCAD", MarketClass.FOREX, "USD", "CAD", 0.0001, 0.00001, 100000.0, 0.01, 50.0, 1.4, 5),
-    "USDCHF": InstrumentSpec("USDCHF", MarketClass.FOREX, "USD", "CHF", 0.0001, 0.00001, 100000.0, 0.01, 50.0, 1.3, 5),
-    "EURGBP": InstrumentSpec("EURGBP", MarketClass.FOREX, "EUR", "GBP", 0.0001, 0.00001, 100000.0, 0.01, 50.0, 1.4, 5),
-}
+#: The seven pairs the first releases supported. ``validated`` has always meant "specification checked".
+_ORIGINAL_PAIRS = ("EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "USDCHF", "EURGBP")
 
-# Extensible registry entries for non-Forex markets (explicitly validated=False until live adapter tested)
-PLANNED_INSTRUMENTS: dict[str, InstrumentSpec] = {
-    "XAUUSD": InstrumentSpec(
-        "XAUUSD", MarketClass.COMMODITIES, "XAU", "USD", 0.1, 0.01, 100.0, 0.01, 20.0, 2.5, 2, validated=False
-    ),
-    "BTCUSD": InstrumentSpec(
-        "BTCUSD", MarketClass.CRYPTO, "BTC", "USD", 1.0, 0.01, 1.0, 0.001, 10.0, 15.0, 2, validated=False
-    ),
-    "AAPL": InstrumentSpec(
-        "AAPL", MarketClass.STOCKS, "AAPL", "USD", 0.01, 0.01, 1.0, 1.0, 1000.0, 0.02, 2, validated=False
-    ),
-    "SPY": InstrumentSpec(
-        "SPY", MarketClass.ETFS, "SPY", "USD", 0.01, 0.01, 1.0, 1.0, 1000.0, 0.02, 2, validated=False
-    ),
-    "US500": InstrumentSpec(
-        "US500", MarketClass.INDICES, "US500", "USD", 0.25, 0.25, 1.0, 0.1, 100.0, 0.5, 2, validated=False
-    ),
+
+def _to_spec(item: Instrument, validated: bool) -> InstrumentSpec:
+    return InstrumentSpec(
+        symbol=item.symbol,
+        market=item.market,
+        base_currency=item.base_currency or item.symbol,
+        quote_currency=item.quote_currency,
+        pip_size=item.pip,
+        tick_size=item.tick_size,
+        contract_size=item.contract_size,
+        min_lot=item.min_quantity,
+        max_lot=item.max_quantity,
+        typical_spread_pips=round(item.typical_spread / item.pip, 4),
+        precision=item.precision,
+        validated=validated,
+        sessions=("Sydney", "Tokyo", "London", "New York") if item.market is MarketClass.FOREX else (),
+    )
+
+
+FOREX_INSTRUMENTS: dict[str, InstrumentSpec] = {
+    item.symbol: _to_spec(item, True)
+    for item in all_instruments()
+    if item.market is MarketClass.FOREX and item.symbol in _ORIGINAL_PAIRS
 }
 
 
 def get_instrument_spec(symbol: str) -> InstrumentSpec | None:
-    key = symbol.upper().replace("/", "").replace("-", "")
-    return FOREX_INSTRUMENTS.get(key) or PLANNED_INSTRUMENTS.get(key)
+    item = find_instrument(symbol)
+    return None if item is None else _to_spec(item, item.market is MarketClass.FOREX)
 
 
 def list_validated_forex() -> list[InstrumentSpec]:
-    return list(FOREX_INSTRUMENTS.values())
+    return [_to_spec(item, True) for item in all_instruments() if item.market is MarketClass.FOREX]
 
 
 def list_all_instruments() -> list[InstrumentSpec]:
-    return [*FOREX_INSTRUMENTS.values(), *PLANNED_INSTRUMENTS.values()]
+    return [_to_spec(item, item.market is MarketClass.FOREX) for item in all_instruments()]

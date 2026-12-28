@@ -14,7 +14,9 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+from core.contracts.vocabulary import DataClass
 
 
 class EvidenceCategory(StrEnum):
@@ -47,6 +49,12 @@ class OrderSide(StrEnum):
     SELL = "SELL"
 
 
+class OrderType(StrEnum):
+    MARKET = "MARKET"
+    LIMIT = "LIMIT"
+    STOP = "STOP"
+
+
 class OrderStatus(StrEnum):
     PENDING = "PENDING"
     FILLED = "FILLED"
@@ -74,6 +82,14 @@ class OHLCVCandle(BaseModel):
 
 
 class MarketQuote(BaseModel):
+    """A price with enough context to decide whether it can be trusted.
+
+    ``timestamp`` is when the price was true at the source, not when it was fetched. ``spread_is_estimated``
+    is set when the source supplies one price only and the bid and ask come from a typical spread.
+    """
+
+    model_config = ConfigDict(allow_inf_nan=False)
+
     instrument: str
     market: MarketClass
     bid: float
@@ -81,9 +97,20 @@ class MarketQuote(BaseModel):
     spread: float
     timestamp: datetime
     provider: str
+    data_class: DataClass = DataClass.SIMULATED
+    last: float | None = None
+    currency: str | None = None
+    spread_is_estimated: bool = False
+    retrieved_at: datetime | None = None
+    session_open: bool | None = None
     is_verified_external: bool = False
     is_stale: bool = False
     staleness_seconds: float = 0.0
+    stale_reason: str | None = None
+
+    @property
+    def mid(self) -> float:
+        return (self.bid + self.ask) / 2.0
 
 
 class ImageQualityReport(BaseModel):
@@ -239,15 +266,34 @@ class TradeDecisionReport(BaseModel):
 
 
 class DemoOrderRequest(BaseModel):
-    instrument: str = Field(min_length=3, max_length=20)
+    """A paper order. ``quantity_lots`` is lots for currencies and units, shares, or coins elsewhere."""
+
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    instrument: str = Field(min_length=1, max_length=32)
     side: OrderSide
-    quantity_lots: float = Field(gt=0.0, le=100.0)
+    quantity_lots: float = Field(gt=0.0, le=10_000_000.0)
+    order_type: OrderType = OrderType.MARKET
+    limit_price: float | None = Field(default=None, gt=0.0)
+    stop_price: float | None = Field(default=None, gt=0.0)
     stop_loss: float | None = Field(default=None, gt=0.0)
     take_profit: float | None = Field(default=None, gt=0.0)
+    expires_at: datetime | None = None
     signal_timestamp: datetime | None = None
     idempotency_key: str = Field(min_length=4, max_length=128)
-    analysis_id: str | None = None
+    analysis_id: str | None = Field(default=None, max_length=64)
+    strategy_tag: str | None = Field(default=None, max_length=64)
     account_mode: Literal["demo"] = "demo"
+
+
+class RiskCheck(BaseModel):
+    """One risk control and what it found."""
+
+    control: str
+    passed: bool
+    detail: str
+    value: float | None = None
+    limit: float | None = None
 
 
 class RiskDecision(BaseModel):
@@ -256,6 +302,12 @@ class RiskDecision(BaseModel):
     computed_risk_amount: float = 0.0
     computed_risk_pct: float = 0.0
     evaluated_at: datetime
+    checks: list[RiskCheck] = Field(default_factory=list)
+    order_fingerprint: str = ""
+    approval_token: str | None = None
+    account_currency: str = "USD"
+    order_value: float = 0.0
+    fx_rate: float = 1.0
 
 
 class BacktestRequest(BaseModel):

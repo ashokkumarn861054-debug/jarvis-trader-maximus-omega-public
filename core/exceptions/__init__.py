@@ -1,4 +1,9 @@
-"""Domain exception hierarchy for JARVIS TRADER — MAXIMUS OMEGA 3.3.0."""
+"""Domain exception hierarchy.
+
+Every error raised on purpose by the platform derives from :class:`JarvisError` and carries a stable
+machine-readable ``code``. The API layer maps codes to HTTP statuses in one place (``apps/api/errors.py``),
+so services never need to know about HTTP.
+"""
 
 from __future__ import annotations
 
@@ -26,11 +31,19 @@ class SecurityError(JarvisError):
         super().__init__(message, code=code)
 
 
+class PermissionDeniedError(SecurityError):
+    """The caller is authenticated but lacks the scope, role, or agent permission for the action."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="PERMISSION_DENIED")
+
+
 class RateLimitExceededError(SecurityError):
     """Client exceeded request rate limit."""
 
-    def __init__(self, message: str = "Rate limit exceeded") -> None:
+    def __init__(self, message: str = "Rate limit exceeded", retry_after_seconds: int = 60) -> None:
         super().__init__(message, code="RATE_LIMIT_EXCEEDED")
+        self.retry_after_seconds = retry_after_seconds
 
 
 class ImageValidationError(JarvisError):
@@ -40,11 +53,39 @@ class ImageValidationError(JarvisError):
         super().__init__(message, code="IMAGE_VALIDATION_ERROR")
 
 
+class NotFoundError(JarvisError):
+    """A requested record does not exist or is not visible to the caller."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="NOT_FOUND")
+
+
+class ConflictError(JarvisError):
+    """The request conflicts with the current state of a record."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="CONFLICT")
+
+
+class InvalidRequestError(JarvisError):
+    """The request is well-formed but asks for something the platform cannot do."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="INVALID_REQUEST")
+
+
 class InsufficientDataError(JarvisError):
     """Not enough valid historical candles or data to compute reliable metrics."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, code="INSUFFICIENT_DATA")
+
+
+class DataQualityError(JarvisError):
+    """Market data failed validation (impossible prices, duplicates, disorder, or corruption)."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="DATA_QUALITY_ERROR")
 
 
 class StaleMarketDataError(JarvisError):
@@ -55,11 +96,12 @@ class StaleMarketDataError(JarvisError):
 
 
 class RiskRejectionError(JarvisError):
-    """Independent Risk Authority rejected a demo trade or action."""
+    """Independent Risk Authority rejected a paper trade or action."""
 
-    def __init__(self, message: str, reasons: list[str] | None = None) -> None:
+    def __init__(self, message: str, reasons: list[str] | None = None, order_id: str | None = None) -> None:
         super().__init__(message, code="RISK_REJECTED")
         self.reasons = reasons or [message]
+        self.order_id = order_id
 
 
 class LiveTradingDisabledError(SecurityError):
@@ -67,13 +109,38 @@ class LiveTradingDisabledError(SecurityError):
 
     def __init__(self) -> None:
         super().__init__(
-            "Real-money live trading is permanently disabled in JARVIS TRADER 3.3.0.",
+            "Real-money trading is disabled in this build of JARVIS TRADER. Only paper trading is available.",
             code="LIVE_TRADING_DISABLED",
         )
 
 
 class ProviderUnavailableError(JarvisError):
-    """External AI or market-data provider is unavailable or unconfigured."""
+    """An external AI or market-data provider is unavailable or unconfigured."""
+
+    def __init__(self, message: str, code: str = "PROVIDER_UNAVAILABLE") -> None:
+        super().__init__(message, code=code)
+
+
+class NoMarketDataError(ProviderUnavailableError):
+    """No real price is available for an instrument.
+
+    The platform raises this instead of inventing a price. ``attempts`` records what each provider said.
+    """
+
+    def __init__(self, message: str, attempts: list[dict[str, str]] | None = None) -> None:
+        super().__init__(message, code="NO_MARKET_DATA")
+        self.attempts = attempts or []
+
+
+class MissingFxRateError(ProviderUnavailableError):
+    """A profit, loss, or exposure needs a currency conversion that no source can supply."""
 
     def __init__(self, message: str) -> None:
-        super().__init__(message, code="PROVIDER_UNAVAILABLE")
+        super().__init__(message, code="MISSING_FX_RATE")
+
+
+class BudgetExceededError(JarvisError):
+    """A spend or resource budget would be exceeded."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="BUDGET_EXCEEDED")
