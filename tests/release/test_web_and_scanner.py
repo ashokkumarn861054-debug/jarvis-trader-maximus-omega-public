@@ -1,0 +1,99 @@
+"""Checks on the repository itself: the pages only call routes that exist, and no secret is committed."""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from apps.api.main import create_app
+from scripts.security_scan import scan_repository
+from tests.support.server import test_settings
+
+ROOT = Path(__file__).resolve().parents[2]
+METHODS = {
+    "get": "get", "post": "post", "put": "put", "remove": "delete",
+    "upload": "post", "uploadForImage": "post", "image": "get",
+}  # fmt: skip
+
+
+def _first_argument(source: str, start: int) -> str:
+    """The text of the first argument of a call, given the position just after its opening bracket."""
+    depth, quote, i = 0, "", start
+    while i < len(source):
+        char = source[i]
+        if quote:
+            if char == "\\":
+                i += 1
+            elif char == quote and not (quote == "`" and depth < 0):
+                quote = ""
+        elif char in "\"'`":
+            quote = char
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif char == "," and depth == 0:
+            break
+        i += 1
+    return source[start:i]
+
+
+def _path(literal: str) -> str:
+    """A route from a JavaScript string: inserted values become ``{}`` and the query string goes."""
+    # An inserted value that follows a "/" is part of the path. Anything inserted elsewhere is a query string.
+    literal = re.sub(r"(?<=/)\$\{(?:[^{}]|\{[^{}]*\})*\}", "{}", literal).split("${")[0]
+    return literal.split("?")[0].rstrip("/") or "/"
+
+
+def web_calls() -> list[tuple[str, str, str]]:
+    calls = []
+    for file in sorted((ROOT / "apps" / "web" / "js").rglob("*.js")):
+        source = file.read_text(encoding="utf-8")
+        for match in re.finditer(r"\bapi\.(get|post|put|remove|upload|uploadForImage|image)\(", source):
+            argument = _first_argument(source, match.end())
+            literals = [a or b for a, b in re.findall(r"\"(/[^\"]*)\"|`(/[^`]*)`", argument)]
+            where = f"{file.name}:{source.count(chr(10), 0, match.start()) + 1}"
+            assert literals, f"{where} calls the server with a path this check cannot read: {argument.strip()}"
+            calls += [(METHODS[match.group(1)], _path(literal), where) for literal in literals]
+    return calls
+
+
+def test_every_call_the_pages_make_has_a_route(tmp_path: Path) -> None:
+    schema = create_app(test_settings(tmp_path)).openapi()
+    routes = {
+        (method, re.sub(r"\{[^}]+\}", "{}", path.removeprefix("/api/v1")))
+        for path, operations in schema["paths"].items()
+        for method in operations
+    }
+    calls = web_calls()
+    assert len(calls) > 80, "the pages make many calls; finding few means this check no longer reads them"
+    missing = [f"{where}: {method.upper()} {path}" for method, path, where in calls if (method, path) not in routes]
+    assert missing == []
+
+
+def test_no_secret_is_committed() -> None:
+    assert scan_repository(ROOT) == []
+
+
+@pytest.mark.parametrize(
+    ("label", "secret"),
+    [
+        ("Anthropic API key", "sk-ant-api03-" + "Ab1_-" * 8),
+        ("OpenAI API key", "sk-proj-" + "Ab1_-" * 8),
+        ("OpenAI API key", "sk-" + "Ab12" * 8),
+        ("Google API key", "AIza" + "Ab1_-" * 7),
+        ("GitHub token", "ghp_" + "Ab12" * 9),
+        ("AWS access key", "AKIA" + "ABCD" * 4),
+        ("Private key", "-----BEGIN " + "RSA PRIVATE KEY-----"),
+    ],
+)
+def test_the_scanner_finds_a_committed_secret(tmp_path: Path, label: str, secret: str) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)  # noqa: S607
+    (tmp_path / "notes.txt").write_text(f"token = {secret}\n", encoding="utf-8")
+    subprocess.run(["git", "add", "notes.txt"], cwd=tmp_path, check=True)  # noqa: S607
+    assert scan_repository(tmp_path) == [f"notes.txt: matched {label}"]

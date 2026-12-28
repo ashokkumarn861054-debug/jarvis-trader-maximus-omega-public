@@ -70,6 +70,16 @@ ANNOTATION_KEYWORDS: tuple[str, ...] = (
 )
 
 
+#: A number with decimals, with or without thousands separators (24,850.00 and the Indian 1,00,000.50).
+_PRICE = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{2,3})+|\d{1,7})\.(\d{1,5})(?![\d,]|\.\d)")
+
+
+def price_labels(text: str) -> list[float]:
+    """The prices written in a piece of text, smallest first, at most twenty."""
+    values = {float(f"{whole.replace(',', '')}.{rest}") for whole, rest in _PRICE.findall(text)}
+    return sorted(v for v in values if 0.0001 < v < 10_000_000.0)[:20]
+
+
 class ChartOCRExtractor:
     """Runs Tesseract OCR on preprocessed chart regions and parses structured chart labels."""
 
@@ -143,17 +153,8 @@ class ChartOCRExtractor:
             if re.search(rf"\b{re.escape(ann)}\b", sanitized, re.IGNORECASE):
                 found_annotations.append(ann)
 
-        # Extract numeric price ticks strictly from price axis OCR (never presented as verified market data)
-        raw_nums = re.findall(r"\b\d{1,6}\.\d{2,5}\b", axis_text)
-        price_ticks: list[float] = []
-        for token in raw_nums:
-            try:
-                val = float(token)
-                if 0.0001 < val < 1_000_000.0 and val not in price_ticks:
-                    price_ticks.append(val)
-            except ValueError:
-                continue
-        price_ticks = sorted(price_ticks)[:20]
+        # Labels read from the price axis. They are what the picture shows, never verified market data.
+        price_ticks = price_labels(axis_text)
 
         return OCRExtractionResult(
             status=status,
