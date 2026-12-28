@@ -37,6 +37,7 @@ from services.research.lab import StrategyLab
 from services.risk.authority import IndependentRiskAuthority
 from services.risk.dashboard import RiskDashboard
 from services.risk.policy import RiskPolicy
+from services.vision.pipeline import VisionPipeline
 from services.vision.screenshots import ScreenshotService
 
 log = get_logger(__name__)
@@ -76,9 +77,10 @@ class AppContainer:
         self.monitoring = MonitoringService(self.db, self.market_data, clock=clock)
         self.notifications = NotificationCenter(self.db)
         self.news = NewsService(self.db, clock)
-        self.screenshots = ScreenshotService(
-            self.db, settings.storage_dir, settings.encryption_key, settings.max_upload_bytes, clock
+        pipeline = VisionPipeline(
+            settings.storage_dir, settings.encryption_key, settings.max_upload_bytes, settings.max_image_pixels
         )
+        self.screenshots = ScreenshotService(self.db, settings.storage_dir, pipeline, clock)
         self.lab = StrategyLab(self.db, self.market_data, clock=clock)
         self.price_files = PriceFiles(self.db, self.market_data, clock)
         self.price_stream = PriceStream(self.market_data)

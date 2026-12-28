@@ -32,10 +32,10 @@ _EXTENSIONS = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
 
 class ScreenshotService:
     def __init__(
-        self, db: DatabaseManager, storage_dir: Path, key: bytes, max_bytes: int, clock: Callable[[], datetime]
+        self, db: DatabaseManager, storage_dir: Path, pipeline: VisionPipeline, clock: Callable[[], datetime]
     ) -> None:
         self._db, self._dir, self._clock = db, storage_dir, clock
-        self._pipeline = VisionPipeline(storage_dir, key, max_bytes)
+        self._pipeline = pipeline
         self._ocr = ChartOCRExtractor()
 
     def annotate(self, raw: bytes) -> bytes:

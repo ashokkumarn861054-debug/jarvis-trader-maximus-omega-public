@@ -19,9 +19,6 @@ from core.security.crypto import (
 )
 from core.security.guards import detect_mime_from_magic, safe_join_path
 
-# A small file can declare a huge picture, so the size is checked before any pixel is decoded.
-MAX_PIXELS = 25_000_000
-
 
 class VisionPipeline:
     """Validates, stores (encrypted), preprocesses, and inspects trading chart screenshots."""
@@ -31,7 +28,9 @@ class VisionPipeline:
         storage_dir: Path,
         encryption_key: bytes,
         max_bytes: int = 10 * 1024 * 1024,
+        max_pixels: int = 40_000_000,
     ) -> None:
+        self.max_pixels = max_pixels
         self.storage_dir = storage_dir
         self.encryption_key = encryption_key
         self.max_bytes = max_bytes
@@ -48,9 +47,11 @@ class VisionPipeline:
         try:
             with Image.open(io.BytesIO(raw_bytes)) as probe:
                 declared_width, declared_height = probe.size
-                if declared_width * declared_height > MAX_PIXELS:
+                # A small file can declare a huge picture, so the size is checked before any pixel is decoded.
+                if declared_width * declared_height > self.max_pixels:
                     raise ImageValidationError(
-                        f"The picture is {declared_width}x{declared_height}. At most {MAX_PIXELS:,} pixels are read."
+                        f"The picture is {declared_width}x{declared_height}, more than the limit of "
+                        f"{self.max_pixels:,} pixels."
                     )
                 probe.verify()
 

@@ -89,7 +89,7 @@ def test_bad_pictures_are_refused(server: Server, raw: bytes, status: int) -> No
 
 def test_a_small_file_that_declares_a_huge_picture_is_refused(server: Server) -> None:
     buffer = io.BytesIO()
-    Image.new("1", (6_000, 6_000)).save(buffer, "PNG")
+    Image.new("1", (7_000, 7_000)).save(buffer, "PNG")
     assert len(buffer.getvalue()) < 100_000
     answer = upload(server.person(), "/screenshots/analyze", buffer.getvalue())
     assert answer.status_code == 400 and "pixels" in answer.json()["detail"]

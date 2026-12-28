@@ -1,0 +1,84 @@
+"""The command-line tools an operator uses: migrate, accounts, backup and restore, and the worker."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+import subprocess
+import sys
+import tarfile
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def tool(tmp_path: Path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
+    base = {k: v for k, v in os.environ.items() if not k.startswith("JARVIS_")}
+    base.update(
+        JARVIS_DATA_DIR=str(tmp_path / "data"), JARVIS_DATABASE_URL=f"sqlite:///{tmp_path}/data/app.db",
+        PYTHONPATH=str(ROOT), **env,
+    )  # fmt: skip
+    return subprocess.run(
+        [sys.executable, "-m", *args], cwd=ROOT, env=base, capture_output=True, text=True, timeout=120, check=False
+    )
+
+
+def test_migrate_then_manage_accounts(tmp_path: Path) -> None:
+    (tmp_path / "data").mkdir()
+    first = tool(tmp_path, "scripts.migrate")
+    assert first.returncode == 0, first.stderr
+    assert "created" in first.stdout
+    assert "unchanged" in tool(tmp_path, "scripts.migrate").stdout
+    made = tool(tmp_path, "scripts.manage_users", "create", "a@example.test", JARVIS_NEW_PASSWORD="long enough words 7")
+    assert made.returncode == 0, made.stderr
+    assert "a@example.test as admin" in made.stdout
+    assert "a@example.test  admin" in tool(tmp_path, "scripts.manage_users", "list").stdout
+    refused = tool(tmp_path, "scripts.manage_users", "set-role", "a@example.test", "viewer")
+    assert refused.returncode == 1 and "only administrator" in refused.stderr
+    weak = tool(tmp_path, "scripts.manage_users", "create", "b@example.test", JARVIS_NEW_PASSWORD="short")
+    assert weak.returncode == 1
+
+
+def test_backup_restores_the_database_and_pictures(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    (data / "uploads").mkdir(parents=True)
+    (data / "uploads" / "one.png.enc").write_bytes(b"sealed")
+    assert tool(tmp_path, "scripts.manage_users", "create", "a@example.test",
+                JARVIS_NEW_PASSWORD="long enough words 7").returncode == 0  # fmt: skip
+    made = tool(tmp_path, "scripts.backup", "create", "--to", str(tmp_path / "backups"))
+    assert made.returncode == 0, made.stderr
+    archive = next((tmp_path / "backups").glob("*.tar.gz"))
+    with tarfile.open(archive) as content:
+        assert "keys" not in " ".join(content.getnames())
+    with closing(sqlite3.connect(data / "app.db")) as db, db:
+        db.execute("DELETE FROM users")
+    (data / "uploads" / "one.png.enc").unlink()
+    assert tool(tmp_path, "scripts.backup", "restore", str(archive)).returncode == 1  # needs --replace
+    back = tool(tmp_path, "scripts.backup", "restore", str(archive), "--replace")
+    assert back.returncode == 0, back.stderr
+    with closing(sqlite3.connect(data / "app.db")) as db:
+        assert db.execute("SELECT email FROM users").fetchall() == [("a@example.test",)]
+    assert (data / "uploads" / "one.png.enc").read_bytes() == b"sealed"
+
+
+@pytest.mark.parametrize("name", ["../escape", "etc/passwd"])
+def test_a_foreign_archive_is_refused(tmp_path: Path, name: str) -> None:
+    (tmp_path / "data").mkdir()
+    source = tmp_path / "file"
+    source.write_text("x")
+    archive = tmp_path / "bad.tar.gz"
+    with tarfile.open(archive, "w:gz") as out:
+        out.add(source, arcname=name)
+    done = tool(tmp_path, "scripts.backup", "restore", str(archive), "--replace")
+    assert done.returncode == 1
+    assert not (tmp_path / "escape").exists()
+
+
+def test_the_worker_runs_its_jobs_once(tmp_path: Path) -> None:
+    (tmp_path / "data").mkdir()
+    done = tool(tmp_path, "apps.worker.main", "--once")
+    assert done.returncode == 0, done.stderr
+    assert "paper_orders" in done.stdout or "audit" in done.stdout
