@@ -104,7 +104,7 @@ class TradeResultsBody(_Body):
     trade_returns_pct: list[float] = Field(min_length=20, max_length=5_000)
     initial_capital: float = Field(default=100_000.0, ge=100.0)
     simulations: int = Field(default=2_000, ge=100, le=20_000)
-    seed: int = 7
+    seed: int = Field(default=7, ge=0, le=2**31 - 1)
 
 
 class PriceRangeBody(_Body):
@@ -113,7 +113,7 @@ class PriceRangeBody(_Body):
     horizon: int = Field(default=21, ge=1, le=260)
     paths: int = Field(default=2_000, ge=100, le=10_000)
     method: str = "block_bootstrap"
-    seed: int = 7
+    seed: int = Field(default=7, ge=0, le=2**31 - 1)
 
 
 class AllocationBody(_Body):

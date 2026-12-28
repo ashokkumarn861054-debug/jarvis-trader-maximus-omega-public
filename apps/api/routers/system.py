@@ -137,6 +137,10 @@ def verify_audit(request: Request, caller: Reader) -> dict[str, Any]:
     return {"audit_chain_valid": outcome["valid"], "total_events": outcome["entries"], **outcome}
 
 
+#: Entry numbers are database integers, so anything larger is not an entry.
+_Cursor = Annotated[int | None, Query(ge=1, le=2**63 - 1)]
+
+
 def _events(request: Request, limit: int, before: int | None, actor: str | None) -> list[dict[str, Any]]:
     query = select(AuditLogRecord).order_by(AuditLogRecord.id.desc()).limit(limit)
     if actor is not None:
@@ -159,7 +163,7 @@ def _events(request: Request, limit: int, before: int | None, actor: str | None)
 
 @router.get("/audit/logs")
 def my_audit_log(
-    request: Request, caller: Reader, limit: Annotated[int, Query(ge=1, le=500)] = 50, before: int | None = None
+    request: Request, caller: Reader, limit: Annotated[int, Query(ge=1, le=500)] = 50, before: _Cursor = None
 ) -> list[dict[str, Any]]:
     """Your own events only."""
     return _events(request, limit, before, caller.user_id)
@@ -167,7 +171,7 @@ def my_audit_log(
 
 @router.get("/admin/audit")
 def full_audit_log(
-    request: Request, caller: Admin, limit: Annotated[int, Query(ge=1, le=500)] = 100, before: int | None = None
+    request: Request, caller: Admin, limit: Annotated[int, Query(ge=1, le=500)] = 100, before: _Cursor = None
 ) -> list[dict[str, Any]]:
     """Everyone's events, for administrators."""
     return _events(request, limit, before, None)
