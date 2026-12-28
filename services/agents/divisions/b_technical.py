@@ -45,7 +45,7 @@ def trend(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     trending = adx >= 25
     vote = (order + flip + (1 if above else -1)) / 3
     return AgentOutput(
-        f"{'A trend' if trending else 'No clear trend'} (ADX {adx:.0f}); the averages, SuperTrend, and direction "
+        f"{'A clear trend' if trending else 'No clear trend'} (ADX {adx:.0f}); the averages, SuperTrend, and direction "
         f"lines point {side_word(vote)}.",
         {"averages_in_order": order, "adx": adx, "supertrend": flip, "slope": steep, "trending": trending},
         stance=vote,

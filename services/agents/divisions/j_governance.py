@@ -439,7 +439,7 @@ _READ_OR_PREVIEW = {
 )
 def trading_permission_review(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     user, keys, live = ctx.system("user"), ctx.system("keys"), ctx.system("live")
-    trading = [k for k in keys if not k["revoked"] and "paper:trade" in k["scopes"]]
+    trading = [k for k in keys if not k["revoked"] and "demo" in k["scopes"].split(",")]
     agents = any(set(spec.permissions) - _READ_OR_PREVIEW for spec in AGENTS.values())
     locked = not live["live_trading_enabled"] and not live["ready"]
     concerns = []
@@ -450,11 +450,11 @@ def trading_permission_review(ctx: AgentContext, params: AgentParams) -> AgentOu
     if not locked:
         concerns.append("The real-money lock is open.")
     return AgentOutput(
-        f"You can {'' if 'paper:trade' in user['scopes'] else 'not '}place paper orders. Keys of yours that can: "
+        f"You can {'' if 'demo' in user['scopes'] else 'not '}place paper orders. Keys of yours that can: "
         f"{len(trading)}. {'An agent can' if agents else 'No agent can'}, and real money is "
         f"{'locked' if locked else 'NOT locked'}.",
         {
-            "role": user["role"], "paper_orders_allowed": "paper:trade" in user["scopes"],
+            "role": user["role"], "paper_orders_allowed": "demo" in user["scopes"],
             "keys_that_can_trade": [{"name": k["name"], "expires_at": k["expires_at"]} for k in trading],
             "agents_can_place_orders": agents, "real_money_locked": locked, "concerns": concerns,
         },

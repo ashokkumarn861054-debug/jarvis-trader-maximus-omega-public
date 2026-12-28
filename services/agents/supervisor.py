@@ -1,0 +1,396 @@
+"""The supervisor: understands a question, plans the work, runs agents, checks the answer, and stops there.
+
+It never places an order. When the evidence points one way it may describe a paper order and what the risk layer
+says about it, for the person to place or not. A language model, when one is set up, may plan and write the answer,
+but its plan can only name existing agents and its text is shown only if every number in it comes from the
+evidence.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from collections import Counter
+from dataclasses import replace
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from core.contracts.vocabulary import Timeframe
+from core.exceptions import InvalidRequestError, JarvisError, ProviderUnavailableError
+from infrastructure.database.models import AnalysisRecord
+from services.agents.framework import AGENTS, AgentRequest, AgentResult, AgentStatus
+from services.agents.planner import TASKS, agents_for, classify, find_instrument, task
+from services.agents.platform import Caller, PlatformData
+from services.agents.runner import AgentRunner
+from services.ai_gateway.contracts import AIRequest, AITask
+from services.ai_gateway.gateway import AIGateway
+from services.ai_gateway.verification import problems_in
+from services.markets.instruments import get_instrument
+
+log = logging.getLogger(__name__)
+
+DISCLAIMER = (
+    "This is research output, not financial advice. No one can predict prices reliably. Nothing is traded unless you "
+    "place a paper order yourself; real-money trading is off."
+)
+MAX_AGENTS = 25
+
+
+class Plan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    task: str = Field(description="One of the task ids")
+    instrument: str | None = Field(description="Symbol from the list, or null")
+    agents: list[str] = Field(description="Agent ids that should run")
+
+
+class Commentary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answer: str = Field(description="Answer to the question in at most 180 words, plain English")
+    against: list[str] = Field(description="What speaks against the main view")
+
+
+_PLANNER = (
+    "You plan work for a paper-trading research application. Choose the task id, the instrument symbol if the question "
+    "names one, and at most 20 agent ids that answer the question. Use only the ids listed."
+)
+_WRITER = (
+    "You explain the results of calculations to a person who trades on paper. Use only facts and numbers that appear "
+    "in the evidence, and do not compute new numbers. Never promise an outcome. Say what speaks against the view and "
+    "what is missing. If the evidence does not point one way, say that there is no trade to make. Plain English."
+)
+
+
+class Supervisor:
+    def __init__(self, runner: AgentRunner, gateway: AIGateway) -> None:
+        self._runner, self._ai = runner, gateway
+
+    def ask(
+        self,
+        data: PlatformData,
+        question: str,
+        *,
+        instrument: str | None = None,
+        timeframe: Timeframe = Timeframe.D1,
+    ) -> dict[str, Any]:
+        question = " ".join(question.split())
+        if not 3 <= len(question) <= 2000:
+            raise InvalidRequestError("Ask a question of 3 to 2,000 characters.")
+        chosen = get_instrument(instrument).symbol if instrument else find_instrument(question)
+        plan, planned_by = self._plan(question, chosen, data.caller)
+        kind, chosen = task(plan.task), plan.instrument or chosen
+        session_id = f"ask_{uuid.uuid4().hex[:20]}"
+        answer: dict[str, Any] = {
+            "session_id": session_id, "question": question, "task": kind.id, "task_title": kind.title,
+            "instrument": chosen, "timeframe": timeframe.value, "planned_by": planned_by, "disclaimer": DISCLAIMER,
+        }  # fmt: skip
+        if kind.needs_instrument and chosen is None:
+            answer.update(
+                status="needs_instrument", answer="Which instrument do you mean? Name it, or choose it in the list.",
+                agents=[], answer_by="rules",
+            )  # fmt: skip
+            return answer
+        request = AgentRequest(
+            data.caller.user_id, chosen, timeframe, 600, data.simulated, {"task_planning": {"question": question}}
+        )
+        results = self._runner.run_many(plan.agents, request, data, session_id=session_id)
+        if chosen is None and kind.id == "review":
+            # Some checks need prices of some instrument; use the one last tested, or the Indian index.
+            tested = [r["instrument"] for r in data.experiments() if r["kind"] == "strategy"]
+            stand_in = tested[0] if tested else "NIFTY50"
+            again = [r.agent_id for r in results if r.status is AgentStatus.NEEDS_INPUT]
+            if again:
+                more = self._runner.run_many(again, replace(request, instrument=stand_in), data, session_id=session_id)
+                by_id = {r.agent_id: r for r in more}
+                results = [by_id.get(r.agent_id, r) for r in results]
+                answer["stand_in_instrument"] = stand_in
+        view = _weigh(results)
+        real = _real_data(results, data.simulated)
+        proposal = None
+        if kind.id == "trade_idea" and chosen is not None:
+            proposal = self._propose(data, chosen, view, results, real)
+        answer.update(
+            status="ok",
+            agents=[r.as_dict() for r in results],
+            summary=dict(Counter(r.status.value for r in results)),
+            view=view,
+            contradictions=_contradictions(results),
+            missing=[
+                {"agent": r.title, "why": r.summary}
+                for r in results
+                if r.status in (AgentStatus.NO_DATA, AgentStatus.NEEDS_INPUT, AgentStatus.DENIED)
+            ],
+            data={"real": real, "sources": _sources(results)},
+            proposal=proposal,
+        )
+        rules_text = _rules_answer(kind.id, chosen, results, view, proposal, real)
+        answer.update(answer=rules_text, answer_by="rules", against=_against(results, view))
+        self._write(question, answer, results, data.caller)
+        self._keep(data, answer, view)
+        return answer
+
+    # Planning --------------------------------------------------------------------------------------------------
+
+    def _plan(self, question: str, instrument: str | None, caller: Caller) -> tuple[Plan, str]:
+        kind = classify(question, has_instrument=instrument is not None)
+        fixed = Plan(task=kind, instrument=instrument, agents=agents_for(kind, instrument)[:MAX_AGENTS])
+        if not self._ai.available:
+            return fixed, "rules"
+        catalogue = "\n".join(f"{a.id}: {a.title}" for a in AGENTS.values())
+        tasks = "\n".join(f"{t.id}: {t.title}" for t in TASKS)
+        prompt = (
+            f"Tasks:\n{tasks}\n\nAgents:\n{catalogue}\n\nInstrument already chosen: {instrument}\n\n"
+            f"Question: {question}"
+        )
+        try:
+            reply = self._ai.complete(
+                AIRequest(AITask.PLAN, _PLANNER, prompt, schema=Plan, max_output_tokens=4_000, user_id=caller.user_id)
+            )
+        except ProviderUnavailableError as exc:
+            log.info("ai_planner_unavailable", extra={"reason": exc.message})
+            return fixed, "rules"
+        found = reply.data
+        if not isinstance(found, Plan) or found.task not in {t.id for t in TASKS}:
+            return fixed, "rules"
+        agents = [a for a in dict.fromkeys(found.agents) if a in AGENTS][:MAX_AGENTS]
+        symbol = instrument
+        if symbol is None and found.instrument:
+            try:
+                symbol = get_instrument(found.instrument).symbol
+            except JarvisError:
+                symbol = None
+        if len(agents) < 3:
+            agents = agents_for(found.task, symbol)[:MAX_AGENTS]
+        return Plan(task=found.task, instrument=symbol, agents=agents), reply.model
+
+    # Proposal ----------------------------------------------------------------------------------------------
+
+    def _propose(
+        self, data: PlatformData, symbol: str, view: dict[str, Any], results: list[AgentResult], real: bool
+    ) -> dict[str, Any]:
+        def no(reason: str) -> dict[str, Any]:
+            return {"action": "no_trade", "reason": reason}
+
+        if not real:
+            return no("The prices are simulated, so they say nothing about the market.")
+        if view["label"] not in ("leans_up", "leans_down"):
+            return no("The evidence does not point clearly one way.")
+        if view["confidence"] < 0.2:
+            return no("The evidence is too weak.")
+        item = get_instrument(symbol)
+        side = "buy" if view["label"] == "leans_up" else "sell"
+        if side == "sell" and not item.short_selling_allowed:
+            held = any(h.symbol == item.symbol and h.quantity > 0 for h in data.account.holdings())
+            if not held:
+                return no(f"The evidence leans down, and {item.symbol} shares cannot be sold short here.")
+        sizing = next((r for r in results if r.agent_id == "position_sizing" and r.status is AgentStatus.OK), None)
+        if sizing is None:
+            return no("A position size could not be worked out.")
+        quantity = float(sizing.data["quantity"])
+        distance = abs(float(sizing.data["entry"]) - float(sizing.data["stop"]))
+        if quantity <= 0 or distance <= 0:
+            return no("Even the smallest order would risk too much.")
+        sign = 1 if side == "buy" else -1
+        try:
+            quote = data.quote(item.symbol)
+        except JarvisError as exc:
+            return no(exc.message)
+        # The stop is placed from the present price, not from the last close, which may lie on the other side.
+        entry = quote.ask if sign > 0 else quote.bid
+        order = {
+            "instrument": item.symbol, "side": side, "quantity_lots": quantity, "order_type": "market",
+            "stop_loss": item.round_price(entry - sign * distance),
+            "take_profit": item.round_price(entry + 2 * sign * distance),
+        }  # fmt: skip
+        try:
+            preview = data.preview_order(order)
+        except JarvisError as exc:
+            return no(exc.message)
+        decision = preview["decision"]
+        return {
+            "action": "consider_paper_order",
+            "order": order,
+            "risk_allows": decision["approved"],
+            "risk_reasons": decision["reasons"],
+            "estimated_fill_price": preview.get("estimated_fill_price"),
+            "charges": preview.get("estimated_cost_in_account"),
+            "requires_your_approval": True,
+            "note": "Nothing has been placed. Check it and place it yourself on the trading page.",
+        }
+
+    # Writing ------------------------------------------------------------------------------------------------
+
+    def _write(self, question: str, answer: dict[str, Any], results: list[AgentResult], caller: Caller) -> None:
+        if not self._ai.available:
+            return
+        evidence = {
+            "instrument": answer["instrument"], "view": answer["view"], "proposal": answer["proposal"],
+            "data_is_real": answer["data"]["real"], "missing": answer["missing"],
+            "agents": [
+                {
+                    "agent": r.title, "summary": r.summary, "stance": r.stance, "confidence": r.confidence,
+                    "warnings": r.warnings, "data": json.dumps(r.data, default=str)[:900],
+                }
+                for r in results
+                if r.status is AgentStatus.OK
+            ],
+        }  # fmt: skip
+        prompt = f"Question: {question}\n\nEvidence:\n{json.dumps(evidence, default=str)}"
+        try:
+            reply = self._ai.complete(
+                AIRequest(AITask.EXPLAIN, _WRITER, prompt, schema=Commentary, user_id=caller.user_id)
+            )
+        except ProviderUnavailableError as exc:
+            answer["answer_checks"] = [exc.message]
+            return
+        found = reply.data
+        if not isinstance(found, Commentary):
+            return
+        problems = problems_in(" ".join([found.answer, *found.against]), evidence)
+        if problems:
+            answer["answer_checks"] = problems
+            return
+        answer.update(answer=found.answer, against=found.against, answer_by=reply.model, ai=reply.as_dict())
+
+    # Record ---------------------------------------------------------------------------------------------------
+
+    def _keep(self, data: PlatformData, answer: dict[str, Any], view: dict[str, Any]) -> None:
+        platform = data.platform
+        brief = {k: v for k, v in answer.items() if k != "agents"}
+        brief["agents"] = [
+            {k: a[k] for k in ("agent_id", "title", "status", "summary", "stance", "confidence", "warnings", "run_id")}
+            for a in answer["agents"]
+        ]
+        try:
+            with platform.db.session() as db:
+                db.add(
+                    AnalysisRecord(
+                        id=answer["session_id"],
+                        user_id=data.caller.user_id,
+                        instrument=answer["instrument"] or "-",
+                        timeframe=answer["timeframe"],
+                        direction=view["label"],
+                        report_json=brief,
+                        created_at=platform.clock(),
+                    )  # fmt: skip
+                )
+        except Exception as exc:  # the answer matters more than the record of it
+            log.error("answer_not_recorded", extra={"error": type(exc).__name__})
+
+
+def _weigh(results: list[AgentResult]) -> dict[str, Any]:
+    """Weighs the opinions by their confidence. Agreement matters as much as strength."""
+    views = [
+        (float(r.stance), float(r.confidence or 0.0), r)
+        for r in results
+        if r.status is AgentStatus.OK and r.stance is not None and (r.confidence or 0.0) > 0.05
+    ]
+    total = sum(c for _, c, _ in views)
+    if not views or total <= 0:
+        return {"label": "no_view", "score": None, "confidence": 0.0, "agreement": None, "views": 0}
+    score = sum(s * c for s, c, _ in views) / total
+    direction = 1 if score >= 0 else -1
+    agreement = sum(c for s, c, _ in views if s * direction > 0.05) / total
+    strength = sum(c for _, c, _ in views) / len(views)
+    confidence = min(0.7, strength * agreement * min(1.0, len(views) / 5))
+    if abs(score) < 0.15 or agreement < 0.6:
+        label = "mixed"
+    else:
+        label = "leans_up" if score > 0 else "leans_down"
+    return {
+        "label": label, "score": round(score, 3), "confidence": round(confidence, 3), "agreement": round(agreement, 3),
+        "views": len(views),
+    }  # fmt: skip
+
+
+def _contradictions(results: list[AgentResult]) -> list[str]:
+    strong = [r for r in results if r.stance is not None and (r.confidence or 0) >= 0.25]
+    up = [r.title for r in strong if (r.stance or 0) >= 0.4]
+    down = [r.title for r in strong if (r.stance or 0) <= -0.4]
+    if up and down:
+        return [f"{', '.join(up[:3])} point up while {', '.join(down[:3])} point down."]
+    return []
+
+
+def _against(results: list[AgentResult], view: dict[str, Any]) -> list[str]:
+    direction = 1 if (view["score"] or 0) >= 0 else -1
+    opposed = sorted(
+        (r for r in results if r.stance is not None and r.stance * direction < -0.1),
+        key=lambda r: -(r.confidence or 0),
+    )
+    return [f"{r.title}: {r.summary}" for r in opposed[:3]]
+
+
+def _real_data(results: list[AgentResult], simulated: bool) -> bool:
+    if simulated:
+        return False
+    flags = [r.is_real_data for r in results if r.is_real_data is not None]
+    return all(flags)
+
+
+def _sources(results: list[AgentResult]) -> list[dict[str, Any]]:
+    found: dict[tuple[str, str], dict[str, Any]] = {}
+    for r in results:
+        for s in r.sources:
+            key = (str(s.get("symbol")), str(s.get("source")))
+            found.setdefault(key, {k: s.get(k) for k in ("symbol", "source", "data_class", "last_bar", "price_time")})
+    return list(found.values())[:30]
+
+
+_LEAN = {"leans_up": "leans up", "leans_down": "leans down", "mixed": "is mixed", "no_view": "gives no direction"}
+
+
+def _rules_answer(
+    kind: str, symbol: str | None, results: list[AgentResult], view: dict[str, Any], proposal: dict[str, Any] | None,
+    real: bool,
+) -> str:  # fmt: skip
+    """The answer written by fixed rules, used when no model is set up."""
+    done = [r for r in results if r.status is AgentStatus.OK]
+    if not done:
+        reason = next((r.summary for r in results), "Nothing could be run.")
+        if symbol is not None and any(r.status is AgentStatus.NO_DATA for r in results):
+            return (
+                f"I could not answer this: there is no price history for {symbol} from the connected sources. {reason}"
+            )
+        return f"I could not answer this: {reason}"
+    lines = []
+    if not real:
+        lines.append("Warning: these results rest on simulated prices and say nothing about any real market.")
+    if kind in ("market_analysis", "trade_idea") and symbol is not None:
+        lines.append(f"{symbol}: the evidence {_LEAN[view['label']]}" + (
+            f", with {view['agreement']:.0%} of the weighted opinions agreeing." if view["agreement"] is not None
+            else "."))  # fmt: skip
+        ranked = sorted(
+            (r for r in done if r.stance is not None), key=lambda r: -abs(r.stance or 0) * (r.confidence or 0)
+        )
+        lines += [f"- {r.title}: {r.summary}" for r in ranked[:4]]
+        regime = next((r for r in done if r.agent_id == "regime_detection"), None)
+        if regime is not None and regime not in ranked[:4]:
+            lines.append(f"- {regime.title}: {regime.summary}")
+    else:
+        lines += [f"- {r.title}: {r.summary}" for r in done[:8]]
+    if proposal is not None:
+        if proposal["action"] == "no_trade":
+            lines.append(f"No trade. {proposal['reason']}")
+        else:
+            order = proposal["order"]
+            allowed = (
+                "would accept it"
+                if proposal["risk_allows"]
+                else f"would refuse it: {' '.join(proposal['risk_reasons'][:2])}"
+            )
+            lines.append(
+                f"A paper order you could consider: {order['side']} {order['quantity_lots']:,.10g} "
+                f"{order['instrument']} with a stop at {order['stop_loss']:,.10g}. The risk layer {allowed}"
+                f"{'' if allowed.endswith('.') else '.'} Nothing has been placed."
+            )
+    warnings = list(dict.fromkeys(w for r in done for w in r.warnings))
+    if warnings:
+        lines.append("Warnings: " + " ".join(warnings[:3]))
+    missing = sum(r.status in (AgentStatus.NO_DATA, AgentStatus.NEEDS_INPUT) for r in results)
+    if missing:
+        lines.append(f"{missing} agents lacked data or figures from you.")
+    return "\n".join(lines)

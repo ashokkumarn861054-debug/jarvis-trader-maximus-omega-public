@@ -217,16 +217,16 @@ def populate(data: FakeData) -> FakeData:
         "peak_equity": 1_020_000.0, "balance": 999_000.0,
     }  # fmt: skip
     account.order_rows = [
-        {"order_id": "o1", "instrument": "RELIANCE.NS", "side": "buy", "status": "FILLED", "quantity_lots": 10,
+        {"order_id": "o1", "instrument": "RELIANCE.NS", "side": "BUY", "status": "FILLED", "quantity_lots": 10,
          "initial_quantity": 10, "created_at": at, "rejection_reason": None},
-        {"order_id": "o2", "instrument": "RELIANCE.NS", "side": "buy", "status": "FILLED", "quantity_lots": 10,
+        {"order_id": "o2", "instrument": "RELIANCE.NS", "side": "BUY", "status": "FILLED", "quantity_lots": 10,
          "initial_quantity": 10, "created_at": (NOW - timedelta(hours=2) + timedelta(seconds=40)).isoformat(),
          "rejection_reason": None},
     ]  # fmt: skip
     account.fill_rows = [
-        {"fill_id": "f1", "order_id": "o1", "instrument": "RELIANCE.NS", "side": "buy", "quantity": 10,
+        {"fill_id": "f1", "order_id": "o1", "instrument": "RELIANCE.NS", "side": "BUY", "quantity": 10,
          "reference_price": 100.0, "fill_price": 100.05, "created_at": at},
-        {"fill_id": "f2", "order_id": "o2", "instrument": "RELIANCE.NS", "side": "buy", "quantity": 10,
+        {"fill_id": "f2", "order_id": "o2", "instrument": "RELIANCE.NS", "side": "BUY", "quantity": 10,
          "reference_price": 100.0, "fill_price": 100.04, "created_at": at},
     ]  # fmt: skip
     account.ledger_rows = [
@@ -242,8 +242,9 @@ def populate(data: FakeData) -> FakeData:
     }  # fmt: skip
     data.parts = {
         "settings": {
-            "env": "development", "jurisdiction": "IN", "secret_key_set": True, "encryption_key_set": True,
-            "docs_enabled": True, "cors_origins": [], "live_trading_enabled": False, "registration_open": True,
+            "env": "development", "jurisdiction": "IN", "secret_key_from_environment": True,
+            "encryption_key_from_environment": True, "cors_origins": [], "live_trading_enabled": False,
+            "registration_open": True,
             "worker_enabled": True, "database_is_sqlite": True, "ai_keys": [], "private_data_use": False,
         },
         "live": {"ready": False, "live_trading_enabled": False,
@@ -260,8 +261,8 @@ def populate(data: FakeData) -> FakeData:
         "audit_events": [{"event_type": "USER_LOGIN_FAILED", "created_at": at}],
         "notifications": [{"severity": "info", "category": "order", "is_read": False, "title": "Filled"}],
         "rules": [{"instrument": "TCS.NS", "condition_type": "price_above", "is_active": True, "last_error": None}],
-        "keys": [{"name": "bot", "scopes": ["market:read"], "revoked": False, "expires_at": None}],
-        "user": {"role": "owner", "scopes": ["paper:trade", "market:read"]},
+        "keys": [{"name": "bot", "scopes": "read,analyze", "revoked": False, "expires_at": None}],
+        "user": {"role": "trader", "scopes": ["analyze", "demo", "manage", "read"]},
         "agent_runs": [{"agent_id": "trend", "status": "ok", "duration_ms": 12.0}],
         "resources": {"cpu_count": 4, "load_1m": 0.5, "memory_total_bytes": 16e9, "memory_available_bytes": 12e9,
                       "disk_total_bytes": 100e9, "disk_free_bytes": 50e9, "database_bytes": 2e6, "threads": 9},

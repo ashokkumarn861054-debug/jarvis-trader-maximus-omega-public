@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from core.contracts.schemas import OrderSide
 from core.exceptions import InvalidRequestError, NotFoundError
@@ -171,6 +172,8 @@ class PaperReports:
             discrepancies = self._book.discrepancies(db, account)
             daily_realized = self._book.realized_since(db, account, self._book.day_start(self._clock()))
             base = account_dict(account)
+            same_day = account.trading_day == self._book.trading_day(self._clock())
+            day_start = account.day_start_equity if same_day else None
         positions: list[dict[str, Any]] = []
         waiting: list[dict[str, Any]] = []
         for order in active:
@@ -211,6 +214,7 @@ class PaperReports:
             "unrealized_pnl": round_money(sum(p.unrealized for p in filled), currency) if complete else None,
             "total_realized_pnl": round_money(float(closed_total) + partial, currency),
             "daily_realized_pnl": daily_realized,
+            "day_start_equity": day_start,
             "daily_pnl": (
                 round_money(state.equity - state.day_start_equity, currency)
                 if complete and account.trading_day == self._book.trading_day(self._clock())
@@ -232,13 +236,43 @@ class PaperReports:
             "pending_orders": waiting,
         }
 
+    def _check_books(self, db: Session, user_id: str) -> tuple[list[str], int]:
+        account = self._book.get(db, user_id)
+        found = self._book.discrepancies(db, account)
+        order_problems, checked = self._book.reconcile_orders(db, account)
+        return found + order_problems, checked
+
+    def check_books(self, user_id: str) -> dict[str, Any]:
+        """The same comparison as :meth:`reconcile`, without writing an audit entry."""
+        with self._db.session() as db:
+            found, checked = self._check_books(db, user_id)
+        return {"reconciled": not found, "discrepancies": found, "orders_checked": checked}
+
+    def all_fills(self, user_id: str, limit: int = 2_000) -> list[dict[str, Any]]:
+        """The newest fills of every order, each with its order and instrument."""
+        with self._db.read_session() as db:
+            rows = db.execute(
+                select(PaperFillRecord, DemoOrderRecord.instrument)
+                .join(DemoOrderRecord, DemoOrderRecord.id == PaperFillRecord.order_id)
+                .where(PaperFillRecord.user_id == user_id)
+                .order_by(PaperFillRecord.created_at.desc())
+                .limit(max(1, min(limit, 5_000)))
+            ).all()
+            return [
+                {
+                    "fill_id": f.id, "order_id": f.order_id, "instrument": instrument, "kind": f.kind, "side": f.side,
+                    "quantity": f.quantity, "reference_price": f.reference_price, "fill_price": f.fill_price,
+                    "commission": f.commission, "fx_rate": f.fx_rate, "gross_pnl": f.gross_pnl, "reason": f.reason,
+                    "price_source": f.price_source, "data_class": f.data_class,
+                    "created_at": f.created_at.isoformat(),
+                }
+                for f, instrument in rows
+            ]  # fmt: skip
+
     def reconcile(self, user_id: str) -> dict[str, Any]:
         """Check the balance against the ledger, and every order against its fills. The result is audited."""
         with self._db.session() as db:
-            account = self._book.get(db, user_id)
-            found = self._book.discrepancies(db, account)
-            order_problems, checked = self._book.reconcile_orders(db, account)
-            found += order_problems
+            found, checked = self._check_books(db, user_id)
             self._db.append_audit_event(
                 db, "PAPER_ACCOUNT_RECONCILED", user_id, {"orders": checked, "discrepancies": found}
             )

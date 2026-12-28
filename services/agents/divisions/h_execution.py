@@ -408,7 +408,7 @@ def slippage_monitoring(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     rows.sort(key=lambda f: str(f["created_at"]))
 
     def slip(f: dict[str, Any]) -> float:
-        sign = 1 if f["side"] == "buy" else -1
+        sign = 1 if str(f["side"]).upper() == "BUY" else -1
         return sign * (float(f["fill_price"]) / float(f["reference_price"]) - 1)
 
     values = np.array([slip(f) for f in rows])
@@ -460,7 +460,7 @@ def fill_quality_analysis(ctx: AgentContext, params: AgentParams) -> AgentOutput
         place = (float(f["fill_price"]) - low) / (high - low)
         entry = {
             "instrument": f["instrument"], "side": f["side"], "price": f["fill_price"], "time": f["created_at"],
-            "place": place if f["side"] == "buy" else 1 - place,
+            "place": place if str(f["side"]).upper() == "BUY" else 1 - place,
         }  # fmt: skip
         slack = 0.001 * high
         (rows if low - slack <= float(f["fill_price"]) <= high + slack else outside).append(entry)
@@ -556,7 +556,8 @@ def broker_reconciliation(ctx: AgentContext, params: AgentParams) -> AgentOutput
     except JarvisError as exc:
         broker = {"status": "failing", "detail": exc.message}
     return AgentOutput(
-        f"The books agree: {found['orders_checked']} orders and {len(entries)} ledger entries were checked."
+        f"The books agree. Checked: {counted(found['orders_checked'], 'order')} and "
+        f"{counted(len(entries), 'ledger entry', 'ledger entries')}."
         if not problems
         else f"The books do not agree. {problems[0]}",
         {

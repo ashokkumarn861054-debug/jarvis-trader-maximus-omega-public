@@ -247,7 +247,7 @@ def recovery_coordination(ctx: AgentContext, params: AgentParams) -> AgentOutput
     "configuration_validation",
     "Configuration check",
     purpose="Finds settings that are unsafe or that do not work together. It never shows any secret.",
-    method="Rules over the non-secret settings: secrets present, sign-up, origins, documentation, live trading",
+    method="Rules over the non-secret settings: keys, sign-up, origins, worker, database, live trading",
     needs=_SYSTEM,
     outputs={
         "problems": "Settings that should be changed",
@@ -260,9 +260,9 @@ def configuration_validation(ctx: AgentContext, params: AgentParams) -> AgentOut
     c = ctx.system("settings")
     production = c["env"] == "production"
     rules: list[tuple[bool, str, str]] = [
-        (not c["secret_key_set"], "problem" if production else "note", "No permanent secret key is set."),
-        (not c["encryption_key_set"], "problem" if production else "note", "No permanent encryption key is set."),
-        (production and c["docs_enabled"], "problem", "The API documentation is public in production."),
+        (not c["secret_key_from_environment"], "note", "The sign-in key is kept in the data folder; back it up."),
+        (not c["encryption_key_from_environment"], "note",
+         "The storage key is kept in the data folder; without it stored images cannot be read."),
         ("*" in c["cors_origins"], "problem", "Every website may call this server (CORS is *)."),
         (c["live_trading_enabled"], "problem", "Live trading must stay off."),
         (production and c["registration_open"], "note", "Anyone who can reach the server can register."),

@@ -17,16 +17,21 @@ from core.security.guards import SlidingWindowRateLimiter
 from infrastructure.database.migrate import current_revision, head_revision, upgrade_database
 from infrastructure.database.session import AuditVerification, DatabaseManager
 from services.accounts.service import AccountService
+from services.agents.platform import AgentPlatform
+from services.agents.runner import AgentRunner
+from services.agents.supervisor import Supervisor
+from services.ai_gateway.gateway import AIGateway
 from services.execution.live_boundary import LiveExecutionBoundary
 from services.execution.paper import PaperTradingEngine
 from services.jobs.catalog import build_jobs
 from services.jobs.leases import JobLeases, process_name
-from services.jobs.worker import BackgroundWorker
+from services.jobs.worker import BackgroundWorker, Job
 from services.market_data.files import PriceFiles
 from services.market_data.service import MarketDataService
 from services.market_data.streaming import PriceStream
 from services.monitoring.monitor import MonitoringService
 from services.monitoring.notifications import NotificationCenter
+from services.research.forecasts import ForecastBook
 from services.research.lab import StrategyLab
 from services.risk.authority import IndependentRiskAuthority
 from services.risk.dashboard import RiskDashboard
@@ -73,6 +78,7 @@ class AppContainer:
         self.price_stream = PriceStream(self.market_data)
         self.live_boundary = LiveExecutionBoundary(settings)
         self.leases = JobLeases(self.db, process_name(), clock)
+        self.forecasts = ForecastBook(self.db, self.market_data, clock)
         self.worker = BackgroundWorker(
             self.leases,
             build_jobs(
@@ -83,12 +89,26 @@ class AppContainer:
                 storage_dir=settings.storage_dir,
                 retention_days=settings.data_retention_days,
                 interval_seconds=settings.worker_interval_seconds,
+                extra=(Job("forecast_scores", 3_600.0, 900.0, self._score_forecasts),),
             ),
         )
         self._audit_lock = threading.Lock()
         self._audit: AuditVerification | None = None
         self._audit_checked = 0.0
         self._heavy = threading.BoundedSemaphore(max(2, (os.cpu_count() or 2) - 1))
+        self.ai = AIGateway(settings, self.db, clock=clock)
+        self.agent_platform = AgentPlatform(
+            settings=settings, db=self.db, market_data=self.market_data, paper=self.paper, lab=self.lab,
+            monitoring=self.monitoring, notifications=self.notifications, accounts=self.accounts, leases=self.leases,
+            live_boundary=self.live_boundary, forecasts=self.forecasts, health=self.health,
+            last_audit=lambda: self.last_audit, ai_status=self.ai.status, clock=clock,
+        )  # fmt: skip
+        self.agent_runner = AgentRunner()
+        self.supervisor = Supervisor(self.agent_runner, self.ai)
+
+    def _score_forecasts(self) -> str:
+        found = self.forecasts.score_due()
+        return f"{found['scored']} forecasts scored, {found['waiting']} waiting"
 
     # Life cycle -----------------------------------------------------------------------------------------
 
@@ -114,6 +134,8 @@ class AppContainer:
 
     def stop(self) -> None:
         self.worker.stop()
+        self.agent_runner.close()
+        self.ai.close()
         self.market_data.close()
         self.db.dispose()
 

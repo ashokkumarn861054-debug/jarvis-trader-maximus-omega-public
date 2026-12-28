@@ -99,6 +99,15 @@ class MetricsRegistry:
         with self._lock:
             return sum(self._counters.get(name, {}).values())
 
+    def counter_by(self, name: str, label: str) -> dict[str, float]:
+        """Totals of one counter, split by the values of one of its labels."""
+        out: dict[str, float] = {}
+        with self._lock:
+            for key, value in self._counters.get(name, {}).items():
+                found = dict(key).get(label, "")
+                out[found] = out.get(found, 0.0) + value
+        return out
+
     def quantile_ms(self, name: str, q: float, **labels: str) -> float | None:
         """Upper bucket bound that contains quantile ``q``; ``None`` when nothing was observed."""
         with self._lock:
