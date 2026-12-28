@@ -1,4 +1,8 @@
-"""Real live TCP Uvicorn smoke test: boots server, hits live HTTP endpoints, verifies audit chain, shuts down."""
+"""Start the real server on a free port, use it over HTTP, and stop it.
+
+It runs with simulated prices, so it needs no network and no keys. A pass shows that the installed application
+starts, serves its pages, and keeps its audit chain; it says nothing about any price source.
+"""
 
 from __future__ import annotations
 
@@ -12,76 +16,83 @@ from pathlib import Path
 
 import httpx
 
+ROOT = Path(__file__).resolve().parent.parent
+
 
 def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
 
 
-def main() -> None:
+def _check(answer: httpx.Response) -> httpx.Response:
+    if answer.status_code != 200:
+        raise AssertionError(f"{answer.request.url.path}: {answer.status_code} {answer.text[:300]}")
+    return answer
+
+
+def main() -> int:
     port = _free_port()
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory() as folder:
         env = {
             **os.environ,
             "JARVIS_ENV": "test",
-            "JARVIS_DATABASE_URL": f"sqlite:///{Path(td) / 'live_smoke.db'}",
-            "JARVIS_STORAGE_DIR": str(Path(td) / "uploads"),
-            "PYTHONPATH": ".",
+            "JARVIS_DATA_DIR": folder,
+            "JARVIS_DATABASE_URL": f"sqlite:///{Path(folder).as_posix()}/smoke.db",
+            "JARVIS_STORAGE_DIR": str(Path(folder) / "uploads"),
+            "JARVIS_MARKET_DATA_PROVIDERS": "stored",
+            "JARVIS_SIMULATION_ENABLED": "true",
         }
-        proc = subprocess.Popen(  # noqa: S603
+        server = subprocess.Popen(  # noqa: S603
             [sys.executable, "-m", "uvicorn", "apps.api.main:app", "--host", "127.0.0.1", "--port", str(port)],
+            cwd=ROOT,
             env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
         )
-        base = f"http://127.0.0.1:{port}"
         try:
-            ready = False
-            for _ in range(40):
-                try:
-                    r = httpx.get(f"{base}/api/v1/ready", timeout=1.0)
-                    if r.status_code == 200 and r.json().get("ready"):
-                        ready = True
-                        break
-                except Exception:
+            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=60.0) as client:
+                deadline = time.monotonic() + 30.0
+                while True:
+                    try:
+                        if client.get("/api/v1/ready").status_code == 200:
+                            break
+                    except httpx.HTTPError:
+                        pass
+                    if time.monotonic() > deadline or server.poll() is not None:
+                        raise AssertionError("The server did not become ready.")
                     time.sleep(0.2)
-            assert ready, "Live Uvicorn server failed to become ready."
 
-            h = httpx.get(f"{base}/api/v1/health", timeout=2.0).json()
-            assert h["status"] == "ok" and h["live_trading_enabled"] is False
-
-            reg = httpx.post(
-                f"{base}/api/v1/auth/register",
-                json={"email": "smoke@example.com", "password": "LiveSmokePassword#1"},
-                timeout=3.0,
-            )
-            assert reg.status_code == 200
-            headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
-
-            sp = httpx.post(
-                f"{base}/api/v1/agent/specialists",
-                headers=headers,
-                json={"instrument": "EURUSD", "timeframe": "H1"},
-                timeout=5.0,
-            )
-            assert sp.status_code == 200 and len(sp.json()["specialists"]) == 10
-
-            ml = httpx.post(
-                f"{base}/api/v1/quant/ml-regime",
-                headers=headers,
-                json={"instrument": "EURUSD", "timeframe": "H1"},
-                timeout=5.0,
-            )
-            assert ml.status_code == 200
-
-            aud = httpx.get(f"{base}/api/v1/audit/verify", headers=headers, timeout=2.0).json()
-            assert aud["audit_chain_valid"] is True
-            print(f"LIVE_UVICORN_SMOKE_PASS port={port} version={h['version']} audit_events={aud['total_events']}")
+                health = _check(client.get("/api/v1/health")).json()
+                assert health["live_trading_enabled"] is False
+                assert "<html" in _check(client.get("/")).text.lower()
+                _check(client.get("/web/js/app.js"))
+                made = _check(
+                    client.post(
+                        "/api/v1/auth/register",
+                        json={"email": "smoke@example.test", "password": "correct horse battery"},
+                    )
+                ).json()
+                client.headers["Authorization"] = f"Bearer {made['access_token']}"
+                quote = _check(client.get("/api/v1/markets/quote/EURUSD")).json()
+                assert quote["data_class"] == "simulated", "a simulated price must say so"
+                order = {"instrument": "EURUSD", "side": "BUY", "order_type": "MARKET", "quantity_lots": 0.01,
+                         "stop_loss": quote["bid"] * 0.99, "idempotency_key": "smoke-order-000001"}  # fmt: skip
+                _check(client.post("/api/v1/demo/orders", json=order))
+                answer = _check(
+                    client.post("/api/v1/assistant/ask", json={"question": "Trend of EURUSD?", "simulated": True})
+                ).json()
+                assert answer["agents"], "the assistant ran no agents"
+                audit = _check(client.get("/api/v1/audit/verify")).json()
+                assert audit["audit_chain_valid"] is True
+                print(
+                    f"SMOKE_PASS version={health['version']} agents_run={len(answer['agents'])} "
+                    f"audit_events={audit['total_events']}"
+                )
         finally:
-            proc.terminate()
-            proc.wait(timeout=5)
+            server.terminate()
+            server.wait(timeout=15)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sqlite3
 import subprocess
@@ -11,6 +12,8 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+
+from core.security.crypto import generate_ed25519_keypair, verify_ed25519
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -82,3 +85,21 @@ def test_the_worker_runs_its_jobs_once(tmp_path: Path) -> None:
     done = tool(tmp_path, "apps.worker.main", "--once")
     assert done.returncode == 0, done.stderr
     assert "paper_orders" in done.stdout or "audit" in done.stdout
+
+
+def test_release_checksums_are_signed_with_the_operators_key(tmp_path: Path) -> None:
+    private, public = generate_ed25519_keypair()
+    (tmp_path / "key.pem").write_bytes(private)
+    (tmp_path / "app.bin").write_bytes(b"release bytes")
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, str(ROOT / "scripts" / "build_release.py"), str(tmp_path / "out"), str(tmp_path / "app.bin")],
+        env={**os.environ, "JARVIS_RELEASE_KEY": str(tmp_path / "key.pem")},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    listed = (tmp_path / "out" / "SHA256SUMS.txt").read_bytes()
+    assert listed.decode().startswith(hashlib.sha256(b"release bytes").hexdigest())
+    assert (tmp_path / "out" / "release_ed25519_public.pem").read_bytes() == public
+    assert verify_ed25519(listed, (tmp_path / "out" / "SHA256SUMS.txt.sig").read_bytes(), public)
