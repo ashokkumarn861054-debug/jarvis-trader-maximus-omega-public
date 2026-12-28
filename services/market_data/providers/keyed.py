@@ -228,15 +228,13 @@ class AlphaVantageProvider(MarketDataProvider):
         if end is not None:
             raise ProviderError("Alpha Vantage free keys return the latest 100 days only.", provider_fault=False)
         symbol = instrument.provider_symbols[self.id]
+        # No "outputsize": the default is the latest 100 days, which is what free keys are given.
         if instrument.market is MarketClass.FOREX:
             section = self._get(
-                {"function": "FX_DAILY", "from_symbol": symbol[:3], "to_symbol": symbol[3:], "outputsize": "compact"},
-                "Time Series FX (Daily)",
+                {"function": "FX_DAILY", "from_symbol": symbol[:3], "to_symbol": symbol[3:]}, "Time Series FX (Daily)"
             )
         else:
-            section = self._get(
-                {"function": "TIME_SERIES_DAILY", "symbol": symbol, "outputsize": "compact"}, "Time Series (Daily)"
-            )
+            section = self._get({"function": "TIME_SERIES_DAILY", "symbol": symbol}, "Time Series (Daily)")
         bars = RawBars()
         for day, row in section.items():
             bars.add(_day(day), row["1. open"], row["2. high"], row["3. low"], row["4. close"], row.get("5. volume"))

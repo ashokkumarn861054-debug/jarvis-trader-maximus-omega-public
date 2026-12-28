@@ -77,8 +77,31 @@ class TestCleaning:
         # The last trading day of May 2026 is Friday 29 May.
         assert bar_close_time(datetime(2026, 5, 1, tzinfo=UTC), Timeframe.MN1, nse).day == 29
 
+    def test_a_bar_dated_on_a_weekend_is_not_final_until_that_date_is_over(self) -> None:
+        fx = get_calendar("FX")
+        sunday = datetime(2026, 6, 14, tzinfo=UTC)
+        assert bar_close_time(sunday, Timeframe.D1, fx) == datetime(2026, 6, 15, tzinfo=UTC)
+        raw = RawBars()
+        for day in (11, 12, 14):
+            raw.add(datetime(2026, 6, day, tzinfo=UTC), 1.1, 1.2, 1.0, 1.15, 0)
+        # Sunday 22:00 UTC: the market has reopened and the Sunday bar is still being formed.
+        result = clean_bars(raw, Timeframe.D1, fx, datetime(2026, 6, 14, 22, 0, tzinfo=UTC))
+        assert [c.timestamp.day for c in result.candles] == [11, 12]
+        assert result.forming is not None and result.forming.timestamp.day == 14
+
 
 class TestQualityScore:
+    def test_weekend_dated_daily_bars_are_reported(self) -> None:
+        fx = get_calendar("FX")
+        candles = [
+            OHLCVCandle(timestamp=datetime(2026, 6, day, tzinfo=UTC), open=1, high=2, low=1, close=2, volume=0)
+            for day in (11, 12, 13, 14, 15)
+        ]
+        report = assess_quality(candles, Timeframe.D1, fx, datetime(2026, 6, 16, tzinfo=UTC), expects_volume=False)
+        assert report.metrics["closed_day_bars"] == 2
+        assert any("weekend or holiday" in issue for issue in report.issues)
+        assert report.score == 98
+
     def test_clean_series_scores_full_marks(self) -> None:
         series = random_walk(200, begin=WEDNESDAY - timedelta(hours=200))
         report = assess_quality(series.candles, Timeframe.H1, CRYPTO, WEDNESDAY, requested=200)

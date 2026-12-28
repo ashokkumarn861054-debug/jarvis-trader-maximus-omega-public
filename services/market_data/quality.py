@@ -34,6 +34,10 @@ def bar_close_time(stamp: datetime, timeframe: Timeframe, calendar: TradingCalen
         return stamp + timeframe.delta
     day = stamp.date()
     if timeframe is Timeframe.D1:
+        if calendar.session(day) is None:
+            # No session is named after this date (a Sunday opening, a special weekend session), so the bar is
+            # only final once the date is over.
+            return datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=UTC)
         last_day = day
     elif timeframe is Timeframe.W1:
         last_day = day + timedelta(days=6 - day.weekday())
@@ -185,6 +189,13 @@ def assess_quality(
         score -= 5.0
         issues.append("Volume is missing, so volume-based indicators are unavailable.")
 
+    closed = 0
+    if timeframe is Timeframe.D1:
+        closed = sum(1 for c in candles if calendar.session(c.timestamp.date()) is None)
+        if closed:
+            score -= min(5.0, closed)
+            issues.append(f"{closed} bar(s) are dated on a weekend or holiday and may cover little or no trading.")
+
     late = None
     expected = expected_last_bar(timeframe, calendar, now)
     if expected is not None and candles[-1].timestamp < expected:
@@ -209,6 +220,7 @@ def assess_quality(
             "dropped_rows": dropped,
             "outlier_moves": outliers,
             "zero_volume_share": round(zero_volume / n, 4),
+            "closed_day_bars": closed,
             "seconds_behind": late,
             "holidays_known": calendar.holidays_known(candles[-1].timestamp.date()),
         },
