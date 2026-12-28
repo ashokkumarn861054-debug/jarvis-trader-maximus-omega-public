@@ -67,7 +67,7 @@ def ljung_box(x: FloatArray, lags: int = 10) -> tuple[float, float]:
 
 
 @dataclass(frozen=True)
-class TestResult:
+class MeanTest:
     statistic: float
     p_value: float
     observations: int
@@ -86,18 +86,18 @@ class TestResult:
         }
 
 
-def mean_test(returns: FloatArray, *, lags: int | None = None, confidence: float = 0.95) -> TestResult:
+def mean_test(returns: FloatArray, *, lags: int | None = None, confidence: float = 0.95) -> MeanTest:
     """Whether an average return differs from zero, with Newey-West errors that allow for autocorrelation."""
     n = len(returns)
     _need(n, 20, "A test of the average return")
     mean = float(np.mean(returns))
     error = math.sqrt(newey_west_variance(returns, lags) / n)
     if error <= 0:
-        return TestResult(0.0, 1.0, n, mean, mean, mean)
+        return MeanTest(0.0, 1.0, n, mean, mean, mean)
     statistic = mean / error
     p = 2.0 * float(stats.t.sf(abs(statistic), n - 1))
     margin = float(stats.t.ppf(0.5 + confidence / 2.0, n - 1)) * error
-    return TestResult(statistic, p, n, mean, mean - margin, mean + margin)
+    return MeanTest(statistic, p, n, mean, mean - margin, mean + margin)
 
 
 def newey_west_variance(x: FloatArray, lags: int | None = None) -> float:
@@ -343,7 +343,7 @@ def regress(y: FloatArray, x: npt.NDArray[np.float64], *, robust_lags: int | Non
 #: MacKinnon (2010) response surfaces for the 1%, 5%, and 10% critical values, with a constant.
 _MACKINNON: dict[int, tuple[tuple[float, float, float, float], ...]] = {
     1: ((-3.43035, -6.5393, -16.786, -79.433), (-2.86154, -2.8903, -4.234, -40.040), (-2.56677, -1.5384, -2.809, 0.0)),
-    2: ((-3.89644, -10.9519, -22.527, 0.0), (-3.33613, -6.1101, -6.823, 0.0), (-3.04445, -4.2412, -2.720, 0.0)),
+    2: ((-3.89644, -10.9519, -33.527, 0.0), (-3.33613, -6.1101, -6.823, 0.0), (-3.04445, -4.2412, -2.720, 0.0)),
 }
 
 

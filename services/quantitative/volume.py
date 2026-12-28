@@ -78,7 +78,10 @@ def anchored_vwap(series: CandleSeries, anchor: int, deviations: float = 2.0) ->
 def _vwap_from(price: FloatArray, volume: FloatArray, starts: np.ndarray, deviations: float) -> VwapBands:
     first = int(np.argmax(starts))
     group = np.cumsum(starts)
-    pv, v, ppv = np.cumsum(price * volume), np.cumsum(volume), np.cumsum(price * price * volume)
+    # Measured from the first price, so that squaring large prices does not lose precision.
+    origin = float(price[0])
+    moved = price - origin
+    pv, v, ppv = np.cumsum(moved * volume), np.cumsum(volume), np.cumsum(moved * moved * volume)
     begin = np.flatnonzero(starts)
     base = begin[np.maximum(group - 1, 0)]
 
@@ -91,6 +94,7 @@ def _vwap_from(price: FloatArray, volume: FloatArray, starts: np.ndarray, deviat
         vwap = np.where(sum_v > 0, since_start(pv) / sum_v, np.nan)
         variance = np.where(sum_v > 0, since_start(ppv) / sum_v - vwap * vwap, np.nan)
     spread = deviations * np.sqrt(np.maximum(variance, 0.0))
+    vwap = vwap + origin
     vwap[:first] = np.nan
     return VwapBands(vwap, vwap + spread, vwap - spread)
 
