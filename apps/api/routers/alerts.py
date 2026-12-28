@@ -63,16 +63,19 @@ def _notification(record: NotificationRecord) -> dict[str, Any]:
 
 @router.get("/monitors/conditions")
 def conditions(caller: Reader) -> list[dict[str, Any]]:
+    """The conditions an alert can watch."""
     return [c.as_dict() for c in CONDITIONS.values()]
 
 
 @router.get("/monitors")
 def list_alerts(request: Request, caller: Reader) -> list[dict[str, Any]]:
+    """Your alerts."""
     return [_rule(r) for r in get_container(request).monitoring.list_rules(caller.user_id)]
 
 
 @router.post("/monitors")
 def create_alert(body: AlertRequest, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Create an alert."""
     rule = get_container(request).monitoring.create_rule(
         caller.user_id, body.instrument, body.condition_type, body.target, body.timeframe
     )
@@ -81,6 +84,7 @@ def create_alert(body: AlertRequest, request: Request, caller: Analyst) -> dict[
 
 @router.delete("/monitors/{rule_id}")
 def delete_alert(rule_id: str, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Delete an alert."""
     get_container(request).monitoring.delete_rule(caller.user_id, rule_id)
     return {"status": "deleted", "rule_id": rule_id}
 
@@ -99,12 +103,14 @@ def notifications(
     unread_only: bool = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[dict[str, Any]]:
+    """Your notifications, newest first."""
     rows = get_container(request).notifications.recent(caller.user_id, unread_only=unread_only, limit=limit)
     return [_notification(n) for n in rows]
 
 
 @router.get("/notifications/unread-count")
 def unread_count(request: Request, caller: Reader) -> dict[str, int]:
+    """How many notifications you have not read."""
     return {"unread": get_container(request).notifications.unread_count(caller.user_id)}
 
 

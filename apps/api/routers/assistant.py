@@ -86,6 +86,7 @@ def list_agents(request: Request, caller: Reader) -> dict[str, Any]:
 def list_runs(
     request: Request, caller: Reader, limit: Annotated[int, Query(ge=1, le=200)] = 50
 ) -> list[dict[str, Any]]:
+    """Your recent agent runs."""
     query = (
         select(AgentRunRecord)
         .where(AgentRunRecord.user_id == caller.user_id)
@@ -105,6 +106,7 @@ def list_runs(
 
 @router.get("/agents/runs/{run_id}")
 def get_run(run_id: str, request: Request, caller: Reader) -> dict[str, Any]:
+    """One agent run with its inputs and result."""
     with get_container(request).db.read_session() as db:
         row = db.get(AgentRunRecord, run_id)
         if row is None or row.user_id != caller.user_id:
@@ -114,11 +116,13 @@ def get_run(run_id: str, request: Request, caller: Reader) -> dict[str, Any]:
 
 @router.get("/agents/{agent_id}")
 def get_agent(agent_id: str, request: Request, caller: Reader) -> dict[str, Any]:
+    """One agent: what it does, what it needs, and its limits."""
     return get_spec(agent_id).as_dict()
 
 
 @router.post("/agents/run")
 def run_agents(body: RunManyBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Run several agents on one instrument."""
     container = get_container(request)
     work = _request(caller, body)
     with container.heavy_work():
@@ -129,6 +133,7 @@ def run_agents(body: RunManyBody, request: Request, caller: Analyst) -> dict[str
 
 @router.post("/agents/{agent_id}/run")
 def run_agent(agent_id: str, request: Request, caller: Analyst, body: RunBody | None = None) -> dict[str, Any]:
+    """Run one agent."""
     body = body or RunBody()
     container = get_container(request)
     spec = get_spec(agent_id)
@@ -160,6 +165,7 @@ def ask(body: AskBody, request: Request, caller: Analyst) -> dict[str, Any]:
 
 @router.get("/assistant/answers")
 def answers(request: Request, caller: Reader, limit: Annotated[int, Query(ge=1, le=100)] = 25) -> list[dict[str, Any]]:
+    """Your past assistant answers."""
     query = (
         select(AnalysisRecord)
         .where(AnalysisRecord.user_id == caller.user_id, AnalysisRecord.id.startswith("ask_", autoescape=True))
@@ -179,6 +185,7 @@ def answers(request: Request, caller: Reader, limit: Annotated[int, Query(ge=1, 
 
 @router.get("/assistant/answers/{session_id}")
 def answer(session_id: str, request: Request, caller: Reader) -> dict[str, Any]:
+    """One past assistant answer."""
     with get_container(request).db.read_session() as db:
         row = db.get(AnalysisRecord, session_id)
         if row is None or row.user_id != caller.user_id:
@@ -197,6 +204,7 @@ def ai_status(request: Request, caller: Reader) -> dict[str, Any]:
 
 @router.post("/agent/run")
 def agent_workflow(body: WorkflowBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Ask the assistant a question about one instrument."""
     container = get_container(request)
     question = f"Should I buy or sell {body.instrument}?"
     with container.heavy_work():
@@ -210,6 +218,7 @@ def agent_workflow(body: WorkflowBody, request: Request, caller: Analyst) -> dic
 
 @router.post("/agent/specialists")
 def specialists(body: WorkflowBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Run the agents used for a market analysis and return each result."""
     container = get_container(request)
     symbol = get_instrument(body.instrument).symbol
     work = AgentRequest(caller.user_id, symbol, Timeframe.parse(body.timeframe), 600)

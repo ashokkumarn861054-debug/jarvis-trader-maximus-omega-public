@@ -98,6 +98,7 @@ def register(body: Credentials, request: Request, response: Response) -> dict[st
 
 @router.post("/auth/login")
 def sign_in(body: Credentials, request: Request, response: Response) -> dict[str, Any]:
+    """Sign in. Sets the browser cookie, or returns a token when ``cookie`` is false."""
     user = get_container(request).accounts.sign_in(body.email, body.password, caller_address(request))
     return _session_response(request, response, user, body.cookie)
 
@@ -114,6 +115,7 @@ def sign_out(request: Request, response: Response, caller: Reader, everywhere: b
 
 @router.get("/auth/me")
 def me(caller: Reader) -> dict[str, Any]:
+    """Who is calling, and what they may do."""
     return {
         "user_id": caller.user_id,
         "email": caller.email,
@@ -142,6 +144,7 @@ def delete_account(body: PasswordConfirmation, request: Request, response: Respo
 
 @router.get("/permissions")
 def permissions(caller: Reader) -> dict[str, Any]:
+    """Every permission, the roles that hold it, and what your API keys may ask for."""
     return {
         "scopes": SCOPES,
         "roles": {name: sorted(scopes) for name, scopes in ROLES.items()},
@@ -152,6 +155,7 @@ def permissions(caller: Reader) -> dict[str, Any]:
 
 @router.get("/keys")
 def list_keys(request: Request, caller: Owner) -> list[dict[str, Any]]:
+    """Your API keys. The secret itself is never shown again."""
     return get_container(request).accounts.keys(caller.user_id)
 
 
@@ -163,17 +167,20 @@ def create_key(body: KeyRequest, request: Request, caller: Owner) -> dict[str, A
 
 @router.delete("/keys/{key_id}")
 def revoke_key(key_id: str, request: Request, caller: Owner) -> dict[str, Any]:
+    """Revoke one of your API keys at once."""
     get_container(request).accounts.revoke_key(caller.user_id, key_id)
     return {"status": "revoked", "key_id": key_id}
 
 
 @router.get("/preferences")
 def get_preferences(request: Request, caller: Reader) -> dict[str, Any]:
+    """Your settings."""
     return get_container(request).accounts.preferences(caller.user_id)
 
 
 @router.put("/preferences")
 def update_preferences(body: PreferenceChanges, request: Request, caller: Owner) -> dict[str, Any]:
+    """Change your settings."""
     changed = get_container(request).accounts.update_preferences(caller.user_id, body.model_dump())
     return {"status": "updated", **changed}
 
@@ -195,6 +202,7 @@ def export_history(request: Request, caller: Owner) -> dict[str, Any]:
 
 @router.get("/admin/users")
 def list_users(request: Request, caller: Admin) -> list[dict[str, Any]]:
+    """Every account on this server."""
     return get_container(request).accounts.users()
 
 

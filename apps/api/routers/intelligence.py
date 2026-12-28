@@ -45,6 +45,7 @@ class MarketBody(_Body):
 
 @router.post("/news/ingest")
 def add_news(body: NewsBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Add news items you collected yourself."""
     result = get_container(request).news.add(caller.user_id, body.items)
     _audit(request, "NEWS_ADDED", caller.user_id, {"added": result["added"]})
     return result
@@ -52,16 +53,19 @@ def add_news(body: NewsBody, request: Request, caller: Analyst) -> dict[str, Any
 
 @router.get("/news")
 def list_news(request: Request, caller: Reader) -> list[dict[str, Any]]:
+    """Your current news items."""
     return [{**row, "time": row["time"].isoformat()} for row in get_container(request).news.current(caller.user_id)]
 
 
 @router.get("/news/{instrument}")
 def news_for(instrument: str, request: Request, caller: Reader) -> dict[str, Any]:
+    """News that mentions one instrument."""
     return get_container(request).news.for_instrument(caller.user_id, get_instrument(instrument))
 
 
 @router.delete("/news/{event_id}")
 def remove_news(event_id: str, request: Request, caller: Analyst) -> dict[str, str]:
+    """Delete one of your news items."""
     get_container(request).news.remove(caller.user_id, event_id)
     return {"status": "deleted"}
 
@@ -87,6 +91,7 @@ def analyze_screenshot(
     instrument_override: Annotated[str | None, Query(max_length=40)] = None,
     timeframe_override: Annotated[str | None, Query(max_length=8)] = None,
 ) -> dict[str, Any]:
+    """Read a chart screenshot. The image is stored encrypted."""
     container = get_container(request)
     raw = _read(file, container.settings.max_upload_bytes)
     frame = Timeframe.parse(timeframe_override).value if timeframe_override else None
@@ -104,6 +109,7 @@ def analyze_screenshot(
 
 @router.post("/screenshots/annotate")
 def annotate_screenshot(request: Request, caller: Analyst, file: Annotated[UploadFile, File()]) -> Response:
+    """Return the picture with what was detected drawn on it."""
     container = get_container(request)
     raw = _read(file, container.settings.max_upload_bytes)
     with container.heavy_work():
@@ -113,17 +119,20 @@ def annotate_screenshot(request: Request, caller: Analyst, file: Annotated[Uploa
 
 @router.get("/screenshots")
 def list_screenshots(request: Request, caller: Reader) -> list[dict[str, Any]]:
+    """Your stored screenshots."""
     return get_container(request).screenshots.list(caller.user_id)
 
 
 @router.get("/screenshots/{screenshot_id}/image")
 def screenshot_image(screenshot_id: str, request: Request, caller: Reader) -> Response:
+    """One of your stored screenshots."""
     raw, mime = get_container(request).screenshots.image(caller.user_id, screenshot_id)
     return Response(content=raw, media_type=mime, headers={"Cache-Control": "no-store"})
 
 
 @router.delete("/screenshots/{screenshot_id}")
 def remove_screenshot(screenshot_id: str, request: Request, caller: Analyst) -> dict[str, str]:
+    """Delete one of your screenshots and its stored image."""
     get_container(request).screenshots.remove(caller.user_id, screenshot_id)
     _audit(request, "SCREENSHOT_DELETED", caller.user_id, {"screenshot_id": screenshot_id})
     return {"status": "deleted"}
@@ -155,6 +164,7 @@ def _run(request: Request, caller: Principal, body: MarketBody, agents: list[str
 
 @router.post("/analysis/market")
 def market_analysis(body: MarketBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Ask for an analysis of one instrument."""
     return _ask(request, caller, body)
 
 
@@ -170,6 +180,7 @@ _LAYERS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 @router.post("/intelligence/layered")
 def layered(body: MarketBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """The market-analysis agents grouped by layer, with the conclusion."""
     symbol = get_instrument(body.instrument).symbol
     wanted = agents_for("market_analysis", symbol)
     results = {r["agent_id"]: r for r in _run(request, caller, body, wanted)}
@@ -179,11 +190,13 @@ def layered(body: MarketBody, request: Request, caller: Analyst) -> dict[str, An
 
 @router.post("/quant/ml-regime")
 def ml_regime(body: MarketBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Run the two market-regime agents."""
     return {"results": _run(request, caller, body, ["regime_detection", "random_forest_model"])}
 
 
 @router.post("/quant/advanced")
 def advanced(body: MarketBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Run the statistics and simulation agents."""
     agents = ["multi_timeframe", "statistical_analysis", "regression", "time_series", "mean_reversion_research",
               "monte_carlo", "regime_detection"]  # fmt: skip
     return {"results": _run(request, caller, body, agents)}
@@ -191,6 +204,7 @@ def advanced(body: MarketBody, request: Request, caller: Analyst) -> dict[str, A
 
 @router.get("/analyses")
 def analyses(request: Request, caller: Reader, limit: Annotated[int, Query(ge=1, le=100)] = 25) -> list[dict[str, Any]]:
+    """Your recent analyses."""
     query = (
         select(AnalysisRecord)
         .where(AnalysisRecord.user_id == caller.user_id)

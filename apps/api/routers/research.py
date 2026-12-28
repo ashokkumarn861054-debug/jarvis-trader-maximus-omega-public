@@ -156,6 +156,7 @@ def rule_language(caller: Reader) -> list[dict[str, Any]]:
 
 @router.post("/strategies/compare")
 def compare_strategies(body: CompareBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Back-test every strategy on the same bars and costs."""
     container = get_container(request)
     with container.heavy_work():
         return container.lab.compare(
@@ -183,6 +184,7 @@ def robustness(body: BacktestBody, request: Request, caller: Analyst) -> dict[st
 
 @router.post("/research/portfolio-backtest")
 def portfolio_backtest(body: PortfolioBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Back-test a weighting method over several instruments."""
     container = get_container(request)
     with container.heavy_work():
         return container.lab.portfolio(
@@ -194,6 +196,7 @@ def portfolio_backtest(body: PortfolioBody, request: Request, caller: Analyst) -
 
 @router.post("/research/pair-backtest")
 def pair_backtest(body: PairBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Back-test trading the spread between two instruments."""
     container = get_container(request)
     with container.heavy_work():
         return container.lab.pair(
@@ -261,11 +264,13 @@ def fundamentals(body: FundamentalsBody, request: Request, caller: Analyst) -> d
 def experiments(
     request: Request, caller: Reader, kind: str | None = None, limit: Annotated[int, Query(ge=1, le=200)] = 50
 ) -> list[dict[str, Any]]:
+    """Your saved back-tests and studies."""
     return get_container(request).lab.experiments(caller.user_id, limit=limit, kind=kind)
 
 
 @router.get("/research/experiments/{experiment_id}")
 def experiment(experiment_id: str, request: Request, caller: Reader) -> dict[str, Any]:
+    """One saved back-test or study."""
     return get_container(request).lab.experiment(caller.user_id, experiment_id)
 
 
@@ -279,6 +284,7 @@ def repeat_experiment(experiment_id: str, request: Request, caller: Analyst) -> 
 
 @router.get("/strategies/versions")
 def strategy_versions(request: Request, caller: Reader) -> list[dict[str, Any]]:
+    """Your saved strategy versions and their stage."""
     return get_container(request).lab.versions(caller.user_id)
 
 
@@ -292,4 +298,5 @@ def save_strategy(body: VersionBody, request: Request, caller: Analyst) -> dict[
 
 @router.put("/strategies/versions/{version_id}/stage")
 def set_strategy_stage(version_id: str, body: StageBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Move a strategy version to another stage, with a note of the evidence."""
     return get_container(request).lab.set_stage(caller.user_id, version_id, body.stage, body.experiment_id)

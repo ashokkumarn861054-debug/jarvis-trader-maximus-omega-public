@@ -46,6 +46,7 @@ def instruments(
     category: MarketCategory | None = None,
     limit: Annotated[int, Query(ge=1, le=1_000)] = 500,
 ) -> list[dict[str, Any]]:
+    """Search the instrument list, with what the platform can do for each in your region."""
     region = get_container(request).settings.jurisdiction
     return [
         {**item.as_dict(), "platform_support": effective_support(item, region).value}
@@ -167,6 +168,7 @@ def technical(
 
 @router.get("/markets/timeframes")
 def timeframes(caller: Reader) -> list[dict[str, Any]]:
+    """Bar lengths."""
     return [{"id": t.value, "seconds": t.seconds, "intraday": t.is_intraday} for t in Timeframe]
 
 
@@ -189,6 +191,7 @@ def backfill(body: BackfillRequest, request: Request, caller: Analyst) -> dict[s
 
 @router.get("/data/datasets")
 def datasets(request: Request, caller: Reader) -> list[dict[str, Any]]:
+    """Price files you have imported."""
     return get_container(request).price_files.list_datasets(caller.user_id)
 
 
@@ -223,6 +226,7 @@ async def import_prices(
 
 @router.delete("/data/datasets/{dataset_id}")
 def forget_dataset(dataset_id: str, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Remove one of your imported price files."""
     get_container(request).price_files.forget(caller.user_id, dataset_id)
     return {"status": "removed", "dataset_id": dataset_id}
 

@@ -61,6 +61,7 @@ class NoteRequest(_Body):
 
 @router.get("/account")
 def account(request: Request, caller: Reader) -> dict[str, Any]:
+    """Your paper account."""
     return get_container(request).paper.ensure_account(caller.user_id)
 
 
@@ -85,6 +86,7 @@ def list_orders(
     status: Annotated[str | None, Query(max_length=20)] = None,
     limit: Annotated[int, Query(ge=1, le=1_000)] = 100,
 ) -> list[dict[str, Any]]:
+    """Your paper orders."""
     return get_container(request).paper.reports.orders(caller.user_id, status=status, limit=limit)
 
 
@@ -113,17 +115,20 @@ def evaluate_triggers(request: Request, caller: Trader) -> dict[str, Any]:
 
 @router.post("/orders/{order_id}/close")
 def close_position(order_id: str, request: Request, caller: Trader, body: CloseRequest | None = None) -> dict[str, Any]:
+    """Close a paper position, all of it unless a quantity is given."""
     quantity = body.quantity if body is not None else None
     return get_container(request).paper.close_position(caller.user_id, order_id, quantity)
 
 
 @router.post("/orders/{order_id}/partial-close")
 def close_part(order_id: str, body: PartialCloseRequest, request: Request, caller: Trader) -> dict[str, Any]:
+    """Close some lots of a paper position."""
     return get_container(request).paper.close_position(caller.user_id, order_id, body.close_lots)
 
 
 @router.post("/orders/{order_id}/cancel")
 def cancel_order(order_id: str, request: Request, caller: Trader) -> dict[str, Any]:
+    """Cancel a paper order that has not filled."""
     return get_container(request).paper.cancel_order(caller.user_id, order_id)
 
 
@@ -151,21 +156,25 @@ def release_hold(order_id: str, request: Request, caller: Trader) -> dict[str, A
 
 @router.get("/orders/{order_id}/fills")
 def fills(order_id: str, request: Request, caller: Reader) -> list[dict[str, Any]]:
+    """The fills behind one order."""
     return get_container(request).paper.reports.fills(caller.user_id, order_id)
 
 
 @router.post("/orders/{order_id}/journal")
 def add_order_note(order_id: str, body: NoteRequest, request: Request, caller: Trader) -> dict[str, Any]:
+    """Add a journal note to an order."""
     return get_container(request).paper.reports.add_note(caller.user_id, body.note, order_id)
 
 
 @router.get("/journal")
 def journal(request: Request, caller: Reader, limit: Annotated[int, Query(ge=1, le=500)] = 100) -> list[dict[str, Any]]:
+    """Your journal notes."""
     return get_container(request).paper.reports.notes(caller.user_id, limit)
 
 
 @router.post("/journal")
 def add_note(body: NoteRequest, request: Request, caller: Trader) -> dict[str, Any]:
+    """Add a journal note."""
     return get_container(request).paper.reports.add_note(caller.user_id, body.note, body.order_id)
 
 
@@ -177,6 +186,7 @@ def portfolio(request: Request, caller: Reader) -> dict[str, Any]:
 
 @router.get("/analytics")
 def analytics(request: Request, caller: Reader) -> dict[str, Any]:
+    """Results of your closed paper trades."""
     return get_container(request).paper.reports.analytics(caller.user_id)
 
 

@@ -83,6 +83,7 @@ def providers(request: Request, caller: Reader) -> dict[str, Any]:
 
 @router.get("/providers/diagnostics")
 def provider_diagnostics(request: Request, caller: Reader) -> dict[str, Any]:
+    """Price sources and the paper broker in one list, each with its state."""
     container = get_container(request)
     entries = [
         {
