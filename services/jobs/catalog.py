@@ -14,6 +14,7 @@ from infrastructure.database.models import (
     AgentRunRecord,
     AIUsageRecord,
     AnalysisRecord,
+    NewsEventRecord,
     NotificationRecord,
     ScreenshotRecord,
 )
@@ -52,6 +53,7 @@ def purge_expired(db: DatabaseManager, storage_dir: Path, days: int, now: dateti
         session.execute(delete(AnalysisRecord).where(AnalysisRecord.created_at < cutoff))
         session.execute(delete(AgentRunRecord).where(AgentRunRecord.created_at < cutoff))
         session.execute(delete(AIUsageRecord).where(AIUsageRecord.created_at < cutoff))
+        session.execute(delete(NewsEventRecord).where(NewsEventRecord.event_time < cutoff))
         session.execute(
             delete(NotificationRecord).where(
                 NotificationRecord.created_at < cutoff, NotificationRecord.is_read.is_(True)

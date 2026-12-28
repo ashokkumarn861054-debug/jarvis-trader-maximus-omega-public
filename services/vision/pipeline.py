@@ -1,4 +1,4 @@
-"""OpenCV + Pillow multimodal vision pipeline for trading chart screenshots."""
+"""Chart screenshots: checked, stored encrypted, and described. A picture is never treated as price data."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from core.contracts.schemas import ImageQualityReport, VisualChartElements
 from core.exceptions import ImageValidationError
@@ -18,6 +18,9 @@ from core.security.crypto import (
     sha256_bytes,
 )
 from core.security.guards import detect_mime_from_magic, safe_join_path
+
+# A small file can declare a huge picture, so the size is checked before any pixel is decoded.
+MAX_PIXELS = 25_000_000
 
 
 class VisionPipeline:
@@ -43,14 +46,21 @@ class VisionPipeline:
         digest = sha256_bytes(raw_bytes)
 
         try:
-            with Image.open(io.BytesIO(raw_bytes)) as pil_img:
-                pil_img.verify()
+            with Image.open(io.BytesIO(raw_bytes)) as probe:
+                declared_width, declared_height = probe.size
+                if declared_width * declared_height > MAX_PIXELS:
+                    raise ImageValidationError(
+                        f"The picture is {declared_width}x{declared_height}. At most {MAX_PIXELS:,} pixels are read."
+                    )
+                probe.verify()
 
-            with Image.open(io.BytesIO(raw_bytes)) as pil_img2:
-                rgb = np.array(pil_img2.convert("RGB"))
+            with Image.open(io.BytesIO(raw_bytes)) as picture:
+                rgb = np.array(ImageOps.exif_transpose(picture).convert("RGB"))
 
+        except ImageValidationError:
+            raise
         except Exception as exc:
-            raise ImageValidationError(f"Malformed or corrupted image payload: {exc}") from exc
+            raise ImageValidationError("The picture is damaged and cannot be read.") from exc
 
         height, width = rgb.shape[:2]
 

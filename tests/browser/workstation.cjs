@@ -167,7 +167,7 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
 
   await step("an agent can be opened and run, and shows its figures", async () => {
     await go("#/agents");
-    check((await page.locator("main").innerText()).includes("129 of 129 agents"), "the list of agents is not complete");
+    check((await page.locator("main").innerText()).includes("130 of 130 agents"), "the list of agents is not complete");
     await page.getByLabel("Search agents").fill("trend");
     await page.locator("tbody tr", { has: page.locator("strong", { hasText: /^Trend$/ }) }).getByRole("button", { name: "Details and run" }).click();
     await page.locator("dialog").getByRole("button", { name: "Run on the chosen instrument" }).click();
@@ -185,6 +185,44 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
     const answer = await page.locator(".talk").innerText();
     check(answer.includes("RELIANCE.NS") && answer.includes("Nothing has been placed") || answer.includes("No order suggested"), answer.slice(0, 400));
     check(await positions() === before, "asking a question changed the paper account");
+  });
+
+  await step("news can be entered and is weighed for its instrument", async () => {
+    await go("#/news/RELIANCE.NS");
+    const form = card("Add");
+    await form.getByLabel("Headline or event").fill("Reliance reports record profit <img src=x onerror=alert(1)>");
+    await form.getByLabel("Source").fill("a newspaper");
+    await form.getByLabel("About").fill("RELIANCE");
+    await form.getByRole("button", { name: "Add" }).click();
+    await card("For one instrument").getByText("Good").first().waitFor();
+    check((await card("Entered").innerText()).includes("<img src=x"), "the headline was not shown as text");
+  });
+
+  await step("a chart picture is read and gives no buy or sell view", async () => {
+    await go("#/screenshot");
+    const picture = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 900;
+      canvas.height = 500;
+      const paint = canvas.getContext("2d");
+      paint.fillStyle = "#fff";
+      paint.fillRect(0, 0, 900, 500);
+      paint.fillStyle = "#000";
+      paint.font = "32px sans-serif";
+      paint.fillText("RELIANCE 1D", 20, 40);
+      for (let i = 0; i < 20; i += 1) {
+        paint.fillStyle = i % 3 ? "#0a5" : "#c22";
+        paint.fillRect(60 + i * 35, 200 + (i * 7) % 90, 18, 110);
+      }
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await page.locator("input[type=file]").setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: Buffer.from(picture, "base64") });
+    await page.getByRole("button", { name: "Read picture" }).click();
+    await card("What the picture shows").getByRole("link", { name: "Analyse RELIANCE.NS with market data" }).waitFor({ timeout: 60000 });
+    const shown = await card("What the picture shows").innerText();
+    check(!/\bbuy\b|\bsell\b/i.test(shown.replace("no buy or sell view", "")), `a direction was given: ${shown.slice(0, 300)}`);
+    await page.getByRole("button", { name: "Draw what was found" }).click();
+    await page.locator("img[alt^='The chart']").waitFor();
   });
 
   await step("no page scrolls sideways on a phone, and the menu opens", async () => {

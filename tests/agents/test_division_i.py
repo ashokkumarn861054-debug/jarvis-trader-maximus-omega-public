@@ -40,7 +40,7 @@ def test_orchestration_counts_the_agents_that_failed() -> None:
     out = run("agent_orchestration", system(agent_runs=runs), None)
     assert out.data["failing"] == {"volume": 1}
     assert out.data["slowest"][0]["agent_id"] == "volume"
-    assert out.data["registered"] == 129
+    assert out.data["registered"] == 130
 
 
 def daily_until_yesterday(moves: np.ndarray) -> FakeData:

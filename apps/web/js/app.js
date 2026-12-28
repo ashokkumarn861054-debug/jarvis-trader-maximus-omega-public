@@ -20,7 +20,7 @@ const icon = (name) => s("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" },
 
 const PAGES = [
   ["Trade", [["dashboard", "Dashboard"], ["markets", "Markets"], ["trade", "Paper trading"], ["risk", "Risk"]]],
-  ["Research", [["lab", "Strategy lab"], ["agents", "Agents"], ["assistant", "Assistant"]]],
+  ["Research", [["lab", "Strategy lab"], ["agents", "Agents"], ["assistant", "Assistant"], ["news", "News"], ["screenshot", "Screenshot"]]],
   ["Manage", [["alerts", "Alerts"], ["system", "System"], ["settings", "Settings"]]],
 ];
 const KNOWN = new Map(PAGES.flatMap(([, items]) => items));

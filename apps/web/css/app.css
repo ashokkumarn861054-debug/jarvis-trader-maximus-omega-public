@@ -227,8 +227,8 @@ button, .button {
   background: var(--surface); border: 1px solid var(--border-strong); border-radius: 7px; font-weight: 600; text-decoration: none; color: var(--ink);
 }
 button:hover:not(:disabled), .button:hover { background: var(--surface-2); }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-button.primary:hover:not(:disabled) { filter: brightness(1.07); background: var(--accent); }
+button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.primary:hover:not(:disabled), .button.primary:hover { filter: brightness(1.07); background: var(--accent); }
 button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 button.danger:hover:not(:disabled) { filter: brightness(1.07); background: var(--bad); }
 button.quiet { background: transparent; border-color: transparent; color: var(--accent); }

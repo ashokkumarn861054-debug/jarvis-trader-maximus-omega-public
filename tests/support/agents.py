@@ -125,6 +125,7 @@ class FakeData:
         self.repeated: dict[str, Any] = {}
         self.forecast_rows: list[dict[str, Any]] = []
         self.parts: dict[str, Any] = {}
+        self.news_summary: dict[str, Any] = {"news": [], "events": [], "score": None, "high_impact_soon": False}
 
     def add(self, *series: CandleSeries) -> FakeData:
         self.series.update({(s.symbol, s.timeframe): s for s in series})
@@ -140,6 +141,9 @@ class FakeData:
         }  # fmt: skip
         self.quotes[symbol] = MarketQuote(**fields)
         return self
+
+    def news(self, symbol: str) -> dict[str, Any]:
+        return self.news_summary
 
     def bars(self, symbol: str, timeframe: Timeframe, count: int) -> CandleSeries:
         found = self.series.get((symbol, timeframe))

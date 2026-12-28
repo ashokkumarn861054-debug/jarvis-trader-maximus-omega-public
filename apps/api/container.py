@@ -31,11 +31,13 @@ from services.market_data.service import MarketDataService
 from services.market_data.streaming import PriceStream
 from services.monitoring.monitor import MonitoringService
 from services.monitoring.notifications import NotificationCenter
+from services.news.service import NewsService
 from services.research.forecasts import ForecastBook
 from services.research.lab import StrategyLab
 from services.risk.authority import IndependentRiskAuthority
 from services.risk.dashboard import RiskDashboard
 from services.risk.policy import RiskPolicy
+from services.vision.screenshots import ScreenshotService
 
 log = get_logger(__name__)
 
@@ -73,6 +75,10 @@ class AppContainer:
         self.risk_dashboard = RiskDashboard(self.market_data, self.paper)
         self.monitoring = MonitoringService(self.db, self.market_data, clock=clock)
         self.notifications = NotificationCenter(self.db)
+        self.news = NewsService(self.db, clock)
+        self.screenshots = ScreenshotService(
+            self.db, settings.storage_dir, settings.encryption_key, settings.max_upload_bytes, clock
+        )
         self.lab = StrategyLab(self.db, self.market_data, clock=clock)
         self.price_files = PriceFiles(self.db, self.market_data, clock)
         self.price_stream = PriceStream(self.market_data)
@@ -101,7 +107,7 @@ class AppContainer:
             settings=settings, db=self.db, market_data=self.market_data, paper=self.paper, lab=self.lab,
             monitoring=self.monitoring, notifications=self.notifications, accounts=self.accounts, leases=self.leases,
             live_boundary=self.live_boundary, forecasts=self.forecasts, health=self.health,
-            last_audit=lambda: self.last_audit, ai_status=self.ai.status, clock=clock,
+            last_audit=lambda: self.last_audit, ai_status=self.ai.status, clock=clock, news=self.news,
         )  # fmt: skip
         self.agent_runner = AgentRunner()
         self.supervisor = Supervisor(self.agent_runner, self.ai)

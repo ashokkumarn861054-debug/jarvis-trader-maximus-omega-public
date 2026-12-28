@@ -7,6 +7,7 @@ import math
 import numpy as np
 import pytest
 
+from core.exceptions import NoMarketDataError
 from services.agents.framework import NeedsInput, NotApplicable
 from services.quantitative.derivatives import black_scholes
 from tests.support.agents import NOW, FakeData, path, prices, ramp, run, walk
@@ -134,3 +135,20 @@ def test_intermarket_relationships_finds_the_market_that_moves_with_it() -> None
     out = run("intermarket_relationships", data)
     assert out.data["strongest"] == "US shares"
     assert next(r for r in out.data["links"] if r["symbol"] == "SPY")["significant"] is True
+
+
+def test_news_and_events_warns_before_a_large_item_and_gives_a_tone() -> None:
+    data = FakeData()
+    data.news_summary = {
+        "news": [{"title": "Record profit"}, {"title": "Upgrade"}],
+        "events": [{"title": "Quarterly results"}],
+        "score": 0.8,
+        "high_impact_soon": True,
+    }
+    out = run("news_and_events", data)
+    assert out.stance == pytest.approx(0.48)
+    assert 0 < out.confidence <= 0.35
+    assert any("within a day" in w for w in out.warnings)
+    assert out.data["events"] == ["Quarterly results"]
+    with pytest.raises(NoMarketDataError, match="No news"):
+        run("news_and_events", FakeData())

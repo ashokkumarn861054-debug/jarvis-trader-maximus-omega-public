@@ -21,7 +21,7 @@ class TaskKind:
 _ANALYSIS = (
     "trend", "market_structure", "support_resistance", "momentum", "volatility", "volume", "multi_timeframe",
     "regime_detection", "indicator_confluence", "technical_signal_validation", "intermarket_relationships",
-    "statistical_analysis", "anomaly_detection",
+    "statistical_analysis", "anomaly_detection", "news_and_events",
 )  # fmt: skip
 
 TASKS: tuple[TaskKind, ...] = (

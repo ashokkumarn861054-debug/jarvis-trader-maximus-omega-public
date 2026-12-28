@@ -35,8 +35,10 @@ from services.execution.live_boundary import LiveExecutionBoundary, readiness_su
 from services.execution.paper import PaperTradingEngine
 from services.jobs.leases import JobLeases
 from services.market_data.service import MAX_BARS, MarketDataService
+from services.markets.instruments import get_instrument
 from services.monitoring.monitor import MonitoringService
 from services.monitoring.notifications import NotificationCenter
+from services.news.service import NewsService
 from services.research.forecasts import ForecastBook
 from services.research.lab import StrategyLab
 from services.risk.analytics import Holding
@@ -98,6 +100,7 @@ class AgentPlatform:
     forecasts: ForecastBook
     health: Callable[[], dict[str, Any]]
     last_audit: Callable[[], Any]
+    news: NewsService
     ai_status: Callable[[], dict[str, Any]]
     clock: Callable[[], datetime]
 
@@ -223,6 +226,11 @@ class PlatformData:
     def forecasts(self) -> list[dict[str, Any]]:
         book = self.platform.forecasts
         return list(self.memo.get("forecasts", lambda: book.rows(self.caller.user_id)))
+
+    def news(self, symbol: str) -> dict[str, Any]:
+        book = self.platform.news
+        item = get_instrument(symbol)
+        return dict(self.memo.get(("news", item.symbol), lambda: book.for_instrument(self.caller.user_id, item)))
 
     # The application ----------------------------------------------------------------------------------------
 

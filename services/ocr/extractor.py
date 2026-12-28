@@ -1,44 +1,19 @@
-"""Tesseract OCR adapter with structured chart metadata extraction and prompt-injection defense."""
+"""Reads the labels of a chart screenshot with Tesseract. Text from a picture is data, never an instruction."""
 
 from __future__ import annotations
 
+import logging
 import re
 
 import cv2
 import numpy as np
 import pytesseract
 
-from core.contracts.schemas import MarketClass, OCRExtractionResult
+from core.contracts.schemas import OCRExtractionResult
 from core.security.guards import sanitize_untrusted_text
+from services.agents.planner import find_instrument
 
-KNOWN_INSTRUMENTS: dict[str, MarketClass] = {
-    "EURUSD": MarketClass.FOREX,
-    "GBPUSD": MarketClass.FOREX,
-    "USDJPY": MarketClass.FOREX,
-    "AUDUSD": MarketClass.FOREX,
-    "USDCAD": MarketClass.FOREX,
-    "USDCHF": MarketClass.FOREX,
-    "EURGBP": MarketClass.FOREX,
-    "NZDUSD": MarketClass.FOREX,
-    "EURJPY": MarketClass.FOREX,
-    "GBPJPY": MarketClass.FOREX,
-    "XAUUSD": MarketClass.COMMODITIES,
-    "XAGUSD": MarketClass.COMMODITIES,
-    "WTICOUSD": MarketClass.COMMODITIES,
-    "BTCUSD": MarketClass.CRYPTO,
-    "ETHUSD": MarketClass.CRYPTO,
-    "BTCUSDT": MarketClass.CRYPTO,
-    "ETHUSDT": MarketClass.CRYPTO,
-    "SPX": MarketClass.INDICES,
-    "US500": MarketClass.INDICES,
-    "NAS100": MarketClass.INDICES,
-    "SPY": MarketClass.ETFS,
-    "QQQ": MarketClass.ETFS,
-    "AAPL": MarketClass.STOCKS,
-    "MSFT": MarketClass.STOCKS,
-    "NVDA": MarketClass.STOCKS,
-    "TSLA": MarketClass.STOCKS,
-}
+log = logging.getLogger(__name__)
 
 TIMEFRAME_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(1m|M1|1\s*min)\b", re.IGNORECASE), "M1"),
@@ -115,26 +90,28 @@ class ChartOCRExtractor:
         header_prep = self._prepare_for_ocr(bgr[0 : max(40, int(h * 0.22)), 0:w])
         price_axis_prep = self._prepare_for_ocr(bgr[0:h, int(w * 0.80) : w])
 
+        status = "read"
         try:
-            header_text = pytesseract.image_to_string(header_prep, config="--psm 6")
-            full_text = pytesseract.image_to_string(full_prep, config="--psm 6")
-            axis_text = pytesseract.image_to_string(price_axis_prep, config="--psm 6")
-        except Exception:
-            header_text, full_text, axis_text = "", "", ""
+            header_text = pytesseract.image_to_string(header_prep, config="--psm 6", timeout=20)
+            full_text = pytesseract.image_to_string(full_prep, config="--psm 6", timeout=20)
+            axis_text = pytesseract.image_to_string(price_axis_prep, config="--psm 6", timeout=20)
+        except pytesseract.TesseractNotFoundError:
+            header_text, full_text, axis_text, status = "", "", "", "unavailable"
+        except Exception as exc:
+            log.warning("ocr_failed", extra={"error": type(exc).__name__})
+            header_text, full_text, axis_text, status = "", "", "", "failed"
 
         raw_combined = "\n".join(part.strip() for part in (header_text, full_text) if part.strip())
         sanitized, inj_detected, inj_patterns = sanitize_untrusted_text(raw_combined)
 
-        # Normalize slash pairs like EUR/USD -> EURUSD
-        compact_upper = re.sub(r"[/\-_]", "", sanitized.upper())
-
-        detected_instrument: str | None = None
-        instrument_conf = 0.0
-        for symbol in KNOWN_INSTRUMENTS:
-            if re.search(rf"\b{re.escape(symbol)}\b", compact_upper):
-                detected_instrument = symbol
-                instrument_conf = 0.85 if symbol in re.sub(r"[/\-_]", "", header_text.upper()) else 0.70
-                break
+        # EUR/USD and EUR-USD are written as EURUSD before looking the name up.
+        header = re.sub(r"(?<=[A-Za-z])[/\-_](?=[A-Za-z])", "", sanitize_untrusted_text(header_text)[0])
+        everything = re.sub(r"(?<=[A-Za-z])[/\-_](?=[A-Za-z])", "", sanitized)
+        detected_instrument = find_instrument(header)
+        instrument_conf = 0.8 if detected_instrument else 0.0
+        if detected_instrument is None:
+            detected_instrument = find_instrument(everything)
+            instrument_conf = 0.5 if detected_instrument else 0.0
 
         detected_tf: str | None = None
         tf_conf = 0.0
@@ -179,6 +156,7 @@ class ChartOCRExtractor:
         price_ticks = sorted(price_ticks)[:20]
 
         return OCRExtractionResult(
+            status=status,
             raw_text=raw_combined[:4000],
             sanitized_text=sanitized[:4000],
             prompt_injection_detected=inj_detected,
@@ -193,8 +171,3 @@ class ChartOCRExtractor:
             extracted_annotations=sorted(set(found_annotations)),
         )
 
-
-def infer_market_class(instrument: str | None) -> MarketClass:
-    if not instrument:
-        return MarketClass.UNKNOWN
-    return KNOWN_INSTRUMENTS.get(instrument.upper(), MarketClass.UNKNOWN)

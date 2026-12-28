@@ -21,7 +21,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from apps.api.container import AppContainer
 from apps.api.errors import install_error_handlers
 from apps.api.middleware import RequestContextMiddleware, parse_networks
-from apps.api.routers import accounts, alerts, assistant, markets, paper, research, risk, system
+from apps.api.routers import accounts, alerts, assistant, intelligence, markets, paper, research, risk, system
 from core.configuration.envfile import environment
 from core.configuration.settings import Settings
 from core.observability import configure_logging, get_logger
@@ -29,7 +29,7 @@ from core.observability import configure_logging, get_logger
 log = get_logger(__name__)
 
 WEB_ROOT = Path(__file__).resolve().parents[1] / "web"
-ROUTERS = (system, accounts, markets, paper, risk, alerts, research, assistant)
+ROUTERS = (system, accounts, markets, paper, risk, alerts, research, assistant, intelligence)
 
 
 class _WebFiles(StaticFiles):

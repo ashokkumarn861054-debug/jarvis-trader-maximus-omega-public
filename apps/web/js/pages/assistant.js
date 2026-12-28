@@ -70,7 +70,7 @@ function answerView(answer, ctx) {
     h("p", { class: "small muted" }, `Written by ${answer.answer_by === "rules" ? "fixed rules from the agent results" : answer.answer_by}. ${answer.disclaimer || ""}`));
 }
 
-export async function page(root, _params, ctx) {
+export async function page(root, params, ctx) {
   const talk = h("div", { class: "talk", "aria-live": "polite" });
   const history = h("div");
   const model = h("div");
@@ -79,6 +79,7 @@ export async function page(root, _params, ctx) {
 
   const question = h("textarea", { required: true, minlength: "3", maxlength: "2000", rows: "3", placeholder: "For example: Should I buy Reliance?", "aria-label": "Your question" });
   const instrument = input({ type: "text", maxlength: "40", autocomplete: "off", placeholder: "Optional, e.g. RELIANCE.NS" });
+  if (params[0]) instrument.value = params[0];
   const frame = select(FRAMES, "D1");
   const [practiceNode, practice] = check("Use practice (simulated) prices", false);
   practiceNode.hidden = !options.simulation_enabled;

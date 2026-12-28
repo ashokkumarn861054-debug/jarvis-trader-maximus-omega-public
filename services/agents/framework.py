@@ -41,6 +41,7 @@ class Need(StrEnum):
     EXPERIMENTS = "experiments"
     FORECASTS = "forecasts"
     SYSTEM = "system"
+    NEWS = "news"
 
 
 class Permission(StrEnum):
@@ -64,6 +65,7 @@ PERMISSION_FOR = {
     Need.EXPERIMENTS: Permission.READ_RESEARCH,
     Need.FORECASTS: Permission.READ_RESEARCH,
     Need.SYSTEM: Permission.READ_SYSTEM,
+    Need.NEWS: Permission.READ_RESEARCH,
 }
 
 
@@ -246,6 +248,7 @@ class AgentData(Protocol):
     def repeat_experiment(self, run_id: str) -> dict[str, Any]: ...
     def forecasts(self) -> list[dict[str, Any]]: ...
     def system(self, part: str) -> Any: ...
+    def news(self, symbol: str) -> dict[str, Any]: ...
 
 
 #: What stands for "the market" when an instrument is compared with it.
@@ -477,6 +480,11 @@ class AgentContext:
     def system(self, part: str) -> Any:
         self._declared(Need.SYSTEM)
         return self._data.system(part)
+
+    def news(self) -> dict[str, Any]:
+        """News and events entered about the asked instrument."""
+        self._declared(Need.NEWS)
+        return self._data.news(self.instrument.symbol)
 
 
 @dataclass(frozen=True)

@@ -118,6 +118,11 @@ const KINDS = {
   forecast: ["forecast", "Forecast"],
   account: ["account", "Your account"],
   risk: ["warn", "Risk warning"],
+  verified_fact: ["fact", "Market data"],
+  model_output: ["model", "Model output"],
+  risk_warning: ["warn", "Risk warning"],
+  account_state: ["account", "Your account"],
+  proxy_estimate: ["calculated", "Proxy estimate"],
 };
 export function evidence(kind) {
   const [style, text] = KINDS[kind] || ["plain", words(kind)];
