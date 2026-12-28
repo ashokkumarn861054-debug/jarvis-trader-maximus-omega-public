@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
@@ -60,7 +60,7 @@ def instrument_details(symbol: str, request: Request, caller: Reader) -> dict[st
     item = container.market_data.resolve(symbol)
     return {
         **item.as_dict(),
-        "calendar": item.calendar.describe(datetime.now(UTC)),
+        "calendar": item.calendar.describe(container.clock()),
         "eligibility": assess(item, container.settings.jurisdiction),
         "stored_history": container.market_data.stored_coverage(item.symbol),
     }

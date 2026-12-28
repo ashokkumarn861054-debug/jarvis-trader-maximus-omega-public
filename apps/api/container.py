@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
@@ -38,12 +38,22 @@ log = get_logger(__name__)
 class AppContainer:
     """Every service of one running application. Tests build it with their own market data."""
 
-    def __init__(self, settings: Settings, *, market_data: MarketDataService | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        market_data: MarketDataService | Callable[[DatabaseManager], MarketDataService] | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
         self.settings = settings
-        self.started_at = datetime.now(UTC)
+        self.clock = clock
+        self.started_at = clock()
         self.db = DatabaseManager(settings.database_url, audit_secret=settings.secret_key)
         self.rate_limiter = SlidingWindowRateLimiter(settings.rate_limit_per_minute)
-        self.market_data = market_data or MarketDataService.from_settings(settings, self.db)
+        if market_data is None:
+            self.market_data = MarketDataService.from_settings(settings, self.db)
+        else:
+            self.market_data = market_data if isinstance(market_data, MarketDataService) else market_data(self.db)
         policy = RiskPolicy.from_json(settings.risk_policy_json) if settings.risk_policy_json.strip() else RiskPolicy()
         self.risk_authority = IndependentRiskAuthority(policy, jurisdiction=settings.jurisdiction)
         self.paper = PaperTradingEngine(
@@ -52,16 +62,17 @@ class AppContainer:
             self.risk_authority,
             currency=settings.paper_account_currency,
             starting_balance=settings.paper_starting_balance,
+            clock=clock,
         )
-        self.accounts = AccountService(self.db, settings)
+        self.accounts = AccountService(self.db, settings, clock=clock)
         self.risk_dashboard = RiskDashboard(self.market_data, self.paper)
-        self.monitoring = MonitoringService(self.db, self.market_data)
+        self.monitoring = MonitoringService(self.db, self.market_data, clock=clock)
         self.notifications = NotificationCenter(self.db)
-        self.lab = StrategyLab(self.db, self.market_data)
-        self.price_files = PriceFiles(self.db, self.market_data)
+        self.lab = StrategyLab(self.db, self.market_data, clock=clock)
+        self.price_files = PriceFiles(self.db, self.market_data, clock)
         self.price_stream = PriceStream(self.market_data)
         self.live_boundary = LiveExecutionBoundary(settings)
-        self.leases = JobLeases(self.db, process_name())
+        self.leases = JobLeases(self.db, process_name(), clock)
         self.worker = BackgroundWorker(
             self.leases,
             build_jobs(

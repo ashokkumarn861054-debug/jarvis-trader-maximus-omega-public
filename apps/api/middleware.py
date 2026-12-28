@@ -136,6 +136,9 @@ class RequestContextMiddleware:
 
         async def send_with_headers(message: Message) -> None:
             nonlocal status, sent
+            if closed:
+                # The caller already has its refusal. Whatever the route still says is dropped.
+                return
             if message["type"] == "http.response.start":
                 sent = True
                 status = message["status"]
@@ -159,13 +162,18 @@ class RequestContextMiddleware:
 
         limit = self._body_limit(path)
         received = 0
+        closed = False
 
         async def limited_receive() -> Message:
-            nonlocal received
+            nonlocal received, closed
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 if received > limit:
+                    # Answered here, because the framework reports any error while reading as a malformed body.
+                    if not sent:
+                        await refuse(413, "PAYLOAD_TOO_LARGE", f"The request is larger than {limit // 1000:,} KB.")
+                    closed = True
                     raise _BodyTooLargeError
             return message
 
@@ -183,8 +191,7 @@ class RequestContextMiddleware:
                 return
             await self.app(scope, limited_receive, send_with_headers)
         except _BodyTooLargeError:
-            if not sent:
-                await refuse(413, "PAYLOAD_TOO_LARGE", f"The request is larger than {limit // 1000:,} KB.")
+            pass
         except Exception as exc:
             log.exception("unhandled_error", extra={"path": path, "error": type(exc).__name__})
             if sent:

@@ -1,0 +1,275 @@
+// Small building blocks. Everything from the server is put on the page as text, never as HTML.
+
+export function h(tag, props, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(props || {})) {
+    if (value === undefined || value === null || value === false) continue;
+    if (name === "class") node.className = value;
+    else if (name === "on") for (const [event, run] of Object.entries(value)) node.addEventListener(event, run);
+    else if (name === "value") node.value = value;
+    else if (name === "data") Object.assign(node.dataset, value);
+    else if (name === "style") Object.assign(node.style, value);
+    else node.setAttribute(name, value === true ? "" : String(value));
+  }
+  add(node, children);
+  return node;
+}
+
+export function add(node, children) {
+  for (const child of children.flat(Infinity)) {
+    if (child === undefined || child === null || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+export function put(node, ...children) {
+  node.replaceChildren();
+  return add(node, children);
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+export function s(tag, props, ...children) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(props || {})) {
+    if (value === undefined || value === null) continue;
+    if (name === "style") Object.assign(node.style, value);
+    else node.setAttribute(name, String(value));
+  }
+  return add(node, children);
+}
+
+// Numbers, money, and time ------------------------------------------------------------------------------------
+
+const NONE = "–";
+const known = (value) => value !== null && value !== undefined && Number.isFinite(Number(value));
+
+export function num(value, digits = 2) {
+  if (!known(value)) return NONE;
+  return Number(value).toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+export function compact(value) {
+  if (!known(value)) return NONE;
+  return Number(value).toLocaleString("en-IN", { notation: "compact", maximumFractionDigits: 2 });
+}
+export function money(value, currency = "INR", digits = 2) {
+  if (!known(value)) return NONE;
+  const locale = currency === "INR" ? "en-IN" : "en-US";
+  try {
+    return Number(value).toLocaleString(locale, {
+      style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
+    });
+  } catch {
+    return `${num(value, digits)} ${currency}`;
+  }
+}
+/** A price keeps as many decimals as it needs: 1,230.45 but 1.08754 and 0.00001234. */
+export function price(value) {
+  if (!known(value)) return NONE;
+  const size = Math.abs(Number(value));
+  return num(value, size >= 100 ? 2 : size >= 1 ? 4 : 6);
+}
+export function pct(value, digits = 2, { sign = false } = {}) {
+  if (!known(value)) return NONE;
+  return `${sign && value > 0 ? "+" : ""}${num(value, digits)}%`;
+}
+export const share = (value, digits = 1) => (known(value) ? pct(Number(value) * 100, digits) : NONE);
+export function signed(value, format) {
+  if (!known(value)) return NONE;
+  const kind = value > 0 ? "up" : value < 0 ? "down" : "";
+  const mark = value > 0 ? "▲ " : value < 0 ? "▼ " : "";
+  return h("span", { class: `num ${kind}` }, mark, format(Math.abs(value)));
+}
+export function when(value, { date = true, time = true } = {}) {
+  if (!value) return NONE;
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return String(value);
+  const options = {};
+  if (date) Object.assign(options, { day: "numeric", month: "short", year: "numeric" });
+  if (time) Object.assign(options, { hour: "2-digit", minute: "2-digit" });
+  return at.toLocaleString("en-IN", options);
+}
+export function day(value) {
+  // Daily bars carry the exchange's date at midnight UTC, so they are shown in UTC.
+  return value ? new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : NONE;
+}
+export function ago(value) {
+  if (!value) return NONE;
+  const seconds = Math.round((Date.now() - new Date(value).getTime()) / 1000);
+  if (seconds < 0) return when(value);
+  if (seconds < 60) return "just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  return when(value, { time: false });
+}
+export const words = (name) => {
+  const text = String(name ?? "").replaceAll("_", " ").trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+// Pieces of a page --------------------------------------------------------------------------------------------
+
+/** What kind of statement something is, so that a fact is never mistaken for an opinion or a forecast. */
+const KINDS = {
+  fact: ["fact", "Market data"],
+  calculated: ["calculated", "Calculated"],
+  model: ["model", "Model output"],
+  hypothesis: ["model", "Hypothesis"],
+  forecast: ["forecast", "Forecast"],
+  account: ["account", "Your account"],
+  risk: ["warn", "Risk warning"],
+};
+export function evidence(kind) {
+  const [style, text] = KINDS[kind] || ["plain", words(kind)];
+  return h("span", { class: `chip ${style}` }, text);
+}
+export const chip = (text, kind = "plain") => h("span", { class: `chip ${kind}` }, text);
+
+const FRESH = {
+  live: ["good", "Live"],
+  delayed: ["warn", "Delayed"],
+  end_of_day: ["fact", "End of day"],
+  historical_file: ["fact", "From a file"],
+  simulated: ["bad", "Simulated, not real"],
+};
+export function dataClass(name, stale = false) {
+  const [kind, text] = FRESH[name] || ["plain", words(name || "unknown source")];
+  if (stale && name !== "simulated") return chip(name === "live" ? "Last price" : text, "warn");
+  return chip(text, kind);
+}
+
+export function card(title, options = {}, ...children) {
+  const { kind, actions, note, wide } = options;
+  return h(
+    "section", { class: `card ${wide || ""}` },
+    title || kind || actions
+      ? h("header", null, title ? h("h2", null, title) : null, kind ? evidence(kind) : null, actions ? h("div", { class: "actions" }, actions) : null)
+      : null,
+    children,
+    note ? h("p", { class: "note" }, note) : null,
+  );
+}
+
+export const stat = (label, value, hint) =>
+  h("div", { class: "stat" }, h("div", { class: "label" }, label), h("div", { class: "value" }, value), hint ? h("div", { class: "hint" }, hint) : null);
+export const stats = (...items) => h("div", { class: "stats" }, items);
+
+export function facts(rows) {
+  return h("dl", { class: "facts" }, rows.filter(Boolean).map(([name, value]) => [h("dt", null, name), h("dd", null, value ?? NONE)]));
+}
+
+export function table(columns, rows, { empty = "Nothing here yet.", open, caption } = {}) {
+  if (!rows?.length) return h("p", { class: "empty" }, empty);
+  return h(
+    "div", { class: "table", tabindex: "0", role: "region", "aria-label": caption || "Table" },
+    h(
+      "table", null,
+      caption ? h("caption", { class: "visually-hidden" }, caption) : null,
+      h("thead", null, h("tr", null, columns.map((c) => h("th", { scope: "col", class: c.right ? "right" : "" }, c.title)))),
+      h("tbody", null, rows.map((row) =>
+        h("tr", open ? { class: "click", tabindex: "0", on: { click: (e) => { if (!e.target.closest("button, a, input")) open(row); }, keydown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) open(row); } } } : null,
+          columns.map((c) => h("td", { class: c.right ? "right" : "" }, c.cell(row)))))),
+    ),
+  );
+}
+
+export const notice = (kind, title, text) =>
+  h("div", { class: `notice ${kind}`, role: kind === "bad" ? "alert" : "status" }, h("div", null, title ? h("strong", null, title) : null, text));
+
+export function problem(error, retry) {
+  const reasons = error.reasons?.length ? h("ul", { class: "plain" }, error.reasons.map((r) => h("li", null, r))) : null;
+  return h(
+    "div", { class: "notice bad", role: "alert" },
+    h("div", null, h("strong", null, TITLES[error.code] || "That did not work"), reasons || error.message,
+      retry ? h("div", null, button("Try again", retry, "small")) : null),
+  );
+}
+const TITLES = {
+  NO_MARKET_DATA: "No price is available",
+  INSUFFICIENT_DATA: "There is not enough price history",
+  RISK_REJECTED: "The risk check refused this order",
+  PERMISSION_DENIED: "You do not have permission for this",
+  RATE_LIMIT_EXCEEDED: "Too many requests",
+  OFFLINE: "You are offline",
+};
+
+export function button(label, run, kind = "", props = {}) {
+  const node = h("button", { type: "button", class: kind, ...props }, label);
+  node.addEventListener("click", async (event) => {
+    if (node.disabled) return;
+    node.disabled = true;
+    try {
+      await run(event);
+    } catch (error) {
+      if (error.name !== "AbortError") toast(error.reasons?.length ? error.reasons.join(" ") : error.message, "bad");
+    } finally {
+      node.disabled = false;
+    }
+  });
+  return node;
+}
+
+export const field = (label, control, hint) =>
+  h("label", { class: "field" }, h("span", null, label), control, hint ? h("small", { class: "muted" }, hint) : null);
+export const input = (props) => h("input", props);
+export function select(options, value, props = {}) {
+  const node = h("select", props, options.map((o) => {
+    const [id, title] = Array.isArray(o) ? o : [o, o];
+    return h("option", { value: id }, title);
+  }));
+  if (value !== undefined && value !== null) node.value = value;
+  return node;
+}
+export const check = (label, checked = false, props = {}) => {
+  const box = h("input", { type: "checkbox", ...props });
+  box.checked = checked;
+  return [h("label", { class: "check" }, box, label), box];
+};
+export function tabs(options, value, choose) {
+  const nodes = options.map(([id, title]) =>
+    h("button", { type: "button", "aria-pressed": String(id === value), on: { click: () => {
+      for (const n of nodes) n.setAttribute("aria-pressed", String(n === nodes[options.findIndex((o) => o[0] === id)]));
+      choose(id);
+    } } }, title));
+  return h("div", { class: "tabs", role: "group" }, nodes);
+}
+
+/** Fill a box from the server: a spinner first, then the content, or the reason there is none. */
+export async function load(box, fetcher, draw, { keep = false } = {}) {
+  if (keep && box.childNodes.length) box.classList.add("busy");
+  else put(box, h("div", { class: "loading", "aria-label": "Loading" }));
+  try {
+    const data = await fetcher();
+    put(box, draw(data));
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    put(box, problem(error, () => load(box, fetcher, draw)));
+    if (!error.status && !error.code) console.error(error);
+  } finally {
+    box.classList.remove("busy");
+  }
+}
+
+export function toast(message, kind = "") {
+  const node = h("div", { class: kind, role: kind === "bad" ? "alert" : "status" }, message);
+  document.getElementById("toasts").append(node);
+  setTimeout(() => node.remove(), kind === "bad" ? 9000 : 4500);
+}
+
+export function dialog(title, body, buttons) {
+  return new Promise((resolve) => {
+    const box = h("dialog", { "aria-label": title });
+    const close = (value) => { box.close(); box.remove(); resolve(value); };
+    add(box, [h("h2", null, title), body, h("div", { class: "buttons" }, buttons.map(([label, value, kind]) =>
+      h("button", { type: "button", class: kind || "", on: { click: () => close(typeof value === "function" ? value() : value) } }, label)))]);
+    box.addEventListener("cancel", (event) => { event.preventDefault(); close(null); });
+    document.body.append(box);
+    box.showModal();
+  });
+}
+export const confirm = (title, text, label = "Continue", kind = "primary") =>
+  dialog(title, h("p", null, text), [["Cancel", false], [label, true, kind]]);
+
+export function pageHead(title, text, actions) {
+  return h("div", { class: "page-head" }, h("h1", null, title), actions ? h("div", { class: "actions" }, actions) : null, text ? h("p", null, text) : null);
+}

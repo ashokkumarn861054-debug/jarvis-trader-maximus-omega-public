@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import numpy as np
@@ -252,7 +251,7 @@ def fundamentals(body: FundamentalsBody, request: Request, caller: Analyst) -> d
     """Compare two currencies from interest rate, inflation, and growth figures you enter."""
     container = get_container(request)
     item = container.market_data.resolve(body.instrument)
-    return evaluate_fx_fundamentals(item, body.base_macro, body.quote_macro, today=datetime.now(UTC).date())
+    return evaluate_fx_fundamentals(item, body.base_macro, body.quote_macro, today=container.clock().date())
 
 
 # Experiments and saved strategies -----------------------------------------------------------------------------
