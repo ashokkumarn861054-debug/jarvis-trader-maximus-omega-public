@@ -318,3 +318,16 @@ def test_bearish_divergence_between_price_and_an_oscillator():
     assert found is not None and found[0] == -1 and found[1]["second_oscillator"] < found[1]["first_oscillator"]
     agreeing = path((0, 50), (20, 65), (30, 50), (44, 80), (50, 50))
     assert structure.oscillator_divergence(from_closes(prices), agreeing) is None
+
+
+def test_an_order_block_is_the_last_opposite_bar_before_a_large_move():
+    quiet = [(100, 100.5, 99.5, 100)] * 30
+    jump = [*quiet, (100, 100.2, 99.4, 99.6), (99.6, 104, 99.6, 104), (104, 104.5, 103.5, 104)]
+    block = structure.order_blocks(bars(jump))[-1]
+    assert (block.index, block.direction, block.low, block.high, block.revisited) == (30, 1, 99.4, 100.2, False)
+    # The move itself is enough to find it: later bars are not used.
+    assert structure.order_blocks(bars(jump[:32]))[-1].index == 30
+    back = structure.order_blocks(bars([*jump, (104, 104, 100, 101)]))
+    assert next(b for b in back if b.index == 30).revisited
+    assert structure.order_blocks(bars(quiet)) == []
+    assert structure.order_blocks(bars(quiet[:20])) == []

@@ -30,7 +30,13 @@ from infrastructure.database.models import (
     RiskSettingsRecord,
 )
 from infrastructure.database.session import DatabaseManager
-from services.execution.fills import Slippage, entry_on_bar, estimate_slippage, exit_on_bar
+from services.execution.fills import (
+    Slippage,
+    entry_on_bar,
+    estimate_slippage,
+    exit_on_bar,
+    reward_to_risk,
+)
 from services.execution.paper.ledger import (
     CLOSED,
     OPEN,
@@ -232,6 +238,7 @@ class PaperTradingEngine:
             # A preview can never be used as an approval.
             "decision": decision.model_copy(update={"approval_token": None}).model_dump(mode="json"),
             "estimated_fill_price": execution.fill_price,
+            "reward_to_risk": reward_to_risk(execution.fill_price, order.stop_loss, order.take_profit),
             "estimated_costs": execution.costs.as_dict(),
             "estimated_cost_in_account": self._charges(execution, currency, mark),
             "quote": mark.quote.model_dump(mode="json"),

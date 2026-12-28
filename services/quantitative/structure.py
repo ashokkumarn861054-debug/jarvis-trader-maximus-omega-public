@@ -290,6 +290,43 @@ def liquidity_sweeps(series: CandleSeries, *, minimum_depth_atr: float = 0.05) -
     return out
 
 
+@dataclass(frozen=True)
+class OrderBlock:
+    index: int
+    #: 1 for the bar before a large move up, -1 for the bar before a large move down.
+    direction: int
+    low: float
+    high: float
+    #: Whether price has traded back into the zone since the move.
+    revisited: bool
+
+
+def order_blocks(series: CandleSeries, *, impulse_atr: float = 1.8, look_back: int = 3) -> list[OrderBlock]:
+    """The last opposite bar before a bar whose body is much larger than the usual range.
+
+    The usual range is the one known before the large bar, so a block never depends on later bars. The zone is a
+    place some traders watch. Nothing in bar data shows that large orders rest there.
+    """
+    if len(series) < 30:
+        return []
+    opens, highs, lows, closes = series.opens, series.highs, series.lows, series.closes
+    usual = atr(highs, lows, closes)
+    out: list[OrderBlock] = []
+    for i in range(15, len(series)):
+        body = closes[i] - opens[i]
+        if abs(body) <= impulse_atr * usual[i - 1]:
+            continue
+        direction = 1 if body > 0 else -1
+        for j in range(i - 1, max(-1, i - 1 - look_back), -1):
+            if (closes[j] - opens[j]) * direction >= 0:
+                continue
+            low, high = float(lows[j]), float(highs[j])
+            later = lows[i + 1 :] <= high if direction > 0 else highs[i + 1 :] >= low
+            out.append(OrderBlock(j, direction, low, high, bool(np.any(later))))
+            break
+    return out
+
+
 # Candlestick patterns -------------------------------------------------------------------------------------
 
 

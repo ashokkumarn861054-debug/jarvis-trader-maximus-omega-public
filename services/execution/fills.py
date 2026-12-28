@@ -107,3 +107,10 @@ def estimate_slippage(
     participation = quantity / average_daily_quantity
     impact = impact_coefficient * daily_volatility * math.sqrt(participation) * price
     return Slippage(base, impact, participation)
+
+
+def reward_to_risk(entry: float | None, stop_loss: float | None, take_profit: float | None) -> float | None:
+    """How far the target is for each unit of distance to the stop. Price distances only, before charges."""
+    if entry is None or stop_loss is None or take_profit is None or math.isclose(entry, stop_loss):
+        return None
+    return round(abs(take_profit - entry) / abs(entry - stop_loss), 2)

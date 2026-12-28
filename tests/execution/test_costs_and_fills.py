@@ -14,10 +14,11 @@ from services.execution.costs import (
     Product,
     india_futures_costs,
     india_options_costs,
+    assumed_spread,
     round_trip_cost_fraction,
     trading_costs,
 )
-from services.execution.fills import entry_on_bar, estimate_slippage, exit_on_bar
+from services.execution.fills import entry_on_bar, estimate_slippage, exit_on_bar, reward_to_risk
 from services.execution.venue import adverse_price
 from services.markets.instruments import get_instrument
 
@@ -104,7 +105,10 @@ def test_costs_refuse_impossible_inputs(quantity: float, price: float) -> None:
 def test_round_trip_cost_matches_the_two_sides_plus_a_spread() -> None:
     instrument = get_instrument("RELIANCE.NS")
     fraction = round_trip_cost_fraction(instrument, 1000.0, 100)
-    assert fraction == pytest.approx((118.7406 + 119.0806 + 0.1 * 100) / 100_000)
+    # The assumed spread is at least 0.02% of the price for a share, here 0.20 rupees.
+    assert fraction == pytest.approx((118.7406 + 119.0806 + 0.2 * 100) / 100_000)
+    assert assumed_spread(instrument, 1000.0) == pytest.approx(0.2)
+    assert assumed_spread(instrument, 100.0) == max(instrument.typical_spread, instrument.tick_for(100.0), 0.02)
     # USD 7 a lot plus one pip, worth USD 10, on a position of USD 110,000.
     fx = round_trip_cost_fraction(get_instrument("EURUSD"), 1.10, 1.0)
     assert fx == pytest.approx((7.0 + 10.0) / 110_000)
@@ -211,3 +215,12 @@ def test_exits_are_never_better_than_the_level_for_a_stop(
         assert hit.price <= stop if long else hit.price >= stop
     else:
         assert hit.price >= target if long else hit.price <= target
+
+
+def test_reward_to_risk_compares_the_distance_to_the_target_with_the_distance_to_the_stop() -> None:
+    assert reward_to_risk(100.0, 95.0, 110.0) == 2.0
+    assert reward_to_risk(100.0, 105.0, 90.0) == 2.0
+    assert reward_to_risk(100.0, None, 110.0) is None
+    assert reward_to_risk(100.0, 95.0, None) is None
+    assert reward_to_risk(100.0, 100.0, 110.0) is None
+    assert reward_to_risk(None, 95.0, 110.0) is None

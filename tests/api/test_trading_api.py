@@ -56,6 +56,8 @@ def test_an_order_from_preview_to_close(server: Server) -> None:
     preview = person.post("/demo/orders/preview", body).json()
     assert preview["decision"]["approved"] is True
     assert preview["decision"]["approval_token"] is None
+    entry = preview["estimated_fill_price"]
+    assert preview["reward_to_risk"] == pytest.approx((1100.0 - entry) / (entry - 970.0), abs=0.006)
     assert person.get("/demo/orders").json() == [], "a preview places nothing"
 
     placed = person.post("/demo/orders", body).json()

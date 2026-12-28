@@ -133,14 +133,15 @@ def market_structure(ctx: AgentContext, params: AgentParams) -> AgentOutput:
 @B.agent(
     "price_action",
     "Price action",
-    purpose="Reads the newest bars themselves: who closed in control, whether ranges narrow, and open gaps.",
-    method="Close position inside the range, inside and outside bars, narrowest range of seven, and unfilled gaps",
+    purpose="Reads the newest bars themselves: who closed in control, whether ranges narrow, and open zones.",
+    method="Close position inside the range, inside and outside bars, narrowest of seven, unfilled gaps, order blocks",
     minimum_bars=30,
     outputs={
         "close_position": "Where the last bar closed: 0 at its low, 1 at its high",
         "bar_kind": "inside, outside, or ordinary bar",
         "narrowest_of_seven": "Whether the last range is the narrowest of seven",
         "open_gaps": "Price zones that were jumped over and not traded since",
+        "order_blocks": "The last opposite bar before a large move, where price has not come back since",
         "five_bar_push": "Average close position over five bars, from -1 to 1",
     },
     limits=("A few bars say little on their own; other agents add the wider view.",),
@@ -160,13 +161,18 @@ def price_action(ctx: AgentContext, params: AgentParams) -> AgentOutput:
         for g in structure.fair_value_gaps(s)
         if not g.filled
     ][-5:]
+    blocks = [
+        {"low": b.low, "high": b.high, "direction": b.direction, "bars_ago": len(s) - 1 - b.index}
+        for b in structure.order_blocks(s)
+        if not b.revisited
+    ][-5:]
     where = last(position)
     note = " Its range is the narrowest of seven, which often comes before a larger move." if narrow else ""
     return AgentOutput(
         f"The last bar is an {kind} bar that closed {percent(where, 0)} of the way up its range.{note}",
         {
             "close_position": where, "bar_kind": kind, "narrowest_of_seven": narrow, "open_gaps": gaps,
-            "five_bar_push": push,
+            "order_blocks": blocks, "five_bar_push": push,
         },
         stance=max(-1.0, min(1.0, push)),
         confidence=0.2,
