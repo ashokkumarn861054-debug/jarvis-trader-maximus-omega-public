@@ -1,0 +1,215 @@
+"""Request handling shared by every route: identifiers, limits, timing, metrics, and security headers."""
+
+from __future__ import annotations
+
+import ipaddress
+import json
+import re
+import time
+import uuid
+from collections.abc import Sequence
+from typing import Any
+
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from core.exceptions import RateLimitExceededError
+from core.observability import METRICS, get_logger, request_id_var
+from core.security.guards import SlidingWindowRateLimiter
+
+log = get_logger("jarvis.http")
+
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+_JSON_LIMIT = 1_000_000
+_UNLIMITED_PATHS = frozenset({"/api/v1/health", "/api/v1/ready"})
+
+CONTENT_SECURITY_POLICY = "; ".join(
+    (
+        "default-src 'none'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "img-src 'self' data: blob:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "manifest-src 'self'",
+        "worker-src 'self'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    )
+)
+_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+}
+
+Network = ipaddress.IPv4Network | ipaddress.IPv6Network
+
+
+def parse_networks(entries: Sequence[str]) -> tuple[Network, ...]:
+    return tuple(ipaddress.ip_network(entry, strict=False) for entry in entries)
+
+
+def _is_trusted(address: str, trusted: Sequence[Network]) -> bool:
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    return any(ip.version == network.version and ip in network for network in trusted)
+
+
+def client_address(scope: Scope, trusted: Sequence[Network]) -> str:
+    """The caller's address. ``X-Forwarded-For`` counts only when it comes from a proxy the operator trusts.
+
+    The list is read from the right, because everything further left was supplied by the caller.
+    """
+    peer = scope.get("client")
+    address = str(peer[0]) if peer else "unknown"
+    if not trusted or not _is_trusted(address, trusted):
+        return address
+    forwarded = Headers(scope=scope).get("x-forwarded-for", "")
+    for hop in reversed([part.strip() for part in forwarded.split(",") if part.strip()]):
+        if not _is_trusted(hop, trusted):
+            try:
+                return str(ipaddress.ip_address(hop))
+            except ValueError:
+                return address
+    return address
+
+
+def is_https(scope: Scope, trusted: Sequence[Network]) -> bool:
+    if scope.get("scheme") in ("https", "wss"):
+        return True
+    peer = scope.get("client")
+    if not peer or not _is_trusted(str(peer[0]), trusted):
+        return False
+    return Headers(scope=scope).get("x-forwarded-proto", "").split(",")[0].strip().lower() == "https"
+
+
+class _BodyTooLargeError(Exception):
+    pass
+
+
+class RequestContextMiddleware:
+    """Plain ASGI middleware, so streamed responses and WebSockets pass through untouched."""
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        limiter: SlidingWindowRateLimiter,
+        trusted_proxies: Sequence[Network],
+        upload_limit: int,
+        import_limit: int = 30_000_000,
+    ) -> None:
+        self.app = app
+        self._limiter = limiter
+        self._trusted = trusted_proxies
+        self._upload_limit = upload_limit + 100_000
+        self._import_limit = import_limit
+
+    def _body_limit(self, path: str) -> int:
+        if path.startswith("/api/v1/screenshots/"):
+            return self._upload_limit
+        if path.startswith("/api/v1/data/import"):
+            return self._import_limit
+        return _JSON_LIMIT
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = time.perf_counter()
+        headers = Headers(scope=scope)
+        supplied = headers.get("x-trace-id") or headers.get("x-request-id") or ""
+        request_id = supplied if _REQUEST_ID.match(supplied) else uuid.uuid4().hex[:16]
+        token = request_id_var.set(request_id)
+        path: str = scope["path"]
+        status = 500
+        sent = False
+        secure = is_https(scope, self._trusted)
+
+        async def send_with_headers(message: Message) -> None:
+            nonlocal status, sent
+            if message["type"] == "http.response.start":
+                sent = True
+                status = message["status"]
+                out = MutableHeaders(scope=message)
+                for name, value in _SECURITY_HEADERS.items():
+                    out.setdefault(name, value)
+                if secure:
+                    out.setdefault("Strict-Transport-Security", "max-age=31536000")
+                if path.startswith("/api/"):
+                    out.setdefault("Cache-Control", "no-store")
+                out["X-Trace-ID"] = request_id
+                out["X-Response-Time-Ms"] = f"{(time.perf_counter() - started) * 1000.0:.2f}"
+            await send(message)
+
+        async def refuse(code: int, error: str, detail: str, extra: dict[str, str] | None = None) -> None:
+            body = json.dumps({"error": error, "detail": detail}).encode()
+            raw = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
+            raw += [(k.lower().encode(), v.encode()) for k, v in (extra or {}).items()]
+            await send_with_headers({"type": "http.response.start", "status": code, "headers": raw})
+            await send_with_headers({"type": "http.response.body", "body": body})
+
+        limit = self._body_limit(path)
+        received = 0
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    raise _BodyTooLargeError
+            return message
+
+        try:
+            if path.startswith("/api/") and path not in _UNLIMITED_PATHS:
+                try:
+                    self._limiter.check(client_address(scope, self._trusted))
+                except RateLimitExceededError as exc:
+                    METRICS.increment("http_rate_limited_total")
+                    await refuse(429, exc.code, exc.message, {"Retry-After": str(exc.retry_after_seconds)})
+                    return
+            declared = headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > limit:
+                await refuse(413, "PAYLOAD_TOO_LARGE", f"The request is larger than {limit // 1000:,} KB.")
+                return
+            await self.app(scope, limited_receive, send_with_headers)
+        except _BodyTooLargeError:
+            if not sent:
+                await refuse(413, "PAYLOAD_TOO_LARGE", f"The request is larger than {limit // 1000:,} KB.")
+        except Exception as exc:
+            log.exception("unhandled_error", extra={"path": path, "error": type(exc).__name__})
+            if sent:
+                raise
+            await refuse(
+                500,
+                "INTERNAL_ERROR",
+                f"Something went wrong. Reference {request_id} finds it in the server's logs.",
+            )
+        finally:
+            elapsed = (time.perf_counter() - started) * 1000.0
+            route = _route_label(scope)
+            METRICS.observe_ms("http_request_duration_ms", elapsed, method=scope["method"], route=route)
+            METRICS.increment("http_requests_total", method=scope["method"], route=route, status=str(status))
+            log.info(
+                "request",
+                extra={"method": scope["method"], "route": route, "status": status, "duration_ms": round(elapsed, 1)},
+            )
+            request_id_var.reset(token)
+
+
+def _route_label(scope: Scope) -> str:
+    """The route's pattern, not the address, so that metrics stay bounded."""
+    route: Any = scope.get("route")
+    path = getattr(route, "path", None)
+    if isinstance(path, str) and path:
+        return path
+    return "static" if not str(scope["path"]).startswith("/api/") else "unmatched"

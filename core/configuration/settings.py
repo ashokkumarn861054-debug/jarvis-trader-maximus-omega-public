@@ -163,7 +163,6 @@ class Settings:
     login_max_failures: int = 5
     login_lockout_seconds: int = 900
     registration_open: bool = True
-    admin_emails: tuple[str, ...] = ()
     max_upload_bytes: int = 10 * 1024 * 1024
     max_image_pixels: int = 40_000_000
     data_retention_days: int = 90
@@ -361,8 +360,7 @@ class Settings:
             rate_limit_per_minute=get_int("JARVIS_RATE_LIMIT_PER_MINUTE", 120),
             login_max_failures=get_int("JARVIS_LOGIN_MAX_FAILURES", 5),
             login_lockout_seconds=get_int("JARVIS_LOGIN_LOCKOUT_SECONDS", 900),
-            registration_open=get_bool("JARVIS_REGISTRATION_OPEN", True),
-            admin_emails=tuple(e.lower() for e in _split_csv(get("JARVIS_ADMIN_EMAILS"))),
+            registration_open=get_bool("JARVIS_REGISTRATION_OPEN", not strict),
             max_upload_bytes=get_int("JARVIS_MAX_UPLOAD_BYTES", 10 * 1024 * 1024),
             max_image_pixels=get_int("JARVIS_MAX_IMAGE_PIXELS", 40_000_000),
             data_retention_days=get_int("JARVIS_DATA_RETENTION_DAYS", 90),

@@ -1,0 +1,170 @@
+"""Builds every service once and wires them together."""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from typing import Any
+
+from core.configuration.settings import Settings
+from core.exceptions import ConfigurationError, RateLimitExceededError
+from core.observability import METRICS, get_logger
+from core.security.guards import SlidingWindowRateLimiter
+from infrastructure.database.migrate import current_revision, head_revision, upgrade_database
+from infrastructure.database.session import AuditVerification, DatabaseManager
+from services.accounts.service import AccountService
+from services.execution.live_boundary import LiveExecutionBoundary
+from services.execution.paper import PaperTradingEngine
+from services.jobs.catalog import build_jobs
+from services.jobs.leases import JobLeases, process_name
+from services.jobs.worker import BackgroundWorker
+from services.market_data.files import PriceFiles
+from services.market_data.service import MarketDataService
+from services.market_data.streaming import PriceStream
+from services.monitoring.monitor import MonitoringService
+from services.monitoring.notifications import NotificationCenter
+from services.research.lab import StrategyLab
+from services.risk.authority import IndependentRiskAuthority
+from services.risk.dashboard import RiskDashboard
+from services.risk.policy import RiskPolicy
+
+log = get_logger(__name__)
+
+
+class AppContainer:
+    """Every service of one running application. Tests build it with their own market data."""
+
+    def __init__(self, settings: Settings, *, market_data: MarketDataService | None = None) -> None:
+        self.settings = settings
+        self.started_at = datetime.now(UTC)
+        self.db = DatabaseManager(settings.database_url, audit_secret=settings.secret_key)
+        self.rate_limiter = SlidingWindowRateLimiter(settings.rate_limit_per_minute)
+        self.market_data = market_data or MarketDataService.from_settings(settings, self.db)
+        policy = RiskPolicy.from_json(settings.risk_policy_json) if settings.risk_policy_json.strip() else RiskPolicy()
+        self.risk_authority = IndependentRiskAuthority(policy, jurisdiction=settings.jurisdiction)
+        self.paper = PaperTradingEngine(
+            self.db,
+            self.market_data,
+            self.risk_authority,
+            currency=settings.paper_account_currency,
+            starting_balance=settings.paper_starting_balance,
+        )
+        self.accounts = AccountService(self.db, settings)
+        self.risk_dashboard = RiskDashboard(self.market_data, self.paper)
+        self.monitoring = MonitoringService(self.db, self.market_data)
+        self.notifications = NotificationCenter(self.db)
+        self.lab = StrategyLab(self.db, self.market_data)
+        self.price_files = PriceFiles(self.db, self.market_data)
+        self.price_stream = PriceStream(self.market_data)
+        self.live_boundary = LiveExecutionBoundary(settings)
+        self.leases = JobLeases(self.db, process_name())
+        self.worker = BackgroundWorker(
+            self.leases,
+            build_jobs(
+                db=self.db,
+                paper=self.paper,
+                monitoring=self.monitoring,
+                check_audit=self.check_audit,
+                storage_dir=settings.storage_dir,
+                retention_days=settings.data_retention_days,
+                interval_seconds=settings.worker_interval_seconds,
+            ),
+        )
+        self._audit_lock = threading.Lock()
+        self._audit: AuditVerification | None = None
+        self._audit_checked = 0.0
+        self._heavy = threading.BoundedSemaphore(max(2, (os.cpu_count() or 2) - 1))
+
+    # Life cycle -----------------------------------------------------------------------------------------
+
+    def prepare_database(self) -> None:
+        """Upgrade the schema, or refuse to start on an old one when upgrades are run separately."""
+        if self.settings.auto_create_schema:
+            result = upgrade_database(self.settings.database_url)
+            log.info("database_ready", extra={"action": result.action, "revision": result.to_revision})
+            return
+        current, head = current_revision(self.settings.database_url), head_revision()
+        if current != head:
+            raise ConfigurationError(
+                f"The database schema is {current or 'missing'} and this version needs {head}. "
+                "Run: python -m scripts.migrate"
+            )
+
+    def start(self) -> None:
+        self.settings.storage_dir.mkdir(parents=True, exist_ok=True)
+        self.prepare_database()
+        self.check_audit()
+        if self.settings.worker_enabled:
+            self.worker.start()
+
+    def stop(self) -> None:
+        self.worker.stop()
+        self.market_data.close()
+        self.db.dispose()
+
+    # Audit chain ----------------------------------------------------------------------------------------
+
+    def check_audit(self, max_age_seconds: float = 0.0) -> AuditVerification:
+        """Verify the whole audit chain, or return the last result if it is recent enough.
+
+        Reading the chain gets slower as it grows, so public health checks only ever use the last result.
+        """
+        with self._audit_lock:
+            if self._audit is not None and time.monotonic() - self._audit_checked < max_age_seconds:
+                return self._audit
+            with METRICS.timer("audit_verification_ms"), self.db.read_session() as db:
+                outcome = self.db.verify_audit(db)
+            self._audit, self._audit_checked = outcome, time.monotonic()
+        METRICS.gauge("audit_chain_valid", 1.0 if outcome.valid else 0.0)
+        if not outcome.valid:
+            log.error("audit_chain_broken", extra={"entry": outcome.first_bad_id, "detail": outcome.detail})
+        return outcome
+
+    @property
+    def last_audit(self) -> AuditVerification | None:
+        return self._audit
+
+    # Heavy work -----------------------------------------------------------------------------------------
+
+    @contextmanager
+    def heavy_work(self, wait_seconds: float = 20.0) -> Iterator[None]:
+        """Limit how many long calculations run at once, so that prices and orders stay quick."""
+        if not self._heavy.acquire(timeout=wait_seconds):
+            METRICS.increment("heavy_work_refused_total")
+            raise RateLimitExceededError("The server is busy with other calculations. Try again shortly.", 15)
+        try:
+            yield
+        finally:
+            self._heavy.release()
+
+    def health(self) -> dict[str, Any]:
+        """Cheap facts only: nothing here gets slower as the database grows."""
+        try:
+            database = "ok" if self.db.ping() else "unavailable"
+        except Exception as exc:
+            log.warning("database_unavailable", extra={"error": type(exc).__name__})
+            database = "unavailable"
+        audit = self._audit
+        tick = self.worker.seconds_since_tick()
+        if not self.settings.worker_enabled:
+            worker = "separate"
+        elif self.worker.running and tick is not None and tick < 600:
+            worker = "running"
+        else:
+            worker = "stopped"
+        healthy = database == "ok" and (audit is None or audit.valid) and worker != "stopped"
+        return {
+            "status": "ok" if healthy else "degraded",
+            "app": self.settings.app_name,
+            "version": self.settings.version,
+            "env": self.settings.env,
+            "live_trading_enabled": False,
+            "database": database,
+            "audit_chain_valid": audit.valid if audit is not None else None,
+            "audit_checked_at": audit.verified_at.isoformat() if audit is not None else None,
+            "worker": worker,
+        }
