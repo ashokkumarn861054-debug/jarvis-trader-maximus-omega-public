@@ -149,19 +149,34 @@ def trading_costs(
     return CostBreakdown("generic", currency, {"commission": turnover * 0.0005}, True, "Assumes 0.05% on each side.")
 
 
+def cost_in_quote_currency(instrument: Instrument, cost: CostBreakdown, quantity: float, price: float) -> float:
+    """A charge in the currency the instrument is priced in.
+
+    A dollar commission on a pair priced in another currency is taken as a share of the base amount. That is exact when
+    the base currency is the dollar and close enough for comparing costs otherwise.
+    """
+    if cost.currency == instrument.quote_currency:
+        return cost.total
+    base_amount = quantity * instrument.contract_size
+    return cost.total / max(base_amount, 1e-9) * instrument.notional(quantity, price)
+
+
+def assumed_spread(instrument: Instrument, price: float) -> float:
+    """The full spread to assume where history has no quotes: the instrument's usual one, a tick, or 0.02% of price.
+
+    A fixed number of rupees or dollars would be far too small for an expensive share.
+    """
+    floor = 0.0 if instrument.pip_size is not None else 0.0002 * price
+    return max(instrument.typical_spread, instrument.tick_for(price), floor)
+
+
 def round_trip_cost_fraction(instrument: Instrument, price: float, quantity: float = 1.0) -> float:
-    """Charges plus one typical spread for buying and selling, as a fraction of position value."""
+    """Charges plus one assumed spread for buying and selling, as a fraction of position value."""
     notional = instrument.notional(quantity, price)
     if notional <= 0:
         return 0.0
-    charges = 0.0
-    for side in (OrderSide.BUY, OrderSide.SELL):
-        cost = trading_costs(instrument, side, quantity, price)
-        if cost.currency == instrument.quote_currency:
-            charges += cost.total
-        else:
-            # A dollar commission on a pair priced in another currency, as a share of the base amount. This is
-            # exact when the base currency is the dollar and close enough for comparing costs otherwise.
-            base_notional = quantity * instrument.contract_size
-            charges += cost.total / max(base_notional, 1e-9) * notional
-    return (charges + instrument.typical_spread * quantity * instrument.contract_size) / notional
+    charges = sum(
+        cost_in_quote_currency(instrument, trading_costs(instrument, side, quantity, price), quantity, price)
+        for side in (OrderSide.BUY, OrderSide.SELL)
+    )
+    return (charges + assumed_spread(instrument, price) * quantity * instrument.contract_size) / notional

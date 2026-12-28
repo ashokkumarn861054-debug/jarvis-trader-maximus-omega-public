@@ -9,11 +9,12 @@ from enum import StrEnum
 from typing import Any
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 from scipy.special import logsumexp
 
 from core.contracts.market import CandleSeries, FloatArray
 from core.exceptions import InsufficientDataError
-from services.quantitative.arrays import log_returns
+from services.quantitative.arrays import log_returns, rolling_mean
 from services.quantitative.indicators import adx, atr, efficiency_ratio, sma
 
 
@@ -128,19 +129,51 @@ def classify_regime(
         reasons.append(
             "Risky markets are beating safe ones." if appetite > 0 else "Safe markets are beating risky ones."
         )
-    order = (
-        Regime.LIQUIDITY_STRESSED,
-        Regime.TRENDING,
-        Regime.RANGING,
-        Regime.HIGH_VOLATILITY,
-        Regime.LOW_VOLATILITY,
-        Regime.RISK_OFF,
-        Regime.RISK_ON,
-    )
+    order = (*_PRIORITY, Regime.RISK_OFF, Regime.RISK_ON)
     primary = next((r for r in order if r in active), Regime.UNCLASSIFIED)
     if primary is Regime.UNCLASSIFIED:
         reasons.append("No condition is clear enough to name.")
     return RegimeReading(primary, tuple(active), direction, evidence, tuple(reasons))
+
+
+#: The order in which regimes name the market when several apply.
+_PRIORITY = (Regime.LIQUIDITY_STRESSED, Regime.TRENDING, Regime.RANGING, Regime.HIGH_VOLATILITY, Regime.LOW_VOLATILITY)
+
+
+def regime_history(series: CandleSeries, *, rules: RegimeRules | None = None) -> np.ndarray:
+    """The main regime after every bar, using only the bars up to it. Same rules as :func:`classify_regime`.
+
+    Risk appetite and spread stress need other data and are left out.
+    """
+    count = len(series)
+    limits = rules or RegimeRules()
+    labels = np.full(count, Regime.UNCLASSIFIED.value, dtype=object)
+    if count < 80:
+        return labels
+    highs, lows, closes, volumes = series.highs, series.lows, series.closes, series.volumes
+    trend = adx(highs, lows, closes).adx
+    efficiency = efficiency_ratio(closes, 20)
+    ranges = atr(highs, lows, closes) / closes
+    padded = sliding_window_view(np.concatenate([np.full(249, np.nan), ranges]), 250)
+    known = np.sum(np.isfinite(padded), axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        percentile = np.sum(padded <= ranges[:, None], axis=1) / known
+        stressed = np.zeros(count, dtype=bool)
+        if series.has_volume:
+            usual = np.array([np.median(volumes[max(0, i - 59) : i + 1]) for i in range(count)])
+            ratio = rolling_mean(volumes, 5) / np.where(usual > 0, usual, np.nan)
+            stressed = (ratio <= limits.stressed_volume_ratio) & (percentile > 0.6)
+        applies = {
+            Regime.LIQUIDITY_STRESSED: stressed,
+            Regime.TRENDING: (trend >= limits.trend_adx) & (efficiency >= limits.trend_efficiency),
+            Regime.RANGING: (trend <= limits.range_adx) & (efficiency <= limits.range_efficiency),
+            Regime.HIGH_VOLATILITY: percentile >= limits.high_volatility,
+            Regime.LOW_VOLATILITY: percentile <= limits.low_volatility,
+        }
+    for regime in reversed(_PRIORITY):
+        labels[applies[regime]] = regime.value
+    labels[:79] = Regime.UNCLASSIFIED.value
+    return labels
 
 
 def risk_appetite(
