@@ -45,7 +45,9 @@ def _alter_existing_tables() -> None:
         batch.add_column(sa.Column("category", sa.String(length=32), server_default="general", nullable=False))
     with op.batch_alter_table("monitor_rules") as batch:
         batch.add_column(sa.Column("timeframe", sa.String(length=8), server_default="H1", nullable=False))
+        batch.add_column(sa.Column("direction", sa.Integer(), server_default="0", nullable=False))
         batch.add_column(sa.Column("last_error", sa.String(length=255), nullable=True))
+        batch.add_column(sa.Column("failing_since", sa.DateTime(timezone=True), nullable=True))
     with op.batch_alter_table("demo_accounts") as batch:
         batch.add_column(sa.Column("starting_balance", sa.Float(), server_default="10000", nullable=False))
         batch.add_column(sa.Column("peak_equity", sa.Float(), server_default="10000", nullable=False))
@@ -410,7 +412,7 @@ def downgrade() -> None:
     for table, columns in (
         ("audit_logs", ("signature", "key_id", "hash_version")),
         ("demo_accounts", ("epoch", "day_start_equity", "trading_day", "peak_equity", "starting_balance")),
-        ("monitor_rules", ("last_error", "timeframe")),
+        ("monitor_rules", ("failing_since", "last_error", "direction", "timeframe")),
         ("notifications", ("category",)),
         ("user_preferences", ("settings_json",)),
         ("api_keys", ("last_used_at", "expires_at")),

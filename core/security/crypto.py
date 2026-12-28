@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -36,6 +36,8 @@ def hash_password(password: str) -> str:
     """Hash a password using Argon2id."""
     if len(password) < 8:
         raise SecurityError("Password must be at least 8 characters long.", code="WEAK_PASSWORD")
+    if len(password) > 1024:
+        raise SecurityError("Password is too long.", code="WEAK_PASSWORD")
     return _PASSWORD_HASHER.hash(password)
 
 
@@ -43,10 +45,17 @@ def verify_password(password: str, password_hash: str) -> bool:
     """Verify a password against an Argon2id hash."""
     try:
         return bool(_PASSWORD_HASHER.verify(password_hash, password))
-    except VerifyMismatchError:
+    except (VerificationError, InvalidHashError):
         return False
-    except Exception:
-        return False
+
+
+def password_needs_rehash(password_hash: str) -> bool:
+    """True when a stored hash was made with weaker settings than today's."""
+    return _PASSWORD_HASHER.check_needs_rehash(password_hash)
+
+
+#: Checked when an account does not exist, so that a missing account takes as long to refuse as a wrong password.
+DUMMY_PASSWORD_HASH = _PASSWORD_HASHER.hash("no account has this password")
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -135,7 +144,7 @@ def create_signed_token(payload: dict[str, Any], secret_key: str, ttl_minutes: i
 
 def verify_signed_token(token: str, secret_key: str) -> dict[str, Any]:
     """Verify an HMAC-SHA256 signed token and enforce expiration."""
-    if "." not in token:
+    if "." not in token or not token.isascii() or len(token) > 8192:
         raise SecurityError("Malformed authentication token.", code="INVALID_TOKEN")
     encoded, provided_sig = token.rsplit(".", 1)
     expected_sig = hmac.new(secret_key.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).hexdigest()
@@ -146,6 +155,8 @@ def verify_signed_token(token: str, secret_key: str) -> dict[str, Any]:
         payload: dict[str, Any] = json.loads(raw.decode("utf-8"))
     except Exception as exc:
         raise SecurityError("Corrupted token payload.", code="INVALID_TOKEN") from exc
+    if not isinstance(payload, dict):
+        raise SecurityError("Corrupted token payload.", code="INVALID_TOKEN")
 
     exp = payload.get("exp")
     if not isinstance(exp, int) or exp < int(datetime.now(UTC).timestamp()):

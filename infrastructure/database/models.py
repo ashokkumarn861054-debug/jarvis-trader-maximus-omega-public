@@ -268,9 +268,13 @@ class MonitorRuleRecord(Base):
     condition_type: Mapped[str] = mapped_column(String(32), nullable=False)
     target_price: Mapped[float] = mapped_column(Float, nullable=False)
     timeframe: Mapped[str] = mapped_column(String(8), default="H1", server_default="H1", nullable=False)
+    #: 1 when the rule fires at or above its target, -1 at or below, 0 when the condition itself says which.
+    direction: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     triggered: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    #: Start of the current run of failed checks.
+    failing_since: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     last_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     triggered_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
