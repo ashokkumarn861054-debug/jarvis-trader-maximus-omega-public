@@ -52,7 +52,6 @@ _SECRET_FIELDS: frozenset[str] = frozenset(
         "gemini_api_key",
         "alpha_vantage_api_key",
         "twelve_data_api_key",
-        "news_api_key",
         "broker_api_key",
         "broker_account_id",
     }
@@ -191,7 +190,6 @@ class Settings:
     upstox_private_use: bool = False
     alpha_vantage_api_key: str | None = None
     twelve_data_api_key: str | None = None
-    news_api_key: str | None = None
 
     # Background worker
     worker_enabled: bool = True
@@ -387,7 +385,6 @@ class Settings:
             upstox_private_use=get_bool("JARVIS_UPSTOX_PRIVATE_USE_ACK", False),
             alpha_vantage_api_key=get("JARVIS_ALPHA_VANTAGE_API_KEY") or None,
             twelve_data_api_key=get("JARVIS_TWELVE_DATA_API_KEY") or None,
-            news_api_key=get("JARVIS_NEWS_API_KEY") or None,
             worker_enabled=get_bool("JARVIS_WORKER_ENABLED", True),
             worker_interval_seconds=get_float("JARVIS_WORKER_INTERVAL_SECONDS", 15.0),
             paper_starting_balance=get_float(
