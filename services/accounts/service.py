@@ -8,6 +8,7 @@ import secrets
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -16,11 +17,21 @@ from sqlalchemy.orm import Session
 
 from core.configuration.settings import Settings
 from core.contracts.vocabulary import Timeframe
-from core.exceptions import ConflictError, InvalidRequestError, NotFoundError, PermissionDeniedError, SecurityError
+from core.exceptions import (
+    ConflictError,
+    InvalidRequestError,
+    NotFoundError,
+    PermissionDeniedError,
+    SecurityError,
+    StepUpRequiredError,
+)
 from core.observability import get_logger
+from core.security import totp
 from core.security.crypto import (
     DUMMY_PASSWORD_HASH,
     create_signed_token,
+    decrypt_aes_256_gcm,
+    encrypt_aes_256_gcm,
     hash_password,
     password_needs_rehash,
     password_problem,
@@ -31,15 +42,17 @@ from core.security.guards import LoginGuard, safe_join_path
 from infrastructure.database.models import (
     ApiKeyRecord,
     Base,
+    RiskLimitVersionRecord,
     RiskSettingsRecord,
     ScreenshotRecord,
+    SecondFactorRecord,
     UserPreferenceRecord,
     UserRecord,
 )
 from infrastructure.database.session import DatabaseManager
 from services.accounts.permissions import ROLES, Principal, parse_key_scopes, role_scopes, stored_key_scopes
 from services.markets.instruments import get_instrument
-from services.risk.policy import validate_limits
+from services.risk.policy import RiskPolicy, validate_limits
 
 log = get_logger(__name__)
 
@@ -47,7 +60,21 @@ _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s.]+(\.[^@\s.]+)+$")
 _REGISTRATION_LOCK = 0x4A524547  # "JREG"
 _MAX_KEYS = 25
 _MAX_WATCHLIST = 50
-_WITHHELD_COLUMNS = frozenset({"password_hash", "key_hash", "storage_filename", "session_version"})
+#: Never exported: secrets, and hashes that stand for them.
+_WITHHELD_COLUMNS = frozenset(
+    {
+        "password_hash",
+        "key_hash",
+        "storage_filename",
+        "session_version",
+        "secret_blob",
+        "last_step",
+        "credentials_blob",
+        "credentials_id",
+        "account_hash",
+        "process_id",
+    }
+)
 
 DEFAULT_WATCHLISTS: dict[str, tuple[str, ...]] = {
     "IN": ("NIFTY50", "BANKNIFTY", "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "BTCUSD", "USDINR"),
@@ -233,6 +260,96 @@ class AccountService:
             raise NotFoundError("Account not found.")
         return user
 
+    # Second step ----------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _factor_label(user_id: str) -> bytes:
+        """Ties the encrypted secret to its owner, so a row copied to someone else cannot be read."""
+        return f"second-factor:{user_id}".encode()
+
+    def second_factor(self, user_id: str) -> dict[str, Any]:
+        with self._db.read_session() as db:
+            row = db.get(SecondFactorRecord, user_id)
+        ready = row is not None and row.confirmed_at is not None
+        return {"enabled": ready, "since": row.confirmed_at.isoformat() if ready and row and row.confirmed_at else None}
+
+    def start_second_factor(self, user_id: str, password: str, address: str) -> dict[str, Any]:
+        """Make a secret for an authenticator app. It counts only after :meth:`confirm_second_factor`."""
+        self._confirm(user_id, password, address)
+        secret = totp.new_secret()
+        blob = encrypt_aes_256_gcm(secret, self._settings.encryption_key, self._factor_label(user_id))
+        with self._db.session() as db:
+            email = self._user(db, user_id).email
+            row = db.get(SecondFactorRecord, user_id)
+            if row is not None and row.confirmed_at is not None:
+                raise ConflictError("An authenticator app is already set up. Remove it first.")
+            if row is None:
+                row = SecondFactorRecord(user_id=user_id)
+                db.add(row)
+            row.secret_blob, row.last_step, row.created_at = blob, 0, self._clock()
+        return {
+            "secret": totp.secret_text(secret),
+            "address": totp.setup_address(secret, email, self._settings.app_name),
+        }
+
+    def _use_code(self, db: Session, row: SecondFactorRecord, code: str) -> bool:
+        """Check a code and mark it as used, inside the caller's transaction."""
+        secret = decrypt_aes_256_gcm(row.secret_blob, self._settings.encryption_key, self._factor_label(row.user_id))
+        step = totp.matching_step(secret, code, self._clock(), row.last_step)
+        if step is None:
+            return False
+        row.last_step = step
+        return True
+
+    def confirm_second_factor(self, user_id: str, code: str, address: str) -> dict[str, Any]:
+        """Turn the second step on once the app shows a right code."""
+        self._guard.check(address, user_id)
+        with self._db.session() as db:
+            row = db.get(SecondFactorRecord, user_id)
+            if row is None:
+                raise NotFoundError("Set up an authenticator app first.")
+            correct = self._use_code(db, row, code)
+            if correct and row.confirmed_at is None:
+                row.confirmed_at = self._clock()
+                self._db.append_audit_event(db, "SECOND_FACTOR_ON", user_id, {})
+        if not correct:
+            self._guard.failed(address, user_id)
+            raise StepUpRequiredError("That code is not right. Enter the one your authenticator app shows now.")
+        self._guard.succeeded(address, user_id)
+        return self.second_factor(user_id)
+
+    def remove_second_factor(self, user_id: str, password: str, code: str, address: str) -> None:
+        self.step_up(user_id, password, code, address)
+        self.clear_second_factor(user_id, by="owner")
+
+    def clear_second_factor(self, user_id: str, *, by: str = "operator") -> bool:
+        """Forget the authenticator app. The operator's command line uses it when someone has lost theirs."""
+        with self._db.session() as db:
+            row = db.get(SecondFactorRecord, user_id)
+            if row is None:
+                return False
+            db.delete(row)
+            self._db.append_audit_event(db, "SECOND_FACTOR_OFF", user_id, {"by": by})
+            return True
+
+    def step_up(self, user_id: str, password: str, code: str, address: str) -> str:
+        """Ask again who is there, before something that matters. Returns how the person proved it.
+
+        The password is always needed, and a current code too once an authenticator app is set up.
+        """
+        if not password:
+            raise StepUpRequiredError("Enter your password to continue.")
+        self._confirm(user_id, password, address)
+        with self._db.session() as db:
+            row = db.get(SecondFactorRecord, user_id)
+            if row is None or row.confirmed_at is None:
+                return "password"
+            correct = self._use_code(db, row, code)
+        if not correct:
+            self._guard.failed(address, user_id)
+            raise StepUpRequiredError("Enter the current code from your authenticator app. Each code works once.")
+        return "password_and_code"
+
     # API keys -------------------------------------------------------------------------------------------
 
     def create_key(
@@ -346,9 +463,18 @@ class AccountService:
             row.updated_at = self._clock()
         return self.preferences(user_id)
 
-    def set_risk_limits(self, user_id: str, limits: Mapping[str, Any]) -> dict[str, float | int]:
-        """Replace a user's own limits. The risk authority applies only those stricter than the platform's."""
+    def loosened_limits(self, user_id: str, limits: Mapping[str, Any], platform: RiskPolicy) -> list[str]:
+        """The limits that a change would make less strict. Making one looser needs the password."""
+        before = platform.tightened(self.risk_limits(user_id))
+        return before.loosened_by(platform.tightened(validate_limits(limits)))
+
+    def set_risk_limits(
+        self, user_id: str, limits: Mapping[str, Any], *, loosened: Sequence[str] = (), reason: str = ""
+    ) -> dict[str, float | int]:
+        """Replace a user's own limits, and keep the version before. The risk authority applies only those stricter
+        than the platform's."""
         checked = validate_limits(limits)
+        now = self._clock()
         with self._db.session() as db:
             row = db.get(RiskSettingsRecord, user_id)
             before = dict(row.limits_json) if row is not None else {}
@@ -356,14 +482,51 @@ class AccountService:
                 row = RiskSettingsRecord(user_id=user_id)
                 db.add(row)
             row.limits_json = dict(checked)
-            row.updated_at = self._clock()
-            self._db.append_audit_event(db, "RISK_LIMITS_CHANGED", user_id, {"before": before, "after": checked})
+            row.updated_at = now
+            version = 1 + (
+                db.execute(
+                    select(func.max(RiskLimitVersionRecord.version)).where(RiskLimitVersionRecord.user_id == user_id)
+                ).scalar_one()
+                or 0
+            )
+            db.add(
+                RiskLimitVersionRecord(
+                    user_id=user_id, version=version, limits_json=dict(checked), loosened_json=list(loosened),
+                    reason=reason[:300], created_at=now,
+                )
+            )  # fmt: skip
+            self._db.append_audit_event(
+                db,
+                "RISK_LIMITS_CHANGED",
+                user_id,
+                {"version": version, "before": before, "after": checked, "loosened": list(loosened)},
+            )
         return checked
 
     def risk_limits(self, user_id: str) -> dict[str, Any]:
         with self._db.read_session() as db:
             row = db.get(RiskSettingsRecord, user_id)
             return dict(row.limits_json) if row is not None else {}
+
+    def risk_limit_versions(self, user_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        """Every version of a person's limits, newest first."""
+        with self._db.read_session() as db:
+            rows = db.execute(
+                select(RiskLimitVersionRecord)
+                .where(RiskLimitVersionRecord.user_id == user_id)
+                .order_by(RiskLimitVersionRecord.version.desc())
+                .limit(limit)
+            ).scalars()
+            return [
+                {
+                    "version": row.version,
+                    "limits": dict(row.limits_json),
+                    "loosened": list(row.loosened_json),
+                    "reason": row.reason,
+                    "created_at": row.created_at.isoformat(),
+                }
+                for row in rows
+            ]
 
     # Export and deletion --------------------------------------------------------------------------------
 
@@ -376,9 +539,7 @@ class AccountService:
                 owner = table.c.id if table.name == "users" else table.c.user_id
                 columns = [c for c in table.columns if c.name not in _WITHHELD_COLUMNS]
                 rows = db.execute(select(*columns).where(owner == user_id)).mappings()
-                out[table.name] = [
-                    {k: v.isoformat() if isinstance(v, datetime) else v for k, v in row.items()} for row in rows
-                ]
+                out[table.name] = [{k: _plain_value(v) for k, v in row.items()} for row in rows]
         return out
 
     def delete_account(self, user_id: str, password: str, address: str) -> None:
@@ -456,6 +617,13 @@ class AccountService:
             user.password_hash = hashed
             user.session_version += 1
             self._db.append_audit_event(db, "USER_PASSWORD_RESET", user_id, {"by": "operator"})
+
+
+def _plain_value(value: Any) -> Any:
+    """A stored value as JSON can hold it."""
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return format(value, "f") if isinstance(value, Decimal) else value
 
 
 def remove_files(storage_dir: Path, names: Sequence[str]) -> int:

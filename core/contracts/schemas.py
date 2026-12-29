@@ -145,8 +145,11 @@ class StructureEvent(BaseModel):
 MAX_ORDER_QUANTITY = 10_000_000.0
 
 
-class DemoOrderRequest(BaseModel):
-    """A paper order. ``quantity_lots`` is lots for currencies and units, shares, or coins elsewhere."""
+class OrderTerms(BaseModel):
+    """What every order says, whichever account it is for.
+
+    ``quantity_lots`` is lots for currencies and units, shares, or coins elsewhere.
+    """
 
     model_config = ConfigDict(allow_inf_nan=False)
 
@@ -163,6 +166,11 @@ class DemoOrderRequest(BaseModel):
     idempotency_key: str = Field(min_length=4, max_length=128)
     analysis_id: str | None = Field(default=None, max_length=64)
     strategy_tag: str | None = Field(default=None, max_length=64)
+
+
+class DemoOrderRequest(OrderTerms):
+    """A paper order."""
+
     account_mode: Literal["demo"] = "demo"
 
 

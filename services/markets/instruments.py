@@ -22,6 +22,11 @@ from core.exceptions import InvalidRequestError
 from core.money import plain
 from services.markets.calendars import TradingCalendar, get_calendar
 
+#: Country of each exchange calendar that shares and funds use.
+_COUNTRIES = MappingProxyType(
+    {"XNSE": "IN", "XBOM": "IN", "XNYS": "US", "XLON": "GB", "XETR": "DE", "XTKS": "JP", "XHKG": "HK"}
+)
+
 
 class MarketCategory(StrEnum):
     GLOBAL_EQUITIES = "global_equities"
@@ -89,6 +94,18 @@ class Instrument:
         if self.market is MarketClass.CRYPTO and self.base_currency:
             return self.base_currency
         return self.symbol
+
+    @property
+    def country(self) -> str | None:
+        """Where the security is listed. Currencies, coins, and world commodity prices belong to no country."""
+        if self.market not in (MarketClass.STOCKS, MarketClass.ETFS):
+            return None
+        return _COUNTRIES.get(self.calendar_id)
+
+    @property
+    def mic(self) -> str | None:
+        """The exchange's own code (ISO 10383), where the listing exchange is known."""
+        return self.exchange if self.exchange in _COUNTRIES and self.exchange != "XNYS" else None
 
     @property
     def pip(self) -> float:

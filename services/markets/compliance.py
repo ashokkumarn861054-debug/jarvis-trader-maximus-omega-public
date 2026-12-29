@@ -1,9 +1,10 @@
 """Jurisdiction and eligibility rules.
 
-These rules decide how an instrument is labelled and what the interface tells the user. They never enable
-anything: real-money trading is off everywhere in this build, whatever a rule says. They are a reading of
-public regulator pages on the date shown, not legal advice. A jurisdiction without loaded rules is reported
-as not assessed rather than assumed to be allowed.
+These rules decide how an instrument is labelled, what the interface tells the user, and through which brokers a
+real-money order could go at all. They never enable anything by themselves: an open route still needs the operator's
+switch, the owner's authorization, and every other check. They are a reading of public regulator pages on the date
+shown, not legal advice. A jurisdiction without loaded rules is reported as not assessed, and what is not assessed is
+blocked.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ class Eligibility(StrEnum):
     NOT_ASSESSED = "not_assessed"
 
 
-REVIEWED_ON = "2026-12-28"
+REVIEWED_ON = "2026-12-29"
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,11 @@ class EligibilityRule:
     conditions: tuple[str, ...] = ()
     sources: tuple[RuleSource, ...] = ()
 
+
+_SEBI_ALGO_TIMELINE = RuleSource(
+    "SEBI circular of 30 September 2025 on when the rules for retail algorithmic trading apply",
+    "https://www.sebi.gov.in/sebi_data/attachdocs/sep-2025/1759232056254.pdf",
+)
 
 _ALGO_CONDITIONS = (
     "Use a SEBI-registered broker; orders sent through an API need that broker's client-specific key, "
@@ -180,7 +186,7 @@ def assess(instrument: Instrument, jurisdiction: str) -> dict[str, Any]:
         "conditions": list(rule.conditions),
         "sources": [{"title": s.title, "url": s.url} for s in rule.sources],
         "platform_support": effective_support(instrument, region).value,
-        "real_money_trading_enabled": False,
+        "live_routes": live_routes(instrument, region),
         "reviewed_on": REVIEWED_ON,
         "disclaimer": "General information read from public pages on the review date. Not legal or tax advice.",
     }
@@ -199,3 +205,64 @@ def effective_support(instrument: Instrument, jurisdiction: str) -> SupportState
     if blocked and instrument.support is SupportState.PAPER:
         return SupportState.RESEARCH_ONLY
     return instrument.support
+
+
+@dataclass(frozen=True)
+class LiveRoute:
+    """Whether real-money orders for an instrument may go through one broker, as far as the loaded rules say."""
+
+    permitted: bool
+    reason: str
+    conditions: tuple[str, ...] = ()
+    sources: tuple[RuleSource, ...] = ()
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "permitted": self.permitted,
+            "reason": self.reason,
+            "conditions": list(self.conditions),
+            "sources": [{"title": s.title, "url": s.url} for s in self.sources],
+            "reviewed_on": REVIEWED_ON,
+        }
+
+
+#: Brokers with an adapter here that are registered with SEBI for Indian exchanges.
+_SEBI_REGISTERED = {"upstox": "Upstox", "zerodha": "Zerodha"}
+_NEEDS_REVIEW = "A qualified person has to confirm this route before it can be opened."
+
+
+def live_route(instrument: Instrument, broker: str, jurisdiction: str) -> LiveRoute:
+    """Real-money orders are blocked unless a rule clearly allows them. Practice accounts do not need a route."""
+    region = jurisdiction.upper()
+    if region != "IN":
+        return LiveRoute(
+            False, f"The rules for real-money trading from '{region}' have not been assessed. {_NEEDS_REVIEW}"
+        )
+    if instrument.category is MarketCategory.INDIAN_EQUITIES:
+        if broker in _SEBI_REGISTERED:
+            return LiveRoute(
+                True,
+                f"Indian shares can be traded through {_SEBI_REGISTERED[broker]}, which is registered with SEBI.",
+                _ALGO_CONDITIONS,
+                (_SEBI_ALGO, _SEBI_ALGO_TIMELINE),
+            )
+        return LiveRoute(False, "Indian shares need a broker that is registered with SEBI.", (), (_SEBI_ALGO,))
+    rule = _INDIA.get(instrument.category)
+    if rule is None:
+        what = instrument.category.value.replace("_", " ")
+        return LiveRoute(False, f"The rules for {what} have not been assessed for residents of India. {_NEEDS_REVIEW}")
+    if instrument.category in (MarketCategory.GLOBAL_EQUITIES, MarketCategory.INTERNATIONAL_EQUITIES):
+        why = (
+            "Overseas shares are possible under the Liberalised Remittance Scheme, but whether this broker, this kind "
+            "of account, and the money's route meet its conditions is not clear."
+        )
+        return LiveRoute(False, f"{why} {_NEEDS_REVIEW}", rule.conditions, rule.sources)
+    return LiveRoute(False, f"{rule.summary} {_NEEDS_REVIEW}", rule.conditions, rule.sources)
+
+
+def live_routes(instrument: Instrument, jurisdiction: str) -> list[dict[str, Any]]:
+    """The answer for each broker that could take the instrument for real money."""
+    brokers = ("upstox", "zerodha") if instrument.category is MarketCategory.INDIAN_EQUITIES else ("alpaca",)
+    if instrument.category not in (MarketCategory.INDIAN_EQUITIES, MarketCategory.GLOBAL_EQUITIES):
+        return [{"broker": None, **live_route(instrument, "", jurisdiction).as_dict()}]
+    return [{"broker": b, **live_route(instrument, b, jurisdiction).as_dict()} for b in brokers]

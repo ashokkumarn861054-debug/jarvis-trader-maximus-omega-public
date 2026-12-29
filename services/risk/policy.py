@@ -30,11 +30,24 @@ class RiskPolicy:
     max_symbol_exposure_pct: float = 0.30
     max_sector_exposure_pct: float = 0.60
     max_total_exposure_lots: float = 5.0
+    #: One country other than the account's own, and everything priced in another currency.
+    max_country_exposure_pct: float = 0.40
+    max_foreign_currency_pct: float = 0.60
+    #: Holdings that have moved together with the instrument being bought.
+    max_correlated_exposure_pct: float = 0.60
+    correlation_threshold: float = 0.70
+    #: What one very bad day, or an opening gap past every stop, would cost.
+    max_gap_loss_pct: float = 0.25
+    #: Share of the money in all of a person's broker accounts that is at one broker.
+    max_broker_share_pct: float = 1.0
 
     # Counts.
     max_open_positions: int = 10
     max_same_currency_positions: int = 3
     max_orders_per_hour: int = 20
+    max_orders_per_day: int = 60
+    max_strategy_orders_per_hour: int = 10
+    max_losing_streak: int = 5
     duplicate_window_seconds: int = 3
 
     # Market conditions.
@@ -71,6 +84,15 @@ class RiskPolicy:
             changes[name] = max(current, value) if name in _LARGER_IS_STRICTER else min(current, value)
         return replace(self, **changes) if changes else self
 
+    def loosened_by(self, other: RiskPolicy) -> list[str]:
+        """The limits that would be less strict under ``other``."""
+        found = []
+        for item in fields(self):
+            mine, theirs = getattr(self, item.name), getattr(other, item.name)
+            if theirs < mine if item.name in _LARGER_IS_STRICTER else theirs > mine:
+                found.append(item.name)
+        return found
+
     def as_dict(self) -> dict[str, float]:
         return asdict(self)
 
@@ -101,6 +123,12 @@ _HARD_CEILINGS: dict[str, float] = {
     "max_margin_use_pct": 1.0,
     "max_symbol_exposure_pct": 1.0,
     "max_sector_exposure_pct": 1.0,
+    "max_country_exposure_pct": 1.0,
+    "max_foreign_currency_pct": 1.0,
+    "max_correlated_exposure_pct": 1.0,
+    "correlation_threshold": 1.0,
+    "max_gap_loss_pct": 0.50,
+    "max_broker_share_pct": 1.0,
     "max_signal_age_seconds": 86_400,
 }
 

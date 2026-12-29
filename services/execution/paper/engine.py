@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, NoReturn
 from zoneinfo import ZoneInfo
@@ -47,7 +47,7 @@ from services.execution.paper.ledger import (
     direction,
     new_id,
 )
-from services.execution.paper.pricing import BarWalk, Mark, PriceDesk, TimedBar, is_simulated
+from services.execution.paper.pricing import BarWalk, Mark, PriceDesk, SharedMoves, TimedBar, is_simulated
 from services.execution.paper.reports import PaperReports, account_dict, order_dict
 from services.execution.reference import ReferenceStats
 from services.execution.venue import Execution, ExecutionVenue, PaperVenue, simulate_execution
@@ -93,6 +93,8 @@ class _Prices:
     account_marks: Mapping[str, Mark]
     #: What the daily history now says the price was on the day the position was opened.
     entry_day_close: float | None = None
+    #: How everything the account holds has moved, for the limits on shared risk.
+    moves: SharedMoves = field(default_factory=SharedMoves)
 
 
 class PaperTradingEngine:
@@ -200,12 +202,23 @@ class PaperTradingEngine:
             return account.currency, self._book.active_orders(db, account)
 
     def _account_state(
-        self, db: Session, account: DemoAccountRecord, marks: Mapping[str, Mark], exclude: str | None = None
+        self,
+        db: Session,
+        account: DemoAccountRecord,
+        marks: Mapping[str, Mark],
+        exclude: str | None = None,
+        moves: SharedMoves | None = None,
     ) -> AccountState:
-        return self._book.state(db, account, marks, venue_connected=self._venue.connected(), exclude=exclude)
+        return self._book.state(
+            db, account, marks, venue_connected=self._venue.connected(), exclude=exclude,
+            shocks=moves.shocks if moves is not None else None,
+        )  # fmt: skip
+
+    def _moves(self, instrument: Instrument, active: Sequence[DemoOrderRecord], simulated: bool) -> SharedMoves:
+        return self._desk.shared_moves(instrument, (o.instrument for o in active), simulated=simulated)
 
     @staticmethod
-    def _market_state(mark: Mark, stats: ReferenceStats) -> MarketState:
+    def _market_state(mark: Mark, stats: ReferenceStats, moves: SharedMoves) -> MarketState:
         return MarketState(
             quote=mark.quote,
             fx_rate=mark.fx_rate,
@@ -214,6 +227,8 @@ class PaperTradingEngine:
             volatility_ratio=stats.volatility_ratio,
             previous_close=stats.previous_close,
             daily_volatility=stats.daily_volatility,
+            one_day_shock=stats.one_day_shock,
+            correlations=moves.correlations,
         )
 
     def preview_order(self, user_id: str, request: DemoOrderRequest) -> dict[str, Any]:
@@ -224,10 +239,11 @@ class PaperTradingEngine:
         mark = self._desk.mark(order.instrument, currency)
         stats = self._desk.reference(instrument, simulated=mark.is_simulated)
         marks, _ = self._desk.marks(active, currency)
+        moves = self._moves(instrument, active, mark.is_simulated)
         with self._db.read_session() as db:
-            state = self._account_state(db, self._book.get(db, user_id), marks)
+            state = self._account_state(db, self._book.get(db, user_id), marks, moves=moves)
         decision = self._authority.evaluate_order(
-            user_id, order, instrument, self._market_state(mark, stats), state, limits=limits, now=self._clock()
+            user_id, order, instrument, self._market_state(mark, stats, moves), state, limits=limits, now=self._clock()
         )
         slippage = self._slippage(mark, stats, order.quantity_lots)
         limit = order.limit_price if order.order_type is OrderType.LIMIT else None
@@ -279,7 +295,8 @@ class PaperTradingEngine:
             self._reject_unpriced(user_id, order, exc.message)
         stats = self._desk.reference(instrument, simulated=mark.is_simulated)
         marks, _ = self._desk.marks(active, currency)
-        prices = _Prices(mark, stats, marks)
+        moves = self._moves(instrument, active, mark.is_simulated)
+        prices = _Prices(mark, stats, marks, moves=moves)
 
         rejected: RiskRejectionError | None = None
         result: OrderResult | None = None
@@ -291,9 +308,9 @@ class PaperTradingEngine:
             if account.currency != currency:
                 raise ConflictError("The account was reset while this order was being checked. Send it again.")
             now = self._clock()
-            state = self._account_state(db, account, marks)
+            state = self._account_state(db, account, marks, moves=moves)
             decision = self._authority.evaluate_order(
-                user_id, order, instrument, self._market_state(mark, stats), state, limits=limits, now=now
+                user_id, order, instrument, self._market_state(mark, stats, moves), state, limits=limits, now=now
             )
             record = self._new_record(user_id, account, order, mark)
             record.risk_amount = decision.computed_risk_amount
@@ -795,7 +812,10 @@ class PaperTradingEngine:
                 if order.filled_at is not None
                 else None
             )
-            prices = _Prices(mark, stats, marks, entry_day)
+            # Only a waiting order can add risk, so only it needs to know how the holdings move together.
+            others = [o for o in active if o.id != order.id] if order.status == PENDING else []
+            moves = self._moves(mark.instrument, others, mark.is_simulated) if others else SharedMoves()
+            prices = _Prices(mark, stats, marks, entry_day, moves)
             events.extend(self._process_order(user_id, order.id, prices, walk, limits))
 
         day_start = self._book.day_start(self._clock())
@@ -1027,7 +1047,9 @@ class PaperTradingEngine:
             }
         )
         market_state = self._market_state(
-            Mark(mark.instrument, quote, mark.fx_rate, mark.cost_currency, mark.cost_fx_rate), prices.stats
+            Mark(mark.instrument, quote, mark.fx_rate, mark.cost_currency, mark.cost_fx_rate),
+            prices.stats,
+            prices.moves,
         )
         db.flush()
         decision = self._authority.evaluate_order(
@@ -1035,7 +1057,7 @@ class PaperTradingEngine:
             order,
             mark.instrument,
             market_state,
-            self._account_state(db, account, prices.account_marks, exclude=record.id),
+            self._account_state(db, account, prices.account_marks, exclude=record.id, moves=prices.moves),
             limits=limits,
             now=self._clock(),
             triggered=True,

@@ -7,6 +7,7 @@ with a freshly migrated database, so a model change without a migration fails th
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -18,6 +19,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     TypeDecorator,
@@ -53,6 +55,23 @@ class UTCDateTime(TypeDecorator[datetime]):
         if value is None:
             return None
         return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+class ExactDecimal(TypeDecorator[Decimal]):
+    """Decimal numbers, stored as text. SQLite has no exact decimal type and would round them."""
+
+    impl = String(40)
+    cache_ok = True
+
+    def process_bind_param(self, value: Decimal | None, dialect: Dialect) -> str | None:
+        if value is None:
+            return None
+        if not value.is_finite():
+            raise ValueError("Only finite numbers can be stored.")
+        return format(value, "f")
+
+    def process_result_value(self, value: str | None, dialect: Dialect) -> Decimal | None:
+        return None if value is None else Decimal(value)
 
 
 class Base(DeclarativeBase):
@@ -510,3 +529,220 @@ class JobLeaseRecord(Base):
     last_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     run_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     failure_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class SecondFactorRecord(Base):
+    """A person's code generator for the second step. The secret is encrypted."""
+
+    __tablename__ = "second_factors"
+
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), primary_key=True)
+    secret_blob: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    #: Unset until the first correct code proves that the generator was set up.
+    confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    #: The time step of the last code used, so that no code works twice.
+    last_step: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+
+
+class BrokerAccountRecord(Base):
+    """An account at a broker. Whether it may trade is worked out each time and never stored here."""
+
+    __tablename__ = "broker_accounts"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), index=True)
+    broker: Mapped[str] = mapped_column(String(32), nullable=False)
+    environment: Mapped[str] = mapped_column(String(16), nullable=False)
+    label: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: The last characters of the account number, for the person to recognise it.
+    account_hint: Mapped[str] = mapped_column(String(24), default="", nullable=False)
+    #: A keyed hash of the account number, to notice when a new sign-in belongs to another account.
+    account_hash: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    currency: Mapped[str] = mapped_column(String(8), default="", nullable=False)
+    credentials_blob: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    #: Changes whenever the credentials do. A live authorization is only good for the one it was given for.
+    credentials_id: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    status_detail: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    token_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    verified_by: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    profile_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    balances_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    holdings_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    #: Quantities that were last agreed with the broker, and our own fills up to then.
+    baseline_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    reconciled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    differences_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    last_synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+
+
+class LiveAuthorizationRecord(Base):
+    """The owner's written permission to trade real money in one account, within bounds, for a limited time."""
+
+    __tablename__ = "live_authorizations"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), index=True)
+    account_id: Mapped[str] = mapped_column(String(64), ForeignKey("broker_accounts.id"), index=True)
+    bounds_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: How the owner proved who they are: the password, or the password and a code.
+    method: Mapped[str] = mapped_column(String(32), nullable=False)
+    app_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: The running program it was given to. A restart ends it.
+    process_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    credentials_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    granted_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    end_reason: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+
+class OrderIntentRecord(Base):
+    """An order for a broker, stored before anything is sent, with every check it went through."""
+
+    __tablename__ = "order_intents"
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_order_intents_key"),
+        Index("ix_order_intents_account_state", "account_id", "state"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), index=True)
+    account_id: Mapped[str] = mapped_column(String(64), ForeignKey("broker_accounts.id"), index=True)
+    broker: Mapped[str] = mapped_column(String(32), nullable=False)
+    mode: Mapped[str] = mapped_column(String(24), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: Our own short name for the order. The broker keeps it, so the order can be found after a lost answer.
+    client_ref: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    origin: Mapped[str] = mapped_column(String(16), nullable=False)
+    strategy_tag: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    instrument: Mapped[str] = mapped_column(String(32), nullable=False)
+    side: Mapped[str] = mapped_column(String(8), nullable=False)
+    order_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    product: Mapped[str] = mapped_column(String(16), nullable=False)
+    time_in_force: Mapped[str] = mapped_column(String(8), nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(ExactDecimal, nullable=False)
+    #: The price actually sent. A market order leaves as a limit at the edge of its price collar.
+    limit_price: Mapped[Decimal | None] = mapped_column(ExactDecimal, nullable=True)
+    trigger_price: Mapped[Decimal | None] = mapped_column(ExactDecimal, nullable=True)
+    stop_loss: Mapped[Decimal | None] = mapped_column(ExactDecimal, nullable=True)
+    take_profit: Mapped[Decimal | None] = mapped_column(ExactDecimal, nullable=True)
+    reduces: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    state: Mapped[str] = mapped_column(String(24), index=True, nullable=False)
+    state_reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    request_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    checks_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    preview_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    #: Value in the instrument's currency and in the account's, at the price sent.
+    order_value: Mapped[Decimal | None] = mapped_column(ExactDecimal, nullable=True)
+    account_value: Mapped[Decimal | None] = mapped_column(ExactDecimal, nullable=True)
+    authorization_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    limits_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    confirm_by: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    broker_order_id: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    exchange_order_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    filled_quantity: Mapped[Decimal] = mapped_column(ExactDecimal, default=Decimal(0), nullable=False)
+    average_price: Mapped[Decimal | None] = mapped_column(ExactDecimal, nullable=True)
+    #: How often a lost answer has been looked up, and when to look again.
+    checks_made: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    next_check_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class OrderEventRecord(Base):
+    """One step in the life of a broker order. Rows are added and never changed."""
+
+    __tablename__ = "order_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[str] = mapped_column(String(64), ForeignKey("order_intents.id"), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: Who caused it: the person, the gateway, the broker, or the reconciler.
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    from_state: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    to_state: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    detail_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+
+
+class BrokerFillRecord(Base):
+    """A trade the broker reported for one of our orders. The broker's trade number makes a repeat harmless."""
+
+    __tablename__ = "broker_fills"
+    __table_args__ = (UniqueConstraint("account_id", "trade_id", name="uq_broker_fills_trade"),)
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    order_id: Mapped[str] = mapped_column(String(64), ForeignKey("order_intents.id"), index=True)
+    account_id: Mapped[str] = mapped_column(String(64), ForeignKey("broker_accounts.id"), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), index=True)
+    trade_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(ExactDecimal, nullable=False)
+    price: Mapped[Decimal] = mapped_column(ExactDecimal, nullable=False)
+    fee: Mapped[Decimal | None] = mapped_column(ExactDecimal, nullable=True)
+    traded_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+
+
+class KillSwitchRecord(Base):
+    """An emergency stop. It blocks new orders while ``cleared_at`` is empty, and the row stays afterwards."""
+
+    __tablename__ = "kill_switches"
+    __table_args__ = (Index("ix_kill_switches_active", "user_id", "cleared_at"),)
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), index=True)
+    #: "server" for everyone on this server, "all" for one person, or one account or strategy.
+    scope: Mapped[str] = mapped_column(String(16), nullable=False)
+    target: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    reason: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    set_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+    cleared_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class RiskLimitVersionRecord(Base):
+    """Every version of a person's own risk limits. A change adds a row."""
+
+    __tablename__ = "risk_limit_versions"
+    __table_args__ = (UniqueConstraint("user_id", "version", name="uq_risk_limit_versions"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    limits_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: Names of the limits that became looser. Loosening one needs the password.
+    loosened_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    reason: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+
+
+class AccountSnapshotRecord(Base):
+    """What an account was worth, once a day: the equity curve, and the start of the day for the loss limit."""
+
+    __tablename__ = "account_snapshots"
+    __table_args__ = (UniqueConstraint("user_id", "account_ref", "epoch", "day", name="uq_account_snapshots_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), index=True)
+    #: "paper" or the id of a broker account.
+    account_ref: Mapped[str] = mapped_column(String(64), nullable=False)
+    epoch: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    #: The trading day in the account's own time zone.
+    day: Mapped[str] = mapped_column(String(10), nullable=False)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False)
+    #: The first and the latest value seen that day, and the highest ever seen by then.
+    opening: Mapped[float] = mapped_column(Float, nullable=False)
+    equity: Mapped[float] = mapped_column(Float, nullable=False)
+    peak: Mapped[float] = mapped_column(Float, nullable=False)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)

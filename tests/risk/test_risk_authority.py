@@ -16,7 +16,16 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from core.contracts.schemas import DemoOrderRequest, MarketClass, MarketQuote, OrderSide, OrderType, RiskDecision
+from core.contracts.broker import BrokerOrderRequest
+from core.contracts.schemas import (
+    DemoOrderRequest,
+    MarketClass,
+    MarketQuote,
+    OrderSide,
+    OrderTerms,
+    OrderType,
+    RiskDecision,
+)
 from core.contracts.vocabulary import DataClass
 from core.exceptions import ConfigurationError, InvalidRequestError, LiveTradingDisabledError, PermissionDeniedError
 from services.markets.instruments import get_instrument
@@ -73,6 +82,8 @@ MARKET = MarketState(
     volatility_ratio=1.1,
     previous_close=1002.0,
     daily_volatility=0.015,
+    one_day_shock=0.06,
+    correlations={"TCS.NS": 0.3, "NIFTY50": 0.3, "XOM": 0.1, "MSFT": 0.3, "BTCUSD": 0.1, "INFY.NS": 0.3},
 )
 ACCOUNT = AccountState(currency="INR", equity=1e6, peak_equity=1e6, day_start_equity=1e6)
 
@@ -91,6 +102,8 @@ def position(symbol: str = "TCS.NS", notional: float = 100_000.0, **extra: Any) 
         "quote_currency": instrument.quote_currency,
         "sector": instrument.sector,
         "issuer": instrument.issuer,
+        "country": instrument.country,
+        "one_day_shock": 0.06,
     }
     fields.update(extra)
     return PositionState(**fields)
@@ -127,6 +140,11 @@ def test_the_base_case_is_approved_with_every_check_listed() -> None:
 
 FX_MARKET = replace(MARKET, quote=quote("EURUSD", 1.1000, 1.1001), fx_rate=90.0, previous_close=1.1)
 FX_ORDER = order(instrument="EURUSD", quantity_lots=0.1, stop_loss=1.0950, take_profit=1.12)
+
+
+#: Apple for a rupee account: five shares at 200 dollars are worth 90,000 rupees.
+US_MARKET = replace(MARKET, quote=quote("AAPL", 199.99, 200.01), fx_rate=90.0, previous_close=200.0)
+US_ORDER = order(instrument="AAPL", quantity_lots=5, stop_loss=190.0, take_profit=230.0)
 
 
 CASES: list[tuple[str, dict[str, Any]]] = [
@@ -187,6 +205,60 @@ CASES: list[tuple[str, dict[str, Any]]] = [
     ("concentration", {"account": replace(ACCOUNT, positions=(position("RELIANCE.NS", 250_000.0),))}),
     ("concentration", {"account": replace(ACCOUNT, positions=(position("RELIANCE.BO", 250_000.0),))}),
     ("sector_concentration", {"account": replace(ACCOUNT, positions=(position("XOM", 550_000.0),))}),
+    ("losing_streak", {"account": replace(ACCOUNT, losing_streak=5)}),
+    (
+        "broker_concentration",
+        {"policy": RiskPolicy(max_broker_share_pct=0.5), "account": replace(ACCOUNT, broker_share=0.8)},
+    ),
+    (
+        "daily_order_count",
+        {
+            "account": replace(
+                ACCOUNT,
+                day_started_at=NOW - timedelta(hours=4),
+                recent_orders=tuple(RecentOrder("TCS.NS", BUY, 1, NOW - timedelta(hours=2)) for _ in range(60)),
+            )
+        },
+    ),
+    (
+        "strategy_order_rate",
+        {
+            "request": order(strategy_tag="momentum"),
+            "account": replace(
+                ACCOUNT,
+                recent_orders=tuple(
+                    RecentOrder("TCS.NS", BUY, i, NOW - timedelta(minutes=i), "momentum") for i in range(1, 11)
+                ),
+            ),
+        },
+    ),
+    (
+        "country_concentration",
+        {
+            "request": US_ORDER,
+            "market": US_MARKET,
+            "account": replace(ACCOUNT, positions=(position("MSFT", 350_000.0),)),
+        },
+    ),
+    (
+        "foreign_currency",
+        {
+            "request": US_ORDER,
+            "market": US_MARKET,
+            "account": replace(ACCOUNT, positions=(position("BTCUSD", 550_000.0),)),
+        },
+    ),
+    (
+        "correlated_exposure",
+        {
+            "market": replace(MARKET, correlations={"TCS.NS": 0.8}),
+            "account": replace(ACCOUNT, positions=(position("TCS.NS", 550_000.0),)),
+        },
+    ),
+    (
+        "gap_loss",
+        {"account": replace(ACCOUNT, positions=(position("NIFTY50", 700_000.0, one_day_shock=0.36),))},
+    ),
     (
         "currency_lots",
         {
@@ -224,6 +296,50 @@ def test_every_control_in_the_source_has_a_case() -> None:
                 controls.add(node.args[0].value)
     covered = {c[0] for c in CASES} | {"valid_numbers", "valid_quote", "equity", "instrument_permitted"}
     assert controls == covered
+
+
+def exposure(correlations: dict[str, float], *held: PositionState) -> float | None:
+    """Share of equity that counts as one bet with the order, or ``None`` when nothing does."""
+    decision = decide(market=replace(MARKET, correlations=correlations), account=replace(ACCOUNT, positions=held))
+    return next((c.value for c in decision.checks if c.control == "correlated_exposure"), None)
+
+
+def test_what_counts_as_one_bet() -> None:
+    held = position("TCS.NS", 200_000.0)
+    assert exposure({"TCS.NS": 0.69}, held) is None
+    assert exposure({"TCS.NS": 0.70}, held) == pytest.approx(0.30001)
+    # Without enough shared history nobody can say that two holdings are independent.
+    assert exposure({}, held) == pytest.approx(0.30001)
+    # A short position in something that moves the other way gains and loses with the new one.
+    short = replace(held, side=SELL)
+    assert exposure({"TCS.NS": 0.9}, short) is None
+    assert exposure({"TCS.NS": -0.9}, short) == pytest.approx(0.30001)
+    # Another listing of the same company is the same bet, whatever the figures say.
+    assert exposure({"RELIANCE.BO": 0.0}, position("RELIANCE.BO", 100_000.0)) == pytest.approx(0.20001)
+
+
+def test_a_missing_history_is_assumed_to_jump_by_a_tenth() -> None:
+    held = position("TCS.NS", 200_000.0, one_day_shock=None)
+    decision = decide(market=replace(MARKET, one_day_shock=None), account=replace(ACCOUNT, positions=(held,)))
+    gap = next(c for c in decision.checks if c.control == "gap_loss")
+    assert gap.value == pytest.approx(0.030001)
+
+
+def test_only_orders_for_a_named_account_can_be_approved() -> None:
+    authority = IndependentRiskAuthority()
+    fields = order().model_dump(exclude={"account_mode"})
+    first = BrokerOrderRequest(**fields, account_id="brk_first")
+    decision = authority.evaluate_order("user_1", first, get_instrument("RELIANCE.NS"), MARKET, ACCOUNT, now=NOW)
+    assert decision.approved
+    authority.verify_approval(decision, "user_1", first, NOW)
+    # The approval is for this account, product, and validity only, and never for the paper account.
+    changes = ({"account_id": "brk_second"}, {"product": "intraday"}, {"time_in_force": "GTC"})
+    for changed in (*(first.model_copy(update=c) for c in changes), order()):
+        with pytest.raises(PermissionDeniedError):
+            authority.verify_approval(decision, "user_1", changed, NOW)
+    bare = OrderTerms(**fields)
+    with pytest.raises(LiveTradingDisabledError):
+        authority.evaluate_order("user_1", bare, get_instrument("RELIANCE.NS"), MARKET, ACCOUNT, now=NOW)
 
 
 def test_an_order_without_a_stop_counts_as_risking_everything() -> None:

@@ -1,9 +1,9 @@
 """The independent risk authority.
 
-Every new paper position passes through :meth:`IndependentRiskAuthority.evaluate_order`. It has no access to
-agents, strategies, models, or the network. It receives facts, applies the policy, and returns a decision.
-An approval carries a signature over the exact order, and the execution venue refuses to act without it, so
-no other module can open a position by calling the venue directly.
+Every new position, on paper or at a broker, passes through :meth:`IndependentRiskAuthority.evaluate_order`. It has no
+access to agents, strategies, models, or the network. It receives facts, applies the policy, and returns a decision.
+An approval carries a signature over the exact order and account, and the paper venue and the order gateway refuse to
+act without it, so no other module can open a position by calling them directly.
 
 The rules fail closed. A missing, non-finite, or stale input is a reason to reject, never a reason to skip a
 check.
@@ -16,14 +16,18 @@ import hmac
 import json
 import math
 import secrets
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
+from core.contracts.broker import BrokerOrderRequest
 from core.contracts.schemas import (
     DemoOrderRequest,
     MarketClass,
     MarketQuote,
     OrderSide,
+    OrderTerms,
     OrderType,
     RiskCheck,
     RiskDecision,
@@ -58,6 +62,9 @@ class PositionState:
     #: ``False`` for an order that is still waiting to fill. It counts towards the limits all the same.
     filled: bool = True
     unrealized: float = 0.0
+    country: str | None = None
+    #: A very bad day for it, as a fraction of its price. ``None`` when its history is too short to say.
+    one_day_shock: float | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +73,7 @@ class RecentOrder:
     side: OrderSide
     quantity: float
     created_at: datetime
+    strategy: str | None = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +95,12 @@ class AccountState:
     stale_symbols: tuple[str, ...] = ()
     #: Whether trades already in this account used simulated prices (``True``), real ones (``False``), or both.
     price_kinds: frozenset[bool] = frozenset()
+    #: When the account's trading day began, for limits that count a day.
+    day_started_at: datetime | None = None
+    #: Trades closed today with a loss, one after the other, up to the last one.
+    losing_streak: int = 0
+    #: Share of the money in all of the person's broker accounts that is at this account's broker.
+    broker_share: float | None = None
 
 
 @dataclass(frozen=True)
@@ -101,6 +115,14 @@ class MarketState:
     volatility_ratio: float | None = None
     previous_close: float | None = None
     daily_volatility: float | None = None
+    #: A very bad day for the instrument, as a fraction of its price.
+    one_day_shock: float | None = None
+    #: How closely each held symbol moved with this instrument. One that is missing is treated as moving with it.
+    correlations: Mapping[str, float] = field(default_factory=dict)
+
+
+#: Assumed for a very bad day when there is not enough history to measure one.
+_ASSUMED_SHOCK = 0.10
 
 
 @dataclass
@@ -120,7 +142,18 @@ class _Report:
 TEMPORARY_CONTROLS = frozenset({"fresh_data", "account_value", "venue_connection"})
 
 
-def expected_entry(order: DemoOrderRequest, quote: MarketQuote) -> float:
+def _account_of(order: OrderTerms) -> dict[str, Any]:
+    """Which account an order is for. Anything but a paper order or an order for a named broker account is refused."""
+    if isinstance(order, BrokerOrderRequest):
+        return {
+            "mode": "broker", "account": order.account_id, "product": order.product, "valid": order.time_in_force
+        }  # fmt: skip
+    if isinstance(order, DemoOrderRequest) and order.account_mode == "demo":
+        return {"mode": "demo"}
+    raise LiveTradingDisabledError("This order does not name an account it may be used for.")
+
+
+def expected_entry(order: OrderTerms, quote: MarketQuote) -> float:
     """The price an order is expected to fill at, before slippage."""
     if order.order_type is OrderType.LIMIT and order.limit_price is not None:
         return order.limit_price
@@ -129,8 +162,8 @@ def expected_entry(order: DemoOrderRequest, quote: MarketQuote) -> float:
     return quote.ask if order.side is OrderSide.BUY else quote.bid
 
 
-def order_fingerprint(user_id: str, order: DemoOrderRequest) -> str:
-    """Hash of everything that defines an order. Changing any of it invalidates the approval."""
+def order_fingerprint(user_id: str, order: OrderTerms) -> str:
+    """Hash of everything that defines an order. Changing any of it, or the account, invalidates the approval."""
     body = {
         "user": user_id,
         "key": order.idempotency_key,
@@ -142,7 +175,7 @@ def order_fingerprint(user_id: str, order: DemoOrderRequest) -> str:
         "stop": order.stop_price,
         "stop_loss": order.stop_loss,
         "take_profit": order.take_profit,
-        "mode": order.account_mode,
+        **_account_of(order),
     }
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
@@ -165,11 +198,9 @@ class IndependentRiskAuthority:
         return f"{stamp}.{mac}"
 
     def verify_approval(
-        self, decision: RiskDecision, user_id: str, order: DemoOrderRequest, now: datetime | None = None
+        self, decision: RiskDecision, user_id: str, order: OrderTerms, now: datetime | None = None
     ) -> None:
         """Raise unless ``decision`` is this authority's own, current approval of exactly this order."""
-        if order.account_mode != "demo":
-            raise LiveTradingDisabledError()
         fingerprint = order_fingerprint(user_id, order)
         token = decision.approval_token or ""
         stamp, _, mac = token.partition(".")
@@ -186,7 +217,7 @@ class IndependentRiskAuthority:
     def evaluate_order(
         self,
         user_id: str,
-        order: DemoOrderRequest,
+        order: OrderTerms,
         instrument: Instrument,
         market: MarketState,
         account: AccountState,
@@ -201,8 +232,7 @@ class IndependentRiskAuthority:
         ``triggered`` marks the second check of a resting order at the moment it fills: the signal's age and
         the double-click window were checked when it was placed.
         """
-        if order.account_mode != "demo":
-            raise LiveTradingDisabledError()
+        fingerprint = order_fingerprint(user_id, order)
         policy = self.policy.tightened(limits.as_dict()) if limits is not None else self.policy
         ref = now or datetime.now(UTC)
         report = _Report()
@@ -224,7 +254,6 @@ class IndependentRiskAuthority:
 
         reasons = [c.detail for c in report.checks if not c.passed]
         approved = not reasons
-        fingerprint = order_fingerprint(user_id, order)
         equity = account.equity if math.isfinite(account.equity) and account.equity > 0 else None
         return RiskDecision(
             approved=approved,
@@ -241,7 +270,7 @@ class IndependentRiskAuthority:
         )
 
     @staticmethod
-    def _check_inputs(report: _Report, order: DemoOrderRequest, market: MarketState, account: AccountState) -> None:
+    def _check_inputs(report: _Report, order: OrderTerms, market: MarketState, account: AccountState) -> None:
         quote = market.quote
         needed = {
             "bid": quote.bid,
@@ -303,6 +332,23 @@ class IndependentRiskAuthority:
                 False,
                 f"Account value is uncertain because the price is out of date for: {', '.join(account.stale_symbols)}.",
             )
+        report.add(
+            "losing_streak",
+            account.losing_streak < policy.max_losing_streak,
+            f"{account.losing_streak} trades in a row were closed with a loss today; at {policy.max_losing_streak} new "
+            "positions wait until tomorrow.",
+            float(account.losing_streak),
+            float(policy.max_losing_streak),
+        )
+        if account.broker_share is not None:
+            report.add(
+                "broker_concentration",
+                account.broker_share <= policy.max_broker_share_pct + 1e-9,
+                f"{account.broker_share:.0%} of your money at brokers is at this one; the limit is "
+                f"{policy.max_broker_share_pct:.0%}.",
+                account.broker_share,
+                policy.max_broker_share_pct,
+            )
         equity = account.equity
         if not (math.isfinite(equity) and equity > 0):
             report.add("equity", False, "Account equity is not positive.")
@@ -333,14 +379,14 @@ class IndependentRiskAuthority:
         else:
             report.add("drawdown", False, "The account's peak equity is unknown.")
 
-    def _check_instrument(self, report: _Report, order: DemoOrderRequest, instrument: Instrument) -> None:
+    def _check_instrument(self, report: _Report, order: OrderTerms, instrument: Instrument) -> None:
         support = effective_support(instrument, self.jurisdiction)
         report.add(
             "instrument_permitted",
             support is SupportState.PAPER,
-            f"{instrument.symbol} is available for paper trading."
+            f"{instrument.symbol} is available for trading."
             if support is SupportState.PAPER
-            else f"{instrument.symbol} is {support.value.replace('_', ' ')}. Paper orders are not accepted.",
+            else f"{instrument.symbol} is {support.value.replace('_', ' ')}. Orders for it are not accepted.",
         )
         if math.isfinite(order.quantity_lots):
             errors = instrument.quantity_errors(order.quantity_lots)
@@ -354,7 +400,7 @@ class IndependentRiskAuthority:
 
     @staticmethod
     def _check_market(
-        report: _Report, policy: RiskPolicy, order: DemoOrderRequest, instrument: Instrument, market: MarketState
+        report: _Report, policy: RiskPolicy, order: OrderTerms, instrument: Instrument, market: MarketState
     ) -> None:
         quote = market.quote
         report.add(
@@ -444,7 +490,7 @@ class IndependentRiskAuthority:
 
     @staticmethod
     def _check_timing(
-        report: _Report, policy: RiskPolicy, order: DemoOrderRequest, account: AccountState, now: datetime
+        report: _Report, policy: RiskPolicy, order: OrderTerms, account: AccountState, now: datetime
     ) -> None:
         if order.signal_timestamp is not None:
             if order.signal_timestamp.tzinfo is None:
@@ -469,6 +515,25 @@ class IndependentRiskAuthority:
             float(recent),
             float(policy.max_orders_per_hour),
         )
+        if account.day_started_at is not None:
+            today = sum(1 for o in account.recent_orders if o.created_at >= account.day_started_at)
+            report.add(
+                "daily_order_count",
+                today < policy.max_orders_per_day,
+                f"{today} orders were placed today; the limit is {policy.max_orders_per_day}.",
+                float(today),
+                float(policy.max_orders_per_day),
+            )
+        if order.strategy_tag:
+            same = sum(1 for o in account.recent_orders if o.strategy == order.strategy_tag and o.created_at > hour_ago)
+            report.add(
+                "strategy_order_rate",
+                same < policy.max_strategy_orders_per_hour,
+                f"The strategy '{order.strategy_tag}' placed {same} orders in the last hour; the limit is "
+                f"{policy.max_strategy_orders_per_hour}.",
+                float(same),
+                float(policy.max_strategy_orders_per_hour),
+            )
         window = now - timedelta(seconds=policy.duplicate_window_seconds)
         repeated = any(
             o.created_at > window
@@ -489,7 +554,7 @@ class IndependentRiskAuthority:
     def _check_levels(
         report: _Report,
         policy: RiskPolicy,
-        order: DemoOrderRequest,
+        order: OrderTerms,
         instrument: Instrument,
         market: MarketState,
         account: AccountState,
@@ -558,11 +623,11 @@ class IndependentRiskAuthority:
             )
         return risk
 
-    @staticmethod
     def _check_exposure(
+        self,
         report: _Report,
         policy: RiskPolicy,
-        order: DemoOrderRequest,
+        order: OrderTerms,
         instrument: Instrument,
         market: MarketState,
         account: AccountState,
@@ -630,6 +695,19 @@ class IndependentRiskAuthority:
                     share,
                     policy.max_sector_exposure_pct,
                 )
+            self._check_shared_risk(report, policy, order, instrument, market, account, order_value)
+        shock = market.one_day_shock if market.one_day_shock is not None else _ASSUMED_SHOCK
+        gap = order_value * shock + sum(
+            p.notional * (p.one_day_shock if p.one_day_shock is not None else _ASSUMED_SHOCK) for p in positions
+        )
+        report.add(
+            "gap_loss",
+            gap / equity <= policy.max_gap_loss_pct,
+            f"One very bad day in everything held, past every stop, would cost about {gap / equity:.1%} of equity; "
+            f"the limit is {policy.max_gap_loss_pct:.0%}.",
+            gap / equity,
+            policy.max_gap_loss_pct,
+        )
         if instrument.market is MarketClass.FOREX:
             lots = sum(p.quantity for p in positions if p.market is MarketClass.FOREX) + order.quantity_lots
             report.add(
@@ -653,3 +731,66 @@ class IndependentRiskAuthority:
                     float(sharing),
                     float(policy.max_same_currency_positions),
                 )
+
+    def _check_shared_risk(
+        self,
+        report: _Report,
+        policy: RiskPolicy,
+        order: OrderTerms,
+        instrument: Instrument,
+        market: MarketState,
+        account: AccountState,
+        order_value: float,
+    ) -> None:
+        """Limits on holdings that would fall for the same reason: one country, one currency, one common movement.
+
+        They cover shares, funds, and coins. Currency pairs have their own limits, because their full value is not at
+        risk.
+        """
+        equity = account.equity
+        held = [p for p in account.positions if p.max_leverage <= 2.0]
+        if instrument.country is not None and instrument.country != self.jurisdiction:
+            share = (sum(p.notional for p in held if p.country == instrument.country) + order_value) / equity
+            report.add(
+                "country_concentration",
+                share <= policy.max_country_exposure_pct,
+                f"Holdings listed in {instrument.country} would be {share:.1%} of equity; the limit for one country "
+                f"abroad is {policy.max_country_exposure_pct:.0%}.",
+                share,
+                policy.max_country_exposure_pct,
+            )
+        if instrument.quote_currency != account.currency:
+            foreign = sum(p.notional for p in held if p.quote_currency not in (None, account.currency)) + order_value
+            share = foreign / equity
+            report.add(
+                "foreign_currency",
+                share <= policy.max_foreign_currency_pct,
+                f"Holdings priced in other currencies than {account.currency} would be {share:.1%} of equity; the "
+                f"limit is {policy.max_foreign_currency_pct:.0%}.",
+                share,
+                policy.max_foreign_currency_pct,
+            )
+        together = [p for p in held if self._moves_with(p, order.side, instrument, market, policy)]
+        if together:
+            share = (sum(p.notional for p in together) + order_value) / equity
+            names = ", ".join(dict.fromkeys(p.symbol for p in together))
+            report.add(
+                "correlated_exposure",
+                share <= policy.max_correlated_exposure_pct,
+                f"{instrument.symbol} has moved together with {names}. As one bet they would be {share:.1%} of "
+                f"equity; the limit is {policy.max_correlated_exposure_pct:.0%}.",
+                share,
+                policy.max_correlated_exposure_pct,
+            )
+
+    @staticmethod
+    def _moves_with(
+        position: PositionState, side: OrderSide, instrument: Instrument, market: MarketState, policy: RiskPolicy
+    ) -> bool:
+        """Whether a holding would gain and lose along with the new one. Unknown counts as yes."""
+        if (position.issuer or position.symbol) == instrument.issuer:
+            return position.side is side
+        known = market.correlations.get(position.symbol)
+        if known is None:
+            return position.side is side
+        return (known if position.side is side else -known) >= policy.correlation_threshold

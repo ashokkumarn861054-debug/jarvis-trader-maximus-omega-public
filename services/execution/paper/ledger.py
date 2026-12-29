@@ -195,7 +195,7 @@ class AccountBook:
         )
 
     @staticmethod
-    def position_state(order: DemoOrderRecord, mark: Mark) -> PositionState:
+    def position_state(order: DemoOrderRecord, mark: Mark, shock: float | None = None) -> PositionState:
         instrument = mark.instrument
         filled = order.status == OPEN
         waiting_price = order.limit_price or order.stop_price or mark.quote.mid
@@ -220,7 +220,28 @@ class AccountBook:
             issuer=instrument.issuer,
             filled=filled,
             unrealized=unrealized(order, mark) if filled else 0.0,
+            country=instrument.country,
+            one_day_shock=shock,
         )
+
+    def losing_streak(self, db: Session, account: DemoAccountRecord, since: datetime) -> int:
+        """Trades closed today with a loss, one after the other, counted back from the last one."""
+        results = db.execute(
+            select(DemoOrderRecord.realized_pnl)
+            .where(
+                DemoOrderRecord.user_id == account.user_id,
+                DemoOrderRecord.account_epoch == account.epoch,
+                DemoOrderRecord.status == CLOSED,
+                DemoOrderRecord.closed_at >= since,
+            )
+            .order_by(DemoOrderRecord.closed_at.desc(), DemoOrderRecord.id.desc())
+        ).scalars()
+        count = 0
+        for result in results:
+            if result is None or result >= 0:
+                break
+            count += 1
+        return count
 
     def state(
         self,
@@ -230,9 +251,11 @@ class AccountBook:
         *,
         venue_connected: bool = True,
         exclude: str | None = None,
+        shocks: Mapping[str, float] | None = None,
     ) -> AccountState:
         """The account as the risk authority sees it, valued inside the current transaction."""
         now = self._clock()
+        today = self.day_start(now)
         positions: list[PositionState] = []
         unpriced: list[str] = []
         stale: list[str] = []
@@ -245,7 +268,7 @@ class AccountBook:
                 continue
             if mark.quote.is_stale and order.status == OPEN:
                 stale.append(order.instrument)
-            positions.append(self.position_state(order, mark))
+            positions.append(self.position_state(order, mark, (shocks or {}).get(order.instrument)))
         equity = account.balance + sum(p.unrealized for p in positions)
         recent = db.execute(
             select(
@@ -254,10 +277,11 @@ class AccountBook:
                 DemoOrderRecord.quantity_lots,
                 DemoOrderRecord.initial_quantity,
                 DemoOrderRecord.created_at,
+                DemoOrderRecord.strategy_tag,
             ).where(
                 DemoOrderRecord.user_id == account.user_id,
                 DemoOrderRecord.id != (exclude or ""),
-                DemoOrderRecord.created_at > now - timedelta(hours=1),
+                DemoOrderRecord.created_at > min(today, now - timedelta(hours=1)),
                 DemoOrderRecord.status != OrderStatus.REJECTED.value,
             )
         ).all()
@@ -282,10 +306,12 @@ class AccountBook:
             reconciled=not self.discrepancies(db, account),
             venue_connected=venue_connected,
             positions=tuple(positions),
-            recent_orders=tuple(RecentOrder(r[0], OrderSide(r[1]), r[3] or r[2], r[4]) for r in recent),
+            recent_orders=tuple(RecentOrder(r[0], OrderSide(r[1]), r[3] or r[2], r[4], r[5]) for r in recent),
             unpriced_symbols=tuple(dict.fromkeys(unpriced)),
             stale_symbols=tuple(dict.fromkeys(stale)),
             price_kinds=frozenset(kind == DataClass.SIMULATED.value for kind in kinds),
+            day_started_at=today,
+            losing_streak=self.losing_streak(db, account, today),
         )
 
     def revalue(

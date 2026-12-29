@@ -2,7 +2,8 @@
 
 Design rules:
 
-* Nothing here can turn on real-money trading. ``live_trading_enabled`` is typed ``Literal[False]``.
+* Nothing here turns on real-money trading. ``live_trading_enabled`` only lets the owner of a broker account authorize
+  it in the application, for a few hours and within bounds. It is off unless the settings file says otherwise.
 * Staging and production refuse to start without real secrets. A missing key is an error, not a random
   value, because a random key silently logs everyone out and makes stored screenshots unreadable after a
   restart.
@@ -53,8 +54,6 @@ _SECRET_FIELDS: frozenset[str] = frozenset(
         "gemini_api_key",
         "alpha_vantage_api_key",
         "twelve_data_api_key",
-        "broker_api_key",
-        "broker_account_id",
     }
 )
 
@@ -220,15 +219,20 @@ class Settings:
     log_json: bool = False
     metrics_token: str | None = None
 
-    # Broker / live execution (fail-closed boundary; never enabled by configuration)
-    broker_provider: str = "paper_simulator"
-    broker_api_key: str | None = None
-    broker_account_id: str | None = None
-    live_trading_enabled: Literal[False] = False
+    # Real-money orders. The switch permits an owner to authorize them; by itself it sends nothing. The two ceilings,
+    # in the account's currency, bound every authorization.
+    live_trading_enabled: bool = False
+    live_max_order_value: float = 50_000.0
+    live_max_day_value: float = 200_000.0
 
     def __post_init__(self) -> None:
-        if self.live_trading_enabled is not False:
-            raise ConfigurationError("live_trading_enabled must remain False.")
+        if not isinstance(self.live_trading_enabled, bool):
+            raise ConfigurationError("live_trading_enabled must be true or false.")
+        for name, value in (("ORDER", self.live_max_order_value), ("DAY", self.live_max_day_value)):
+            if not 1.0 <= value <= 10_000_000.0:
+                raise ConfigurationError(f"APEX_LIVE_MAX_{name}_VALUE must be between 1 and 10,000,000.")
+        if self.live_max_order_value > self.live_max_day_value:
+            raise ConfigurationError("APEX_LIVE_MAX_ORDER_VALUE cannot be above APEX_LIVE_MAX_DAY_VALUE.")
         if len(self.encryption_key) != 32:
             raise ConfigurationError("AES-256-GCM encryption_key must be exactly 32 bytes.")
         if self.env in _STRICT_ENVIRONMENTS:
@@ -321,11 +325,6 @@ class Settings:
         env: EnvironmentName = raw_env  # type: ignore[assignment]
         strict = env in _STRICT_ENVIRONMENTS
 
-        if get("APEX_LIVE_TRADING_ENABLED", "false").strip().lower() not in ("", "0", "false", "no", "off"):
-            raise ConfigurationError(
-                "APEX_LIVE_TRADING_ENABLED is set, but this build cannot trade real money. Remove the variable."
-            )
-
         data_dir = Path(get("APEX_DATA_DIR") or "./data")
 
         secret_key = get("APEX_SECRET_KEY").strip()
@@ -407,10 +406,9 @@ class Settings:
             log_level=(get("APEX_LOG_LEVEL") or "INFO").upper(),
             log_json=get_bool("APEX_LOG_JSON", strict),
             metrics_token=get("APEX_METRICS_TOKEN") or None,
-            broker_provider=get("APEX_BROKER_PROVIDER") or "paper_simulator",
-            broker_api_key=get("APEX_BROKER_API_KEY") or None,
-            broker_account_id=get("APEX_BROKER_ACCOUNT_ID") or None,
-            live_trading_enabled=False,
+            live_trading_enabled=get_bool("APEX_LIVE_TRADING_ENABLED", False),
+            live_max_order_value=get_float("APEX_LIVE_MAX_ORDER_VALUE", 50_000.0),
+            live_max_day_value=get_float("APEX_LIVE_MAX_DAY_VALUE", 200_000.0),
         )
 
 

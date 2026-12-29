@@ -27,6 +27,8 @@ dependencies = [
     "python-multipart>=0.0.18",
     "scikit-learn>=1.5",
     "scipy>=1.13",
+    # Draws the picture an authenticator app scans.
+    "segno>=1.6",
     "sqlalchemy>=2.1",
     "tzdata>=2026.1",
     "uvicorn[standard]>=0.30",

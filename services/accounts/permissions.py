@@ -1,7 +1,8 @@
 """Scopes and roles.
 
 A scope is one kind of action. A role is the set of scopes a signed-in person has. An API key has the scopes
-it was created with, never more than its owner has, and never the two that change accounts or the system.
+it was created with, never more than its owner has, and never the three that reach a broker, change accounts, or change
+the system.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from core.exceptions import InvalidRequestError, PermissionDeniedError
 READ = "read"
 ANALYZE = "analyze"
 DEMO = "demo"
+BROKER = "broker"
 MANAGE = "manage"
 ADMIN = "admin"
 
@@ -22,17 +24,18 @@ SCOPES: dict[str, str] = {
     READ: "See prices, your paper account, alerts, reports, and history.",
     ANALYZE: "Run analyses, back-tests, agents, and imports.",
     DEMO: "Place, change, and close paper trades, and use the emergency stop.",
+    BROKER: "Connect broker accounts, and prepare, confirm, change, and cancel orders there.",
     MANAGE: "Change your password, API keys, preferences, and risk limits, or delete your account.",
     ADMIN: "See everyone's audit events and manage other accounts.",
 }
 
 ROLES: dict[str, frozenset[str]] = {
     "viewer": frozenset({READ, MANAGE}),
-    "trader": frozenset({READ, ANALYZE, DEMO, MANAGE}),
+    "trader": frozenset({READ, ANALYZE, DEMO, BROKER, MANAGE}),
     "admin": frozenset(SCOPES),
 }
 
-#: The only scopes an API key can hold.
+#: The only scopes an API key can hold. A program, an agent, or an AI application therefore never reaches a broker.
 KEY_SCOPES: tuple[str, ...] = (READ, ANALYZE, DEMO)
 
 Method = Literal["session", "cookie", "api_key"]
@@ -67,7 +70,7 @@ def parse_key_scopes(requested: str | Iterable[str], role: str) -> tuple[str, ..
     if not wanted:
         raise InvalidRequestError("Choose at least one permission for the API key.")
     for scope in sorted(wanted):
-        if scope in (MANAGE, ADMIN):
+        if scope in (BROKER, MANAGE, ADMIN):
             raise PermissionDeniedError(f"An API key cannot have the '{scope}' permission.")
         if scope not in KEY_SCOPES:
             raise InvalidRequestError(f"Unknown permission '{scope[:40]}'. Choose from {', '.join(KEY_SCOPES)}.")

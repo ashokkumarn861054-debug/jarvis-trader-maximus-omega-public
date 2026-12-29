@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from core.contracts.market import CandleSeries, Timeframe
@@ -12,7 +12,7 @@ from core.contracts.vocabulary import DataClass
 from core.exceptions import ApexError, InvalidRequestError, ProviderUnavailableError
 from infrastructure.database.models import DemoOrderRecord
 from services.execution.costs import trading_costs
-from services.execution.reference import ReferenceStats, reference_stats
+from services.execution.reference import ReferenceStats, one_day_shock, reference_stats, return_correlation
 from services.market_data.service import MarketDataService
 from services.markets.calendars import TradingCalendar
 from services.markets.instruments import Instrument
@@ -78,6 +78,16 @@ class BarWalk:
     #: Set when no source has prices for part of the period, so stops in it could not be checked.
     unchecked_from: datetime | None = None
     unchecked_until: datetime | None = None
+
+
+@dataclass(frozen=True)
+class SharedMoves:
+    """How the things an account holds have moved, alone and together with one instrument."""
+
+    #: A very bad day for each symbol, as a fraction of its price.
+    shocks: Mapping[str, float] = field(default_factory=dict)
+    #: Correlation of daily moves with the instrument. A symbol that is missing had too little history.
+    correlations: Mapping[str, float] = field(default_factory=dict)
 
 
 def open_seconds(calendar: TradingCalendar, start: datetime, end: datetime) -> float:
@@ -146,6 +156,25 @@ class PriceDesk:
         if daily is None:
             return ReferenceStats()
         return reference_stats(daily, instrument.calendar.periods_per_year(Timeframe.D1))
+
+    def shared_moves(self, instrument: Instrument, held: Iterable[str], *, simulated: bool) -> SharedMoves:
+        """Daily moves of everything held, compared with ``instrument``."""
+        shocks: dict[str, float] = {}
+        correlations: dict[str, float] = {}
+        own = self._candles(instrument.symbol, Timeframe.D1, 250, simulated=simulated)
+        for symbol in dict.fromkeys(held):
+            series = own if symbol == instrument.symbol else None
+            if series is None:
+                series = self._candles(symbol, Timeframe.D1, 250, simulated=simulated)
+            if series is None:
+                continue
+            shock = one_day_shock(series.closes)
+            if shock is not None:
+                shocks[symbol] = shock
+            together = 1.0 if series is own else return_correlation(own, series) if own is not None else None
+            if together is not None:
+                correlations[symbol] = together
+        return SharedMoves(shocks, correlations)
 
     def close_before(self, instrument: Instrument, moment: datetime, *, simulated: bool) -> float | None:
         """Close of the last session that had ended by ``moment``."""

@@ -24,7 +24,7 @@ _KEY_VALUE = re.compile(
     r"signature|account[_-]?id)\b[\"']?\s*[=:]\s*[\"']?)(?:bearer\s+)?([^\s\"'&,;}]{4,})"
 )
 _BEARER = re.compile(r"(?i)\bbearer\s+[a-z0-9._~+/=-]{8,}")
-_VENDOR_KEYS = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,}|jtr_[A-Za-z0-9_-]{12,})")
+_VENDOR_KEYS = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,}|j(?:rv|tr)_[A-Za-z0-9_-]{12,})")
 _URL_CREDENTIALS = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@")
 
 _RESERVED = frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {"message", "asctime", "taskName"}

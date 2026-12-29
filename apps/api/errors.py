@@ -10,6 +10,9 @@ from fastapi.responses import JSONResponse
 
 from core.exceptions import (
     ApexError,
+    BrokerCannotError,
+    BrokerRejectedError,
+    BrokerSignInError,
     BudgetExceededError,
     ConfigurationError,
     ConflictError,
@@ -20,12 +23,14 @@ from core.exceptions import (
     LiveTradingDisabledError,
     NoMarketDataError,
     NotFoundError,
+    OrderRefusedError,
     PermissionDeniedError,
     ProviderUnavailableError,
     RateLimitExceededError,
     RiskRejectionError,
     SecurityError,
     StaleMarketDataError,
+    StepUpRequiredError,
 )
 from core.observability import get_logger
 
@@ -34,6 +39,7 @@ log = get_logger(__name__)
 #: Checked in order, so subclasses come before their parents.
 _STATUS: tuple[tuple[type[ApexError], int], ...] = (
     (LiveTradingDisabledError, 403),
+    (StepUpRequiredError, 403),
     (PermissionDeniedError, 403),
     (RateLimitExceededError, 429),
     (SecurityError, 401),
@@ -41,11 +47,16 @@ _STATUS: tuple[tuple[type[ApexError], int], ...] = (
     (ConflictError, 409),
     (StaleMarketDataError, 409),
     (RiskRejectionError, 422),
+    (OrderRefusedError, 422),
     (InsufficientDataError, 422),
     (DataQualityError, 422),
     (ImageValidationError, 400),
     (InvalidRequestError, 400),
     (BudgetExceededError, 429),
+    # Not 401: that would sign the person out of this application.
+    (BrokerSignInError, 409),
+    (BrokerRejectedError, 422),
+    (BrokerCannotError, 400),
     (ProviderUnavailableError, 503),
     (ConfigurationError, 500),
 )
@@ -69,6 +80,10 @@ def status_for(exc: ApexError) -> int:
 def error_body(exc: ApexError) -> dict[str, Any]:
     body: dict[str, Any] = {"error": exc.code, "detail": exc.message}
     if isinstance(exc, RiskRejectionError):
+        body["reasons"] = exc.reasons
+        body["order_id"] = exc.order_id
+    if isinstance(exc, OrderRefusedError):
+        body["codes"] = exc.codes
         body["reasons"] = exc.reasons
         body["order_id"] = exc.order_id
     if isinstance(exc, NoMarketDataError):

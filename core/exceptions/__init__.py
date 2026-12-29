@@ -105,13 +105,31 @@ class RiskRejectionError(ApexError):
 
 
 class LiveTradingDisabledError(SecurityError):
-    """Attempted to invoke real-money execution while live trading is locked off."""
+    """Attempted to invoke real-money execution where it is locked off."""
 
-    def __init__(self) -> None:
+    def __init__(self, message: str | None = None) -> None:
         super().__init__(
-            "Real-money trading is disabled in this build of APEX-QUANTUM. Only paper trading is available.",
+            message
+            or "Real-money trading is off. Paper trading is available, and only the owner can turn on more than that.",
             code="LIVE_TRADING_DISABLED",
         )
+
+
+class StepUpRequiredError(SecurityError):
+    """The caller is signed in, but this step needs the password again, or the code of the second step."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="STEP_UP_REQUIRED")
+
+
+class OrderRefusedError(ApexError):
+    """The order gateway refused an order. ``codes`` names every check that failed."""
+
+    def __init__(self, message: str, *, codes: list[str], reasons: list[str], order_id: str | None = None) -> None:
+        super().__init__(message, code="ORDER_REFUSED")
+        self.codes = codes
+        self.reasons = reasons
+        self.order_id = order_id
 
 
 class ProviderUnavailableError(ApexError):
@@ -144,3 +162,46 @@ class BudgetExceededError(ApexError):
 
     def __init__(self, message: str) -> None:
         super().__init__(message, code="BUDGET_EXCEEDED")
+
+
+class BrokerError(ProviderUnavailableError):
+    """A broker could not be reached, or it answered with something that cannot be used."""
+
+    def __init__(self, message: str, code: str = "BROKER_UNAVAILABLE") -> None:
+        super().__init__(message, code=code)
+
+
+class BrokerSignInError(BrokerError):
+    """The broker no longer accepts the stored sign-in. Most brokers end it every night."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="BROKER_SIGN_IN_NEEDED")
+
+
+class BrokerCannotError(BrokerError):
+    """This broker's interface has no such function."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="BROKER_CANNOT")
+
+
+class BrokerRejectedError(BrokerError):
+    """The broker answered and refused. Nothing was placed."""
+
+    def __init__(self, message: str, broker_code: str = "") -> None:
+        super().__init__(message, code="BROKER_REJECTED")
+        self.broker_code = broker_code
+
+
+class BrokerNotSentError(BrokerError):
+    """The request certainly did not reach the broker, so nothing was placed."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="BROKER_NOT_REACHED")
+
+
+class BrokerUncertainError(BrokerError):
+    """The request may or may not have reached the broker. It must be looked up, and never simply repeated."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="BROKER_UNCERTAIN")
