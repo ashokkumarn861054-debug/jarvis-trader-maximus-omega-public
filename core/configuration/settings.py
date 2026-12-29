@@ -84,6 +84,12 @@ def normalize_database_url(raw: str) -> str:
     return url
 
 
+def sqlite_url(file: Path) -> str:
+    """The address of a database file. The signs %, #, and ? are common in names but mean something in an address."""
+    name = file.as_posix().replace("%", "%25").replace("#", "%23").replace("?", "%3F")
+    return f"sqlite:///{name}"
+
+
 def _looks_like_placeholder(value: str) -> bool:
     lowered = value.lower()
     if any(marker in lowered for marker in _PLACEHOLDER_MARKERS):
@@ -349,7 +355,7 @@ class Settings:
             app_name=get("JARVIS_APP_NAME") or APP_NAME,
             host=get("JARVIS_HOST") or "127.0.0.1",
             port=get_int("JARVIS_PORT", 8000),
-            database_url=get("JARVIS_DATABASE_URL") or f"sqlite:///{data_dir.as_posix()}/jarvis.db",
+            database_url=get("JARVIS_DATABASE_URL") or sqlite_url(data_dir / "jarvis.db"),
             data_dir=data_dir,
             storage_dir=Path(get("JARVIS_STORAGE_DIR") or data_dir / "uploads"),
             auto_create_schema=get_bool("JARVIS_AUTO_CREATE_SCHEMA", not strict),

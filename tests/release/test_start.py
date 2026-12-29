@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
@@ -93,6 +95,56 @@ def test_a_newer_download_finds_the_same_settings_and_data(tmp_path: Path, monke
     settings.unlink()
     open_in(second)
     assert seen[2] == {"JARVIS_PORT": "9200"} and not settings.exists()
+
+
+def test_a_part_that_windows_refuses_is_explained(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(start, "ROOT", tmp_path)
+    package = tmp_path / "apps" / "api"
+    package.mkdir(parents=True)
+    main = package / "main.py"
+    refused = "DLL load failed while importing _core: An Application Control policy has blocked this file."
+    main.write_text(f"raise ImportError({refused!r})\n", encoding="utf-8")
+    said = start.refusal(Path(sys.executable))
+    assert f"ImportError: {refused}" in said and "Smart App Control" in said
+    guide = (Path(start.__file__).parent / "docs" / "INSTALLATION.md").read_text(encoding="utf-8")
+    assert "## If Windows blocks it" in guide and "If Windows blocks it" in said
+    # Any other reason was already shown by the application itself.
+    for other in ("raise ImportError('No module named x')\n", "raise ValueError('x')\n", "\n"):
+        main.write_text(other, encoding="utf-8")
+        assert start.refusal(Path(sys.executable)) == ""
+
+
+def test_a_click_into_the_window_does_not_stop_it(tmp_path: Path) -> None:
+    with start.clicks_ignored():  # Elsewhere, and without a window, there is nothing to change.
+        pass
+    if sys.platform != "win32":
+        return
+    script, result = tmp_path / "in_a_window.py", tmp_path / "result"
+    script.write_text(
+        """import ctypes, sys
+sys.path.insert(0, sys.argv[1])
+import start
+system = ctypes.WinDLL("kernel32")
+system.GetStdHandle.restype = ctypes.c_void_p
+window = ctypes.c_void_p(system.GetStdHandle(-10))
+def stops_after_a_click():
+    mode = ctypes.c_uint32()
+    assert system.GetConsoleMode(window, ctypes.byref(mode))
+    return bool(mode.value & 0x40)
+mode = ctypes.c_uint32()
+system.GetConsoleMode(window, ctypes.byref(mode))
+system.SetConsoleMode(window, mode.value | 0xC0)
+seen = [stops_after_a_click()]
+with start.clicks_ignored():
+    seen.append(stops_after_a_click())
+seen.append(stops_after_a_click())
+open(sys.argv[2], "w").write(repr(seen))
+""",
+        encoding="utf-8",
+    )
+    command = [sys.executable, str(script), str(start.ROOT), str(result)]
+    subprocess.run(command, check=True, timeout=60, creationflags=subprocess.CREATE_NEW_CONSOLE)
+    assert result.read_text() == "[True, False, True]"
 
 
 def test_a_named_settings_file_must_exist_and_a_service_needs_none(

@@ -7,7 +7,7 @@ comparison on daily prices, and the reports say so.
 
 from __future__ import annotations
 
-import importlib.util
+import functools
 import itertools
 import math
 import warnings
@@ -203,13 +203,19 @@ def _boosting(settings: Settings) -> Any:
     )
 
 
+@functools.cache
 def xgboost_available() -> bool:
-    return importlib.util.find_spec("xgboost") is not None
+    """Whether it is installed and also loads. Its library can lack a system file, or Windows can refuse it."""
+    try:
+        import xgboost  # noqa: F401
+    except (ImportError, OSError, ValueError, RuntimeError):  # Its own error is a ValueError.
+        return False
+    return True
 
 
 def _xgboost(settings: Settings) -> Any:
     if not xgboost_available():
-        raise InvalidRequestError("XGBoost is not installed. Install the 'ml' extra to use it.")
+        raise InvalidRequestError("XGBoost is not installed here, or this computer cannot load it.")
     from xgboost import XGBClassifier
 
     return XGBClassifier(

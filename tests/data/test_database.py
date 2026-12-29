@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 import sqlite3
 import threading
 import uuid
@@ -22,10 +23,13 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
+from core.configuration.settings import Settings
+from infrastructure.database import migrate
 from infrastructure.database.migrate import _config, current_revision, head_revision, upgrade_database
 from infrastructure.database.models import Base
 from infrastructure.database.session import DatabaseManager, _canonical_v1
 from infrastructure.database.sqlite import migration_engine
+from services.agents.platform import resources
 from services.execution.paper import PaperTradingEngine
 from tests.support.trading import USER, make_desk
 
@@ -107,6 +111,20 @@ def test_a_new_database_matches_the_models(url: str) -> None:
     assert result.action == "created" and result.to_revision == head_revision()
     assert _differences(url) == []
     assert upgrade_database(url).action == "unchanged"
+
+
+def test_signs_in_the_name_of_a_folder_do_no_harm(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = tmp_path / "JARVIS 50%20 #1 & more (1)"
+    shutil.copytree(migrate._MIGRATIONS, folder, ignore=shutil.ignore_patterns("__pycache__"))
+    monkeypatch.setattr(migrate, "_MIGRATIONS", folder)
+    settings = Settings.from_env({"JARVIS_DATA_DIR": str(folder), "JARVIS_ENV": "test"})
+    url = settings.database_url
+    _old_database(url)
+    assert upgrade_database(url).action == "upgraded" and _differences(url) == []
+    DatabaseManager(url, audit_secret=SECRET).engine.dispose()
+    made = [p for p in tmp_path.rglob("*.db")]
+    assert made == [folder / "jarvis.db"]
+    assert resources(settings)["database_bytes"] == made[0].stat().st_size
 
 
 def test_an_old_database_is_upgraded_without_losing_anything(url: str) -> None:

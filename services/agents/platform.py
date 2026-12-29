@@ -20,6 +20,7 @@ from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.engine import make_url
 
 from core.configuration.envfile import environment
 from core.configuration.settings import Settings
@@ -383,7 +384,7 @@ def resources(settings: Settings) -> dict[str, Any]:
     disk = shutil.disk_usage(folder)
     size = None
     if settings.database_url.startswith("sqlite:///"):
-        database = Path(settings.database_url.removeprefix("sqlite:///"))
+        database = Path(make_url(settings.database_url).database or "")
         size = database.stat().st_size if database.exists() else None
     return {
         "cpu_count": os.cpu_count() or 1,

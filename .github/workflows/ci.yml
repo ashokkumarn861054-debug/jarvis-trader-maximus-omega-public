@@ -130,12 +130,19 @@ jobs:
           cache-dependency-path: requirements-dev.txt
 
       # The first start as a person sees it: it installs everything, then the application answers. A second start
-      # while it runs must only open the browser.
+      # while it runs must only open the browser. As at home, the folder of the user has a space and other letters in
+      # its name, and Windows has numbered the download.
       - name: Start it with the start file, twice
         shell: bash
+        env:
+          USERPROFILE: 'C:\Users\Home PC घर'
         run: |
           set -euo pipefail
           export BROWSER=true
+          mkdir -p "$USERPROFILE"
+          download="$(cygpath "$RUNNER_TEMP")/JARVIS TRADER 50%20 & more (1)"
+          cp -r . "$download"
+          cd "$download"
           start() { cmd //c start.bat < /dev/null; }
           start > first.log 2>&1 &
           first=$!
@@ -152,11 +159,13 @@ jobs:
           cat second.log
           grep -q "already running" second.log
           # A newer download must find the account, so it is not in the downloaded folder.
-          test -f "$HOME/.jarvis-trader/data/jarvis.db"
+          test -f "$USERPROFILE/.jarvis-trader/data/jarvis.db"
           test ! -e data
 
       - name: Use the installed application and its connection for the Claude app
         shell: bash
+        env:
+          USERPROFILE: 'C:\Users\Home PC घर'
         run: |
           set -euo pipefail
           PY="$USERPROFILE/.jarvis-trader/venv/Scripts/python.exe"

@@ -39,7 +39,7 @@ def who_answers(host: str, port: int) -> Literal["nobody", "jarvis", "another pr
     return "jarvis" if isinstance(found, dict) and {"ready", "version"} <= set(found) else "another program"
 
 
-def open_when_ready(address: str, *, seconds: float = 60.0) -> bool:
+def open_when_ready(address: str, *, seconds: float = 300.0) -> bool:
     """Open the browser once the application answers, so that the first page is never an error."""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:

@@ -229,7 +229,7 @@ class TuneParams(LearnParams):
 )
 def hyperparameter_optimization(ctx: AgentContext, params: TuneParams) -> AgentOutput:
     if params.model == "xgboost" and not ml.xgboost_available():
-        raise NotApplicable("XGBoost is not installed on this server.")
+        raise NotApplicable("XGBoost is not installed here, or this computer cannot load it.")
     _, data = _data(ctx.bars(1200), params.bars_ahead)
     found = ml.tune(data, params.model, folds=2)
     return AgentOutput(
@@ -270,7 +270,7 @@ def hyperparameter_optimization(ctx: AgentContext, params: TuneParams) -> AgentO
 )
 def xgboost_model(ctx: AgentContext, params: LearnParams) -> AgentOutput:
     if not ml.xgboost_available():
-        raise NotApplicable("XGBoost is not installed on this server.")
+        raise NotApplicable("XGBoost is not installed here, or this computer cannot load it.")
     features, data = _data(ctx.bars(1500), params.bars_ahead)
     report = ml.evaluate_model(data, "xgboost")
     model = ml.fit_model("xgboost", data.features.values, data.outcomes)

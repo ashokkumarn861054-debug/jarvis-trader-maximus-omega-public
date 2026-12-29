@@ -27,7 +27,7 @@ Linux, Python 3.11). No valuation of the software is given.
 
 | Check | Result |
 |---|---|
-| Tests, with PostgreSQL 16 and Chromium | 1,811 pass and none are skipped, on 29 December 2026 |
+| Tests, with PostgreSQL 16 and Chromium | 1,817 pass and none are skipped, on 29 December 2026 |
 | Line coverage of the application code | 95.7% |
 | Formatting, lint, and type checks | No findings |
 | bandit and the repository's secret scan | No findings |

@@ -37,6 +37,10 @@ coverage and verification in the entries below should not be relied on. They are
 - Reading the text of a screenshot no longer fails when the computer is busy. The text reader now uses one thread.
 - Text in chart screenshots is read when Tesseract is in the folder its installer uses.
 - The first start no longer stops when nobody can answer its question.
+- A click into the black window on Windows 10 no longer stops the application until a key is pressed.
+- It starts from a folder with a percent sign in its name.
+- When Windows refuses to load an installed package, the black window says why and where to read what to do.
+- A computer that cannot load the XGBoost library does without that model instead of showing an error.
 - The signature of a release matches its list of checksums.
 
 ### Removed

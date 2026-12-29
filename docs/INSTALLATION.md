@@ -21,7 +21,8 @@ Tesseract: `sudo apt-get install tesseract-ocr tesseract-ocr-eng` or `brew insta
 1. Install Python from <https://www.python.org/downloads/>. Any version from 3.11 works.
 2. Unpack the downloaded zip: right-click it and choose "Extract All". Keep the folder inside your own user folder,
    such as Downloads or Documents, where other people who use the computer cannot read it.
-3. Double-click `start.bat`. Windows may warn about an unknown publisher, because the file is not signed.
+3. Double-click `start.bat`. Windows may warn about an unknown publisher, because the file is not signed: choose
+   **More info**, then **Run anyway**. If it offers no such choice, see [If Windows blocks it](#if-windows-blocks-it).
 
 The first start takes a few minutes and asks whether you have an Upstox account. The browser opens by itself. Closing
 the black window stops the application.
@@ -45,6 +46,20 @@ python -m apps.api
 
 To read text in chart screenshots, also install Tesseract with the
 [installer for Windows](https://github.com/UB-Mannheim/tesseract/wiki). The application finds it in its usual folder.
+
+### If Windows blocks it
+
+Smart App Control, a protection of Windows 11, runs only programs that are signed or that Microsoft knows. It
+[allows no exceptions](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003)
+for single programs. Nothing in this application is signed, and it could not be tried on such a computer.
+
+- **It blocks `start.bat`.** Right-click the downloaded zip, choose **Properties**, tick **Unblock**, choose **OK**,
+  and unpack it again. Windows then no longer treats the files as a download. Do this only with files you trust.
+- **It blocks one of the packages.** The black window then speaks of a "control policy". The only way around it is to
+  turn Smart App Control off (Windows Security, then App & browser control). That takes a protection away from the
+  whole computer, so weigh it first. Windows with recent updates lets you turn it on again.
+
+### Other systems
 
 On macOS and Linux, `python3 start.py` does the same as `start.bat`, with the packages in `.venv`. macOS 15 or newer
 is needed, because the picture library has no build for older ones. GitHub installs and tests the application on

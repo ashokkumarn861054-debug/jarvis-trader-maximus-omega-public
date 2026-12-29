@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import create_engine, event, select, text
-from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.engine import Connection, Engine, make_url
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -99,8 +99,7 @@ class DatabaseManager:
                 options.pop("pool_pre_ping")
                 self._memory_lock = threading.RLock()
             else:
-                path = Path(self.database_url.split("///", 1)[1])
-                path.parent.mkdir(parents=True, exist_ok=True)
+                Path(make_url(self.database_url).database or "").parent.mkdir(parents=True, exist_ok=True)
         else:
             options.update({"pool_size": pool_size, "max_overflow": pool_size, "pool_timeout": 15})
         self.engine: Engine = create_engine(self.database_url, **options)

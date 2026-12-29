@@ -95,7 +95,8 @@ What this application does not do, does only roughly, or has not been checked. R
 ## Not tried
 
 - macOS. GitHub could not provide a machine for it.
-- A home Windows PC. GitHub installs, starts, and tests the application on Windows Server 2025.
+- A home Windows PC. GitHub installs, starts, and tests the application on Windows Server 2025. On Windows 11, Smart App
+  Control may block it, because nothing in it is signed ([what to do](docs/INSTALLATION.md#if-windows-blocks-it)).
 - The connection inside the Claude app itself. It was tested with the official MCP client and file checker.
 - A real phone or tablet. The pages were checked in a browser set to a phone-sized screen.
 - The container's text-recognition install step was run only by the automatic checks on GitHub.

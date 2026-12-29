@@ -3,7 +3,7 @@
   "classification": "B. Locally complete, external activation required",
   "critical_defects": "None known.",
   "current_priority": "Review of the pull request.",
-  "last_verification": "29 December 2026: 1,811 tests pass with PostgreSQL and a browser, and lint, type, and security checks have no findings. GitHub repeats them, with the container build, on every push, and installs and tests the application on Windows; pull request 1 shows its results for the newest commit.",
+  "last_verification": "29 December 2026: 1,817 tests pass with PostgreSQL and a browser, and lint, type, and security checks have no findings. GitHub repeats them, with the container build, on every push, and installs and tests the application on Windows; pull request 1 shows its results for the newest commit.",
   "next_task": "Turn on the sources you want and run the connection tests (see the blocked entries).",
   "continuity": [
    "Branch: `claude/project-thread-dtl88x`, started from `58c9559`. The latest commit is at the top of `git log`.",

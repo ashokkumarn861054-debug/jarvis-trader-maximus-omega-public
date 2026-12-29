@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import importlib.util
+import sys
+from pathlib import Path
+
 import numpy as np
 import pytest
 
+from services.agents.framework import NotApplicable
 from services.quantitative import ml
 from tests.support.agents import FakeData, path, run
 
@@ -52,11 +57,28 @@ def test_hyperparameter_search_reports_what_it_tried() -> None:
     assert out.data["default_error"] > 0.2  # noise cannot be predicted much better than a coin
 
 
-@pytest.mark.skipif(not ml.xgboost_available(), reason="XGBoost is optional")
+@pytest.mark.skipif(importlib.util.find_spec("xgboost") is None, reason="XGBoost is optional")
 def test_xgboost_shows_how_much_it_memorised() -> None:
     out = run("xgboost_model", noise())
     assert out.data["memorised"] > 0.7
     assert out.stance == 0.0
+
+
+@pytest.mark.parametrize("fault", ["ImportError('none')", "ValueError('it could not be loaded')", "OSError('refused')"])
+def test_a_computer_that_cannot_load_xgboost_does_without_it(
+    fault: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "xgboost.py").write_text(f"raise {fault}\n", encoding="utf-8")
+    monkeypatch.delitem(sys.modules, "xgboost", raising=False)
+    monkeypatch.syspath_prepend(tmp_path)
+    ml.xgboost_available.cache_clear()
+    try:
+        with pytest.raises(NotApplicable, match="cannot load"):
+            run("xgboost_model", noise())
+        tried = [row["model"] for row in run("model_evaluation", noise(), bars_ahead=1).data["models"]]
+        assert "gradient_boosting" in tried and "xgboost" not in tried
+    finally:
+        ml.xgboost_available.cache_clear()
 
 
 def test_random_forest_relies_on_the_measurement_that_carries_the_pattern() -> None:

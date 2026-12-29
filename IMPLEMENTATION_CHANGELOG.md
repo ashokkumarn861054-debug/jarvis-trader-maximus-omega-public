@@ -62,6 +62,7 @@ Commits of the rebuild on the branch `claude/project-thread-dtl88x`, oldest firs
 | `0f89d5c` | 2026-12-29 06:23 | Add a connection file for the Claude app, and fix what Windows and a busy computer showed |
 | `b51d905` | 2026-12-29 06:25 | Start on Windows also when nobody can answer the question about Upstox |
 | `434961a` | 2026-12-29 06:46 | Make price ranges follow today's swings and show their record; keep data outside the download |
+| `90c8db9` | 2026-12-29 06:57 | Answer how far a price could move with a range and its record |
 
 ## Faults found on real prices
 
@@ -103,6 +104,14 @@ On 29 December 2026 GitHub ran the application on Windows for the first time, an
 - Starting the application a second time ended in an error. It now opens the page that is already running.
 - The first start stopped when nobody could answer its question.
 - A newer download would have begun with an empty account, because data was kept in the downloaded folder.
+
+These would have shown only on a home computer. They were found by comparing it with GitHub's machine:
+
+- A percent sign in the name of the folder stopped the start, because the database upgrade took it for a variable.
+- The window of Windows 10 stops a program after a click into it. The application writes a line there for every request,
+  so its pages would have stopped answering. The start file now turns this off.
+- Smart App Control of Windows 11 can block the start file and the packages. The guide and the window now say what to do.
+- XGBoost counted as available when it was installed, also when its library could not load. That agent then failed.
 
 Two weaknesses showed when the price ranges were measured on real history:
 

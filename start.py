@@ -13,7 +13,8 @@ import os
 import subprocess  # nosec B404
 import sys
 import venv
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -87,6 +88,52 @@ def first_settings(target: Path, ask: Callable[[str], str] | None) -> None:
     target.write_text(text, encoding="utf-8")
 
 
+@contextmanager
+def clicks_ignored() -> Iterator[None]:
+    """A click into the window of Windows 10 selects text, and the program then waits until a key is pressed.
+
+    The application writes a line for every request, so its pages would stop answering after a click.
+    """
+    if sys.platform != "win32":
+        yield
+        return
+    import ctypes
+
+    quick_edit, extended, standard_input = 0x40, 0x80, -10
+    system = ctypes.WinDLL("kernel32")
+    system.GetStdHandle.restype = ctypes.c_void_p
+    window, before = ctypes.c_void_p(system.GetStdHandle(standard_input)), ctypes.c_uint32()
+    known = bool(system.GetConsoleMode(window, ctypes.byref(before)))  # Not when the input is a file.
+    if known:
+        system.SetConsoleMode(window, (before.value | extended) & ~quick_edit)
+    try:
+        yield
+    finally:
+        if known:
+            system.SetConsoleMode(window, before.value | extended)
+
+
+def refusal(python: Path) -> str:
+    """What to tell the person when the application stopped because Windows does not load a part of the packages."""
+    # Fixed arguments, no shell.
+    tried = subprocess.run(  # noqa: S603  # nosec B603
+        (str(python), "-c", "import apps.api.main"),
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    refused = [line.strip() for line in tried.stderr.splitlines() if "DLL load failed" in line]
+    if not refused:
+        return ""
+    return (
+        f"\nWindows did not load a part of the installed packages:\n  {refused[-1]}\n"
+        'If this speaks of a "control policy", it is Smart App Control, a protection of Windows 11.\n'
+        'docs\\INSTALLATION.md says what you can do, under "If Windows blocks it".'
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Set up and start JARVIS TRADER.")
     parser.add_argument("--install-only", action="store_true", help="install, but do not start")
@@ -104,7 +151,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if not (ROOT / ".env").is_file():  # Somebody who made that file decides where things are.
             first_settings(own_folder(Path.home()) / ".env", input if sys.stdin.isatty() else None)
-        return _run(str(interpreter(folder, windows=windows)), "-m", "apps.api", "--open")
+        print("Starting. The browser opens by itself. The first time, this can take a minute.", flush=True)
+        python = interpreter(folder, windows=windows)
+        with clicks_ignored():
+            result = _run(str(python), "-m", "apps.api", "--open")
+        if windows and result == 1 and (reason := refusal(python)):
+            print(reason)
+        return result
     except KeyboardInterrupt:
         # Ctrl+C is how a person stops it.
         return 0
