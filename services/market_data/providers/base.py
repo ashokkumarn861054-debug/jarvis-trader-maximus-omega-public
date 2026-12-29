@@ -200,18 +200,21 @@ class JsonHttpClient:
                     raise
         raise last or ProviderError(f"{self.provider}: request failed.")
 
-    def _get_once(self, url: str, params: Mapping[str, Any] | None, accept_error_body: bool) -> Any:
-        if self.gate is not None:
-            wait = self.gate.try_acquire()
-            if wait > 2.0:
+    def _take_turn(self, gate: RateGate) -> None:
+        """Wait briefly for a free slot. Another thread may take it first, so ask again, but not for long."""
+        waited = 0.0
+        while (wait := gate.try_acquire()) > 0:
+            if wait > 2.0 or (waited > 0 and waited + wait > 1.5):
                 raise ProviderError(
-                    f"{self.provider}: the request quota is used up; next call in {wait:.0f} s.",
+                    f"{self.provider}: the request quota is used up; next call in {max(1.0, wait):.0f} s.",
                     provider_fault=False,
                 )
-            if wait > 0:
-                self._sleep(wait)
-                if self.gate.try_acquire() > 0:
-                    raise ProviderError(f"{self.provider}: the request quota is used up.", provider_fault=False)
+            self._sleep(wait)
+            waited += wait
+
+    def _get_once(self, url: str, params: Mapping[str, Any] | None, accept_error_body: bool) -> Any:
+        if self.gate is not None:
+            self._take_turn(self.gate)
         started = time.perf_counter()
         try:
             with self._client.stream("GET", url, params=dict(params or {})) as response:

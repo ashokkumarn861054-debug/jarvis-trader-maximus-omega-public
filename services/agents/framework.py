@@ -11,6 +11,7 @@ import dataclasses
 import math
 import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import Enum, StrEnum
@@ -411,18 +412,30 @@ class AgentContext:
     ) -> dict[str, CandleSeries]:
         """Bars of several instruments. The ones without data are left out and listed in ``missing``."""
         self._declared(Need.GROUP)
-        found: dict[str, CandleSeries] = {}
-        for symbol in dict.fromkeys(symbols):
-            self.check()
+
+        def load(symbol: str) -> CandleSeries | JarvisError:
             try:
-                series = self._data.bars(symbol, timeframe, count)
+                return self._data.bars(symbol, timeframe, count)
             except JarvisError as exc:
-                self.missing[symbol] = exc.message
-                continue
-            if len(series) < minimum_bars:
-                self.missing[symbol] = f"Only {len(series)} bars."
-                continue
-            found[symbol] = self._seen(series)
+                return exc
+
+        found: dict[str, CandleSeries] = {}
+        wanted = list(dict.fromkeys(symbols))
+        # The first time, each history is downloaded, and 23 shares one after the other take longer than an agent may.
+        # Only the Indian source allows many calls a second; the others would refuse some of them.
+        indian = all(get_instrument(s).category is MarketCategory.INDIAN_EQUITIES for s in wanted)
+        pool = ThreadPoolExecutor(max_workers=6 if indian else 1, thread_name_prefix="prices")
+        try:
+            for symbol, series in zip(wanted, pool.map(load, wanted), strict=True):
+                self.check()
+                if isinstance(series, JarvisError):
+                    self.missing[symbol] = series.message
+                elif len(series) < minimum_bars:
+                    self.missing[symbol] = f"Only {len(series)} bars."
+                else:
+                    found[symbol] = self._seen(series)
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
         if len(found) < minimum:
             reasons = " ".join(f"{k}: {v.rstrip('.')}." for k, v in list(self.missing.items())[:2])
             raise InsufficientDataError(

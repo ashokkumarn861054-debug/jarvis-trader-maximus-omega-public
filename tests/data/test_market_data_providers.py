@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 
@@ -304,6 +305,26 @@ class TestUpstox:
             UpstoxProvider(True, client=answers(body, status=400)).fetch_quote(get_instrument("RELIANCE.NS"))
         assert not caught.value.provider_fault
 
+    @pytest.mark.parametrize(
+        ("timeframe", "first"),
+        [(Timeframe.W1, "2000-01-01"), (Timeframe.MN1, "2000-01-01"), (Timeframe.H1, "2022-01-01")],
+    )
+    def test_nothing_is_asked_from_before_the_archive(self, timeframe: Timeframe, first: str) -> None:
+        """Upstox refuses a whole weekly or monthly request that begins earlier, and the page called it failing."""
+        paths: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            paths.append(request.url.path)
+            row = ["2010-01-04T00:00:00+05:30", 1.0, 2.0, 0.5, 1.5, 10, 0]
+            return httpx.Response(200, content=json.dumps({"status": "success", "data": {"candles": [row]}}).encode())
+
+        provider = UpstoxProvider(True, client=client(handler))
+        end = datetime(2023, 1, 2, tzinfo=UTC)
+        assert provider.fetch_candles(get_instrument("RELIANCE.NS"), timeframe, 5_000, end).stamps
+        begins = [p.rsplit("/", 1)[1] for p in paths]
+        assert min(begins) == first
+        assert len(begins) == len(set(begins))
+
 
 class TestHttpClient:
     HOST = "prices.example"
@@ -362,6 +383,20 @@ class TestHttpClient:
             http.get(f"https://{self.HOST}/x")
         with pytest.raises(ProviderError, match="not valid JSON"):
             self.make(lambda _r: httpx.Response(200, content=b"<html>")).get(f"https://{self.HOST}/x")
+
+    def test_calls_at_the_same_time_take_turns(self) -> None:
+        """Agents ask in parallel. The slot that comes free may go to another thread, which is no reason to give up."""
+        done: list[int] = []
+
+        def handler(_request: httpx.Request) -> httpx.Response:
+            done.append(1)
+            return httpx.Response(200, content=b"{}")
+
+        gate = RateGate(((2, 0.2),))
+        http = JsonHttpClient("Example", self.HOST, client=client(handler), gate=gate)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(lambda _: http.get(f"https://{self.HOST}/x"), range(8)))
+        assert len(done) == 8
 
     def test_quota_is_enforced_before_calling(self) -> None:
         calls: list[int] = []

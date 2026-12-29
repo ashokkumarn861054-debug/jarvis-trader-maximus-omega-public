@@ -783,7 +783,9 @@ class MarketDataService:
     @staticmethod
     def _no_data(instrument: Instrument, what: str, attempts: Sequence[dict[str, str]]) -> NoMarketDataError:
         METRICS.increment("market_data_unavailable_total")
-        if not attempts:
+        if not attempts and what in ("order book", "trade feed"):
+            hint = "No source for this market gives one."
+        elif not attempts:
             hint = "No configured source covers it. Import a price file, or configure a source that does."
         else:
             hint = " ".join(a["outcome"].rstrip(".") + "." for a in attempts)

@@ -55,6 +55,7 @@ Commits of the rebuild on the branch `claude/project-thread-dtl88x`, oldest firs
 | `f78565b` | 2026-12-29 05:23 | Suggest closing a position instead of selling more than is held |
 | `9e74568` | 2026-12-29 05:24 | Answer "how much can I buy" with a size |
 | `61eba11` | 2026-12-29 05:29 | Record what the tests on real prices showed |
+| `5bc1e71` | 2026-12-29 05:30 | Bring the report, readiness page, and changelogs up to date |
 
 ## Faults found on real prices
 
@@ -77,3 +78,9 @@ are fixed, and each that concerns a calculation or an answer has a test.
 - Cheap coins lost decimals: small quantities and prices were cut to a few digits.
 - A market that never closes showed a next opening time, and one missing price source repeated its reason on every row.
 - When no price was available, the answer did not say so plainly or name what to set.
+- Monthly bars of Indian shares were always refused, because the request began before the source's first day (1 January
+  2000), and the System page then called the source failing.
+- The 14 exchange holidays of 2025 were reported as missing prices. A year whose holidays are not loaded is no longer
+  judged.
+- On a new installation, the comparison with other shares could run out of time. Indian shares are now downloaded side
+  by side, and once instead of twice.

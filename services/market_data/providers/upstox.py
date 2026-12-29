@@ -138,8 +138,12 @@ class UpstoxProvider(MarketDataProvider):
         needed_days = {Timeframe.W1: count * 7, Timeframe.MN1: count * 31}.get(
             timeframe, int(count / max(1.0, per_day) * 365.25 / 245) + 8
         )
-        earliest = stop - timedelta(days=needed_days)
+        # A weekly or monthly request that begins before the first day of the archive is refused as a whole.
+        archive = date(2022, 1, 1) if timeframe.is_intraday else date(2000, 1, 1)
+        earliest = max(archive, stop - timedelta(days=needed_days))
         for _ in range(12):
+            if stop < earliest:
+                break
             begin = max(earliest, stop - span)
             chunk = self._candles(f"{key}/{unit}/{interval}/{stop.isoformat()}/{begin.isoformat()}")
             rows.extend(chunk)

@@ -191,10 +191,11 @@ export function facts(rows) {
 const columnClass = (c) => [c.right ? "right" : "", c.minor ? "minor" : ""].filter(Boolean).join(" ");
 
 /** A table. A column marked ``minor`` is left out on a phone, so that the ones that matter fit. */
-export function table(columns, rows, { empty = "Nothing here yet.", open, caption } = {}) {
+/** ``tall`` keeps a long list in its own scrolling area, so that what follows stays in reach. */
+export function table(columns, rows, { empty = "Nothing here yet.", open, caption, tall } = {}) {
   if (!rows?.length) return h("p", { class: "empty" }, empty);
   return h(
-    "div", { class: "table", tabindex: "0", role: "region", "aria-label": caption || "Table" },
+    "div", { class: tall ? "table tall" : "table", tabindex: "0", role: "region", "aria-label": caption || "Table" },
     h(
       "table", null,
       caption ? h("caption", { class: "visually-hidden" }, caption) : null,

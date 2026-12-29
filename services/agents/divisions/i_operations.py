@@ -118,7 +118,12 @@ def data_quality_monitoring(ctx: AgentContext, params: QualityParams) -> AgentOu
     closed = {
         day for year in range(dates[0].year, ctx.now.year + 1) for day in target_holidays(year) if s.source == "ecb"
     }
-    expected = [x.day for x in calendar.sessions_between(dates[0], dates[-1]) if x.day not in closed]
+    # In a year without a holiday table, a holiday cannot be told from a missing day, so that year is not judged.
+    # Currencies have no such table because they trade on holidays.
+    expected = [
+        x.day for x in calendar.sessions_between(dates[0], dates[-1])
+        if x.day not in closed and (calendar.kind == "fx" or calendar.holidays_known(x.day))
+    ]  # fmt: skip
     missing = [d.isoformat() for d in expected if d not in have]
     previous = None
     for back in range(1, 15):

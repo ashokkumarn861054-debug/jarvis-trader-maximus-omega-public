@@ -43,7 +43,7 @@ export async function page(root, _params, ctx) {
     const file = input({ type: "file", accept: ".csv,.zip,.gz,text/csv" });
     const fileSymbol = input({ type: "text", placeholder: "Leave empty for a daily exchange file", maxlength: "40" });
     return h("div", { class: "stack" },
-      table([{ title: "Instrument", cell: (r) => [r.symbol, h("span", { class: "sub" }, `${r.timeframe} from ${sourceName(r.source)}`)] }, { title: "Bars", right: true, cell: (r) => num(r.bars, 0) }, { title: "From", cell: (r) => day(r.first_bar) }, { title: "To", cell: (r) => day(r.last_bar) }], rows.slice(0, 60), { empty: "No history is stored yet. It is saved when you open a chart, if the source allows it.", caption: "Stored history" }),
+      table([{ title: "Instrument", cell: (r) => [r.symbol, h("span", { class: "sub" }, `${r.timeframe} from ${sourceName(r.source)}`)] }, { title: "Bars", right: true, cell: (r) => num(r.bars, 0) }, { title: "From", cell: (r) => day(r.first_bar) }, { title: "To", cell: (r) => day(r.last_bar) }], rows, { empty: "No history is stored yet. It is saved when you open a chart, if the source allows it.", caption: "Stored history", tall: true }),
       ctx.can("analyze") ? [
         h("details", null, h("summary", null, "Download history"), h("div", { class: "fields" }, field("Instrument", symbol), field("Bar size", frame), field("Bars", count), button("Download", async () => { const r = await api.post("/data/backfill", { instrument: symbol.value.trim(), timeframe: frame.value, bars: Number(count.value) }); toast(`Stored ${num(r.stored ?? r.bars ?? r.rows ?? 0, 0)} bars.`); await showData(); }, "primary"))),
         h("details", null, h("summary", null, "Import a price file"), h("p", { class: "small muted" }, "A CSV with date, open, high, low, close, and volume columns, or an NSE or BSE daily file. Use only files you have the right to use."), h("div", { class: "fields" }, field("File", file), field("Instrument", fileSymbol), button("Import", async () => {
@@ -56,7 +56,7 @@ export async function page(root, _params, ctx) {
 
   await Promise.all([showHealth(), showSources(), showData(),
     load(live, () => api.get("/live/readiness"), (r) => h("ul", { class: "list small" }, r.gates.map((g) => h("li", null, chip(g.passed ? "Met" : "Not met", g.passed ? "good" : "plain"), ` ${g.requirement}`, g.passed ? null : h("div", { class: "muted" }, g.detail))))),
-    load(audit, () => api.get(ctx.can("admin") ? "/admin/audit?limit=40" : "/audit/logs?limit=40"), (rows) => table([{ title: "Time", cell: (r) => when(r.created_at) }, { title: "Event", cell: (r) => words(r.event_type.toLowerCase()) }, { title: "Details", cell: (r) => h("code", { class: "wrap small" }, JSON.stringify(r.details).slice(0, 160)) }], rows, { empty: "No events yet.", caption: "Audit log" })),
+    load(audit, () => api.get(ctx.can("admin") ? "/admin/audit?limit=40" : "/audit/logs?limit=40"), (rows) => table([{ title: "Time", cell: (r) => when(r.created_at) }, { title: "Event", cell: (r) => words(r.event_type.toLowerCase()) }, { title: "Details", cell: (r) => h("code", { class: "wrap small" }, JSON.stringify(r.details).slice(0, 160)) }], rows, { empty: "No events yet.", caption: "Audit log", tall: true })),
   ]);
   void notice;
 }

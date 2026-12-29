@@ -6,6 +6,8 @@ Each case was seen in live data on 29 December 2026, where the agent gave a wron
 from __future__ import annotations
 
 import re
+import threading
+import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
@@ -14,7 +16,7 @@ import pytest
 
 from core.contracts.market import CandleSeries, OrderBookSnapshot, TradePrint, series_from_arrays
 from core.contracts.vocabulary import DataClass, Timeframe
-from services.agents.framework import NotApplicable
+from services.agents.framework import AGENTS, AgentContext, AgentRequest, NotApplicable
 from services.agents.tools import has_range, move_since, number, percent
 from services.markets.calendars import target_holidays
 from tests.support.agents import NOW, FakeData, path, prices, ramp, run, walk
@@ -239,6 +241,37 @@ def test_central_bank_holidays_are_not_missing_days() -> None:
     assert len(traded["missing_days"]) == holidays, "from any other source these days are gaps"
     official = run("data_quality_monitoring", FakeData(replace(series, source="ecb")), "EURUSD").data
     assert official["missing_days"] == []
+
+
+def test_holidays_of_a_year_without_a_table_are_not_missing_days() -> None:
+    """The holidays of the Indian exchange are loaded from 2026 on. In 2025 it was closed on 14 weekdays."""
+    days = [d for d in weekdays(300) if (d.year, d.month, d.day) not in {(2025, 10, 2), (2025, 12, 25), (2026, 4, 3)}]
+    closes = 100 * np.exp(np.cumsum(np.random.default_rng(8).normal(0, 0.01, len(days))))
+    out = run("data_quality_monitoring", FakeData(dated("RELIANCE.NS", days, closes)))
+    assert (out.data["missing_days"], out.data["quality"]) == ([], "good")
+    gone = [i for i, d in enumerate(days) if (d.year, d.month, d.day) == (2026, 4, 7)]
+    series = dated("RELIANCE.NS", [d for i, d in enumerate(days) if i not in gone], np.delete(closes, gone))
+    assert run("data_quality_monitoring", FakeData(series)).data["missing_days"] == ["2026-04-07"]
+
+
+def test_the_prices_of_a_group_are_fetched_side_by_side() -> None:
+    """On a new installation each history is downloaded first, and 23 of them in a row took too long."""
+
+    class Slow(FakeData):
+        def bars(self, symbol: str, timeframe: Timeframe, count: int) -> CandleSeries:
+            time.sleep(0.1)
+            return super().bars(symbol, timeframe, count)
+
+    symbols = ["RELIANCE.NS", "TCS.NS", "INFY.NS", "ITC.NS", "SBIN.NS", "LT.NS", "CIPLA.NS", "HDFCBANK.NS"]
+    data = Slow(*(walk(s, 300) for s in symbols if s != "ITC.NS"))
+    context = AgentContext(
+        AGENTS["equity_market"], AgentRequest("user_1", None, Timeframe.D1, 300), data, NOW, threading.Event()
+    )
+    start = time.perf_counter()
+    found = context.group(symbols)
+    assert time.perf_counter() - start < 0.6, "one after the other they take 0.8 seconds"
+    assert list(found) == [s for s in symbols if s != "ITC.NS"], "the order stays the same"
+    assert set(context.missing) == {"ITC.NS"}
 
 
 def test_the_central_bank_calendar_follows_easter() -> None:

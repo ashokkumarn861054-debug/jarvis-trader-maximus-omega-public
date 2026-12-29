@@ -36,7 +36,7 @@ from services.execution.live_boundary import LiveExecutionBoundary, readiness_su
 from services.execution.paper import PaperTradingEngine
 from services.jobs.leases import JobLeases
 from services.market_data.service import MAX_BARS, MarketDataService
-from services.markets.instruments import get_instrument
+from services.markets.instruments import MarketCategory, get_instrument
 from services.monitoring.monitor import MonitoringService
 from services.monitoring.notifications import NotificationCenter
 from services.news.service import NewsService
@@ -50,6 +50,7 @@ log = logging.getLogger(__name__)
 
 #: History is fetched in a few sizes, so that agents asking for 60 and 500 bars share one download.
 _SIZES = (750, 1_600, 3_100)
+_SHARES = (MarketCategory.INDIAN_EQUITIES, MarketCategory.GLOBAL_EQUITIES, MarketCategory.INTERNATIONAL_EQUITIES)
 
 
 @dataclass(frozen=True)
@@ -167,7 +168,9 @@ class PlatformData:
     # Market data ------------------------------------------------------------------------------------------
 
     def bars(self, symbol: str, timeframe: Timeframe, count: int) -> CandleSeries:
-        wanted = min(MAX_BARS, next((n for n in _SIZES if count <= n), count))
+        # Shares are compared over 260 and over 1,000 days: one long download each is quicker than two.
+        shares = timeframe is Timeframe.D1 and get_instrument(symbol).category in _SHARES
+        wanted = min(MAX_BARS, next((n for n in (_SIZES[1:] if shares else _SIZES) if count <= n), count))
         md, simulated = self.platform.market_data, self.simulated
         series: CandleSeries = self.memo.get(
             ("bars", symbol, timeframe, wanted),

@@ -7,7 +7,7 @@ items in section 12 and the unchecked points in section 13 remain.
 
 The application was rebuilt inside the existing repository. It now shows only real or imported prices and says when it
 has none, runs 130 analysis agents with a supervisor, back-tests strategies with costs, and keeps a paper account that
-no agent or request can push past the risk limits. It cannot send a real-money order. All 1,738 tests pass, with
+no agent or request can push past the risk limits. It cannot send a real-money order. All 1,744 tests pass, with
 PostgreSQL and a real browser among them. Crypto, currency, and Indian share prices were then tried for real, with
 paper orders on them. What needs your key, your account, or your devices has not been proven. Nobody other than the
 builder has reviewed the work.
@@ -48,7 +48,8 @@ are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the reasons in
 | 130 | 130 | 130 |
 
 Ten divisions. Each agent has declared inputs, outputs, data needs, permissions, and limits, a test of its own
-behaviour, and passes a shared contract test. All 130 also ran on the real prices of two coins and a currency pair.
+behaviour, and passes a shared contract test. All 130 also ran on real prices of Reliance, Bitcoin, Dogecoin, and the
+euro.
 Evidence: [agents_registry.json](agents_registry.json), [docs/AGENTS.md](docs/AGENTS.md), and `tests/agents`.
 
 "Verified" means that an agent does what it says, not that it predicts anything: for Reliance, TCS, and Bitcoin, none
@@ -99,7 +100,7 @@ is not used; no outside security review or penetration test.
 | `PYTHONPATH=. python scripts/security_scan.py` | Passed: no tracked secrets, live trading off |
 | `pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940` | No known vulnerabilities |
 | `python -m scripts.migrate`, `alembic downgrade base`, `alembic upgrade head` | Passed |
-| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,738 passed, 0 skipped; 95% line coverage (790 of 17,410 statements missed) |
+| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,744 passed, 0 skipped; 95.5% line coverage (784 of 17,425 statements missed) |
 | `PYTHONPATH=. python scripts/live_smoke_test.py` | Passed |
 | `docker build -f infrastructure/docker/Dockerfile .` | Built |
 
@@ -127,9 +128,9 @@ fault remains.
 
 4 CPUs, Linux, Python 3.11, simulated prices, no network. A price quote takes 5 ms, an order preview 17 ms, five
 agents 105 ms, a full assistant answer 2.8 s, and a 1,500-bar back-test 0.39 s. Under 16 callers, 600 requests ran at
-73 a second with 99% within 2.2 s, no server errors, and 378 MB peak memory. On real prices, the first question about an
-instrument takes 5 to 17 s because its history is downloaded. Full table and the before-and-after figures:
-[docs/READINESS.md](docs/READINESS.md).
+73 a second with 99% within 2.2 s, no server errors, and 378 MB peak memory. On real prices, the first question on a
+new installation takes up to 20 s because price histories are downloaded, and later ones 1 to 13 s. Full table and the
+before-and-after figures: [docs/READINESS.md](docs/READINESS.md).
 
 ## 11. Changes
 

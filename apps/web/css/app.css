@@ -242,6 +242,8 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 /* Tables -------------------------------------------------------------------------------------------------- */
 .table { overflow-x: auto; margin: 0 -4px; }
+.table.tall { max-height: 420px; overflow-y: auto; }
+.table.tall th { position: sticky; top: 0; background: var(--surface); }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 7px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
 th { font-size: 12px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }

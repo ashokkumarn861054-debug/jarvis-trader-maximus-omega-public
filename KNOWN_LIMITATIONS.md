@@ -38,8 +38,8 @@ What this application does not do, does only roughly, or has not been checked. R
 - Free data plans are limited, and most are for personal use only. NSE's terms do not allow automated collection, so
   its files can only be imported by hand. Upstox data is for private use: with it switched on, registration closes
   after the first account.
-- Indian exchange holidays are loaded for 2026 and 2027 only. Holidays for London, Tokyo, Hong Kong, Frankfurt,
-  foreign exchange, and futures are not loaded.
+- Indian exchange holidays are loaded for 2026 and 2027 only, so gaps in the prices of earlier years are not looked
+  for. Holidays for London, Tokyo, Hong Kong, Frankfurt, foreign exchange, and futures are not loaded.
 - There is no option price history, so option strategies cannot be back-tested.
 - Binance prices coins in USDT, which is close to a dollar but not the same. When tried, its daily closes differed
   from Kraken's dollar closes by about 0.1%.
@@ -88,8 +88,8 @@ What this application does not do, does only roughly, or has not been checked. R
 ## Speed
 
 - A full assistant answer, which runs about fifteen agents, takes around 3 seconds on 4 CPUs with simulated prices.
-- With real prices, the first question about an instrument takes 5 to 17 seconds, because its history is downloaded.
-  Later ones take 1 to 6 seconds.
+- With real prices, the first question on a new installation takes up to 20 seconds, because price histories are
+  downloaded. Later ones take 1 to 6 seconds, and up to 13 for "should I buy" or the first look at a new market.
 - With 16 callers at once on simulated prices, the slowest 1% of requests take more than 2 seconds.
 
 ## Not tried

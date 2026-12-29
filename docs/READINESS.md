@@ -27,8 +27,8 @@ Linux, Python 3.11). No valuation of the software is given.
 
 | Check | Result |
 |---|---|
-| Tests, with PostgreSQL 16 and Chromium | 1,738 pass and none are skipped, on 29 December 2026 |
-| Line coverage of the application code | 95% |
+| Tests, with PostgreSQL 16 and Chromium | 1,744 pass and none are skipped, on 29 December 2026 |
+| Line coverage of the application code | 95.5% |
 | Formatting, lint, and type checks | No findings |
 | bandit and the repository's secret scan | No findings |
 | pip-audit | No known vulnerability; one advisory is skipped and explained in [SECURITY.md](SECURITY.md) |
@@ -56,7 +56,7 @@ On 29 December 2026, by hand, against the running application.
 |---|---|
 | Price sources | 193 calls to Binance, Kraken, Coinbase, and the European Central Bank's rates, none failed. Daily closes on Kraken and Coinbase usually differ by less than 0.04%, and at most by 0.25% |
 | Live stream | Three coins on Binance, 25 updates each in 25 seconds |
-| Agents | All 130 on two coins and one currency pair. None failed; those without the data they need said so |
+| Agents | All 130 on Reliance, Bitcoin, Dogecoin, and the euro. None failed; those without the data they need said so |
 | Paper orders | Bitcoin, Dogecoin, Reliance, and TCS: bought, partly sold, stops moved, and closed. Charges, profit, exposure, and cash matched a calculation by hand |
 | Orders that must be refused | Too large, more than held, short selling of Indian shares, a stop on the wrong side, and closing twice: all refused, with the reason |
 | Risk figures | 95% value at risk of 2,130 rupees against 2,133 from a separate calculation; expected shortfall 3,406 against 3,377 |
@@ -96,8 +96,9 @@ Medians on simulated prices, with no network in between (`python scripts/benchma
 Under load (`python scripts/stress_test.py`): 600 requests from 16 callers ran at 73 a second, with a median of
 57 ms, 95% within 0.9 s, 99% within 2.3 s, no server errors, and 378 MB peak memory.
 
-On real prices the network counts too: the first question about an instrument takes 5 to 17 seconds, because its history
-is downloaded, and later ones take 1 to 6 seconds.
+On real prices the network counts too. The first question on a new installation takes up to 20 seconds, because price
+histories are downloaded. Later ones take 1 to 6 seconds, and up to 13 for "should I buy" or the first look at a new
+market.
 
 Before and after: rewriting the trend filter, with the same results, took it from 5.3 ms to 0.29 ms for 600 bars.
 Comparing a second volatility model before forecasting made a five-agent run about 50 ms slower.
