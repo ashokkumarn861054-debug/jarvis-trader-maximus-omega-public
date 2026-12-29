@@ -29,17 +29,36 @@ def read_env_file(path: Path) -> dict[str, str]:
     return values
 
 
+def current_names(values: Mapping[str, str]) -> dict[str, str]:
+    """Settings under their present names. Before version 5 they began with ``JARVIS_``, and those still work.
+
+    Where a setting has both names, the present one counts, unless it is empty.
+    """
+    old, new = "JARVIS_", "APEX_"
+    known = {new + name[len(old) :]: value for name, value in values.items() if name.startswith(old)}
+    for name, value in values.items():
+        if not name.startswith(old) and (value or name not in known):
+            known[name] = value
+    return known
+
+
+def user_folder(home: Path) -> Path:
+    """Where the start file keeps settings and data. A folder from before version 5 is used further as it is."""
+    present, earlier = home / ".apex-quantum", home / ".jarvis-trader"
+    return earlier if earlier.is_dir() and not present.is_dir() else present
+
+
 def settings_file(environ: Mapping[str, str] | None = None) -> Path | None:
-    """The file named by ``JARVIS_ENV_FILE``, else ``.env`` in this folder, else ``.jarvis-trader/.env`` in the user's
-    own folder. The start file makes the last one, so that a newer download finds the same settings and data."""
-    named = (os.environ if environ is None else environ).get("JARVIS_ENV_FILE", "").strip()
+    """The file named by ``APEX_ENV_FILE``, else ``.env`` in this folder, else ``.env`` in the user's own folder.
+    The start file makes the last one, so that a newer download finds the same settings and data."""
+    named = current_names(os.environ if environ is None else environ).get("APEX_ENV_FILE", "").strip()
     if named:
         if not Path(named).is_file():
-            raise ConfigurationError(f"JARVIS_ENV_FILE names {named}, which does not exist.")
+            raise ConfigurationError(f"APEX_ENV_FILE names {named}, which does not exist.")
         return Path(named)
     places = [Path(".env")]
     try:
-        places.append(Path.home() / ".jarvis-trader" / ".env")
+        places.append(user_folder(Path.home()) / ".env")
     except RuntimeError:  # A service without a user folder.
         pass
     return next((path for path in places if path.is_file()), None)
@@ -47,6 +66,6 @@ def settings_file(environ: Mapping[str, str] | None = None) -> Path | None:
 
 def environment(environ: Mapping[str, str] | None = None) -> dict[str, str]:
     """The process's variables, with the settings file filling in what they leave out."""
-    source = dict(os.environ if environ is None else environ)
+    source = current_names(os.environ if environ is None else environ)
     path = settings_file(source)
-    return {**read_env_file(path), **source} if path else source
+    return {**current_names(read_env_file(path)), **source} if path else source

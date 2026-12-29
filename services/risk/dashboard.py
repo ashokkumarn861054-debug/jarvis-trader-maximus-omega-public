@@ -14,7 +14,7 @@ import numpy as np
 from core.contracts.market import CandleSeries, FloatArray
 from core.contracts.schemas import OrderSide
 from core.contracts.vocabulary import Timeframe
-from core.exceptions import JarvisError
+from core.exceptions import ApexError
 from services.execution.paper import PaperTradingEngine
 from services.market_data.service import MarketDataService
 from services.risk.analytics import Holding, concentration, correlation_risk, exit_time, exposure, stress, value_at_risk
@@ -43,7 +43,7 @@ def holdings_from(state: AccountState) -> list[Holding]:
 def _part(action: Callable[[], dict[str, Any]]) -> dict[str, Any]:
     try:
         return {"available": True, **action()}
-    except JarvisError as exc:
+    except ApexError as exc:
         return {"available": False, "reason": exc.message}
 
 
@@ -59,7 +59,7 @@ class RiskDashboard:
         def load(symbol: str) -> None:
             try:
                 found[symbol] = self._md.get_candles(symbol, Timeframe.D1, _HISTORY_DAYS, simulated_only=simulated)
-            except JarvisError as exc:
+            except ApexError as exc:
                 problems[symbol] = exc.message
 
         if symbols:

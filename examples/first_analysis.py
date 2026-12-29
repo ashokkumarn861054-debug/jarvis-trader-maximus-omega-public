@@ -5,8 +5,8 @@ Start the server, then in another terminal:
     python examples/first_analysis.py --email you@example.com --instrument RELIANCE.NS
 
 The password is asked for. The account is created if it does not exist and the server allows registration. Indian
-shares need JARVIS_UPSTOX_PRIVATE_USE_ACK=true on the server, or your own imported price file. To try the screens with
-made-up prices, start the server with JARVIS_SIMULATION_ENABLED=true and add --simulated; everything is then labelled.
+shares need APEX_UPSTOX_PRIVATE_USE_ACK=true on the server, or your own imported price file. To try the screens with
+made-up prices, start the server with APEX_SIMULATION_ENABLED=true and add --simulated; everything is then labelled.
 Nothing is traded: the last step only asks the risk rules what they would say.
 """
 
@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--instrument", default="RELIANCE.NS")
     parser.add_argument("--simulated", action="store_true", help="use made-up prices (development only)")
     args = parser.parse_args(argv)
-    password = os.environ.get("JARVIS_NEW_PASSWORD") or getpass.getpass("Password (12 characters or more): ")
+    password = os.environ.get("APEX_NEW_PASSWORD") or getpass.getpass("Password (12 characters or more): ")
     with httpx.Client(base_url=args.url, timeout=120.0) as client:
         health = call(client, "GET", "/health")
         print(f"{health['app']}: {health['status']}")

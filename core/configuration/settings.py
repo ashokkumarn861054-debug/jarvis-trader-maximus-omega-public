@@ -22,12 +22,13 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, Literal
 
+from core.configuration.envfile import current_names
 from core.exceptions import ConfigurationError
 
 EnvironmentName = Literal["development", "staging", "production", "test"]
 
-APP_NAME = "JARVIS TRADER — MAXIMUS OMEGA 4.4"
-APP_VERSION = "4.4.0"
+APP_NAME = "APEX-QUANTUM TRADING SYSTEM"
+APP_VERSION = "5.0.0"
 
 _STRICT_ENVIRONMENTS: frozenset[str] = frozenset({"staging", "production"})
 _PLACEHOLDER_MARKERS: tuple[str, ...] = (
@@ -57,7 +58,7 @@ _SECRET_FIELDS: frozenset[str] = frozenset(
     }
 )
 
-#: Providers are tried in this order unless ``JARVIS_MARKET_DATA_PROVIDERS`` overrides it.
+#: Providers are tried in this order unless ``APEX_MARKET_DATA_PROVIDERS`` overrides it.
 DEFAULT_MARKET_DATA_PROVIDERS: tuple[str, ...] = (
     "stored",
     "upstox",
@@ -90,6 +91,12 @@ def sqlite_url(file: Path) -> str:
     return f"sqlite:///{name}"
 
 
+def database_file(data_dir: Path) -> Path:
+    """The database in the data folder. One made before version 5 keeps its name."""
+    present, earlier = data_dir / "apex.db", data_dir / "jarvis.db"
+    return earlier if earlier.is_file() and not present.is_file() else present
+
+
 def _looks_like_placeholder(value: str) -> bool:
     lowered = value.lower()
     if any(marker in lowered for marker in _PLACEHOLDER_MARKERS):
@@ -114,9 +121,9 @@ def _decode_encryption_key(raw: str) -> bytes:
     try:
         key = base64.b64decode(raw, validate=True)
     except (binascii.Error, ValueError) as exc:
-        raise ConfigurationError("Invalid base64 in JARVIS_ENCRYPTION_KEY_B64.") from exc
+        raise ConfigurationError("Invalid base64 in APEX_ENCRYPTION_KEY_B64.") from exc
     if len(key) != 32:
-        raise ConfigurationError("JARVIS_ENCRYPTION_KEY_B64 must decode to exactly 32 bytes.")
+        raise ConfigurationError("APEX_ENCRYPTION_KEY_B64 must decode to exactly 32 bytes.")
     return key
 
 
@@ -150,7 +157,7 @@ class Settings:
     port: int = 8000
 
     # Storage
-    database_url: str = "sqlite:///./data/jarvis.db"
+    database_url: str = "sqlite:///./data/apex.db"
     data_dir: Path = Path("./data")
     storage_dir: Path = Path("./data/uploads")
     auto_create_schema: bool = True
@@ -227,13 +234,13 @@ class Settings:
         if self.env in _STRICT_ENVIRONMENTS:
             if len(self.secret_key) < 32 or _looks_like_placeholder(self.secret_key):
                 raise ConfigurationError(
-                    "JARVIS_SECRET_KEY must be a real random value of at least 32 characters in "
+                    "APEX_SECRET_KEY must be a real random value of at least 32 characters in "
                     'staging and production. Create one with: python -c "import secrets; print(secrets.token_hex(32))"'
                 )
             if self.simulation_enabled and self.env == "production":
                 raise ConfigurationError("Simulated market data cannot be enabled in production.")
             if "*" in self.cors_origins:
-                raise ConfigurationError("JARVIS_CORS_ORIGINS cannot be '*' in staging or production.")
+                raise ConfigurationError("APEX_CORS_ORIGINS cannot be '*' in staging or production.")
         if self.max_upload_bytes <= 0 or self.max_upload_bytes > 25 * 1024 * 1024:
             raise ConfigurationError("max_upload_bytes must be between 1 byte and 25 MB.")
         if not 1_000_000 <= self.max_image_pixels <= 100_000_000:
@@ -252,7 +259,7 @@ class Settings:
             try:
                 ipaddress.ip_network(entry, strict=False)
             except ValueError as exc:
-                raise ConfigurationError(f"'{entry}' in JARVIS_TRUSTED_PROXIES is not an IP or CIDR.") from exc
+                raise ConfigurationError(f"'{entry}' in APEX_TRUSTED_PROXIES is not an IP or CIDR.") from exc
         object.__setattr__(self, "database_url", normalize_database_url(self.database_url))
 
     @property
@@ -281,7 +288,7 @@ class Settings:
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
-        src = os.environ if environ is None else environ
+        src = current_names(os.environ if environ is None else environ)
 
         def get(name: str, default: str = "") -> str:
             return src.get(name, default)
@@ -308,103 +315,101 @@ class Settings:
             raw = get(name).strip()
             return default if not raw else _parse_bool(name, raw)
 
-        raw_env = get("JARVIS_ENV", "development").strip().lower()
+        raw_env = get("APEX_ENV", "development").strip().lower()
         if raw_env not in ("development", "staging", "production", "test"):
-            raise ConfigurationError(f"Unsupported JARVIS_ENV: {raw_env}")
+            raise ConfigurationError(f"Unsupported APEX_ENV: {raw_env}")
         env: EnvironmentName = raw_env  # type: ignore[assignment]
         strict = env in _STRICT_ENVIRONMENTS
 
-        if get("JARVIS_LIVE_TRADING_ENABLED", "false").strip().lower() not in ("", "0", "false", "no", "off"):
+        if get("APEX_LIVE_TRADING_ENABLED", "false").strip().lower() not in ("", "0", "false", "no", "off"):
             raise ConfigurationError(
-                "JARVIS_LIVE_TRADING_ENABLED is set, but this build cannot trade real money. Remove the variable."
+                "APEX_LIVE_TRADING_ENABLED is set, but this build cannot trade real money. Remove the variable."
             )
 
-        data_dir = Path(get("JARVIS_DATA_DIR") or "./data")
+        data_dir = Path(get("APEX_DATA_DIR") or "./data")
 
-        secret_key = get("JARVIS_SECRET_KEY").strip()
+        secret_key = get("APEX_SECRET_KEY").strip()
         if not secret_key:
             if strict:
-                raise ConfigurationError("JARVIS_SECRET_KEY is required in staging and production.")
+                raise ConfigurationError("APEX_SECRET_KEY is required in staging and production.")
             secret_key = _load_or_create_local_secret(data_dir / "keys" / "session.key").hex()
 
-        encoded_key = get("JARVIS_ENCRYPTION_KEY_B64").strip()
+        encoded_key = get("APEX_ENCRYPTION_KEY_B64").strip()
         if encoded_key:
             encryption_key = _decode_encryption_key(encoded_key)
         elif strict:
             raise ConfigurationError(
-                "JARVIS_ENCRYPTION_KEY_B64 is required in staging and production. Without a fixed key, "
+                "APEX_ENCRYPTION_KEY_B64 is required in staging and production. Without a fixed key, "
                 "stored screenshots become unreadable after every restart."
             )
         else:
             encryption_key = _load_or_create_local_secret(data_dir / "keys" / "storage.key")
 
-        provider_alias = get("JARVIS_MARKET_DATA_PROVIDER", "auto").strip() or "auto"
-        provider_list = _split_csv(get("JARVIS_MARKET_DATA_PROVIDERS"))
+        provider_alias = get("APEX_MARKET_DATA_PROVIDER", "auto").strip() or "auto"
+        provider_list = _split_csv(get("APEX_MARKET_DATA_PROVIDERS"))
         if not provider_list:
             provider_list = DEFAULT_MARKET_DATA_PROVIDERS
             if provider_alias not in ("auto", "deterministic_forex_fixture", "simulated"):
                 provider_list = (provider_alias, *(p for p in provider_list if p != provider_alias))
-        jurisdiction = (get("JARVIS_JURISDICTION") or "IN").upper()
-        account_currency = (get("JARVIS_PAPER_ACCOUNT_CURRENCY") or ("INR" if jurisdiction == "IN" else "USD")).upper()
-        simulation = get_bool(
-            "JARVIS_SIMULATION_ENABLED", provider_alias in ("deterministic_forex_fixture", "simulated")
-        )
+        jurisdiction = (get("APEX_JURISDICTION") or "IN").upper()
+        account_currency = (get("APEX_PAPER_ACCOUNT_CURRENCY") or ("INR" if jurisdiction == "IN" else "USD")).upper()
+        simulation = get_bool("APEX_SIMULATION_ENABLED", provider_alias in ("deterministic_forex_fixture", "simulated"))
 
         return cls(
             env=env,
-            app_name=get("JARVIS_APP_NAME") or APP_NAME,
-            host=get("JARVIS_HOST") or "127.0.0.1",
-            port=get_int("JARVIS_PORT", 8000),
-            database_url=get("JARVIS_DATABASE_URL") or sqlite_url(data_dir / "jarvis.db"),
+            app_name=get("APEX_APP_NAME") or APP_NAME,
+            host=get("APEX_HOST") or "127.0.0.1",
+            port=get_int("APEX_PORT", 8000),
+            database_url=get("APEX_DATABASE_URL") or sqlite_url(database_file(data_dir)),
             data_dir=data_dir,
-            storage_dir=Path(get("JARVIS_STORAGE_DIR") or data_dir / "uploads"),
-            auto_create_schema=get_bool("JARVIS_AUTO_CREATE_SCHEMA", not strict),
+            storage_dir=Path(get("APEX_STORAGE_DIR") or data_dir / "uploads"),
+            auto_create_schema=get_bool("APEX_AUTO_CREATE_SCHEMA", not strict),
             secret_key=secret_key,
             encryption_key=encryption_key,
-            cors_origins=_split_csv(get("JARVIS_CORS_ORIGINS", "http://localhost:3000,http://localhost:8000")),
-            allowed_hosts=_split_csv(get("JARVIS_ALLOWED_HOSTS")),
-            trusted_proxies=_split_csv(get("JARVIS_TRUSTED_PROXIES")),
-            session_ttl_minutes=get_int("JARVIS_SESSION_TTL_MINUTES", 480),
-            rate_limit_per_minute=get_int("JARVIS_RATE_LIMIT_PER_MINUTE", 120),
-            login_max_failures=get_int("JARVIS_LOGIN_MAX_FAILURES", 5),
-            login_lockout_seconds=get_int("JARVIS_LOGIN_LOCKOUT_SECONDS", 900),
-            registration_open=get_bool("JARVIS_REGISTRATION_OPEN", not strict),
-            max_upload_bytes=get_int("JARVIS_MAX_UPLOAD_BYTES", 10 * 1024 * 1024),
-            max_image_pixels=get_int("JARVIS_MAX_IMAGE_PIXELS", 40_000_000),
-            data_retention_days=get_int("JARVIS_DATA_RETENTION_DAYS", 90),
-            ai_primary_provider=get("JARVIS_AI_PRIMARY_PROVIDER") or "deterministic_local",
-            openai_api_key=get("JARVIS_OPENAI_API_KEY") or None,
-            anthropic_api_key=get("JARVIS_ANTHROPIC_API_KEY") or None,
-            gemini_api_key=get("JARVIS_GEMINI_API_KEY") or None,
-            ollama_base_url=get("JARVIS_OLLAMA_BASE_URL") or "http://127.0.0.1:11434",
-            ollama_model=get("JARVIS_OLLAMA_MODEL") or "llama3.2:3b",
-            openai_model=get("JARVIS_OPENAI_MODEL") or None,
-            anthropic_model=get("JARVIS_ANTHROPIC_MODEL") or None,
-            gemini_model=get("JARVIS_GEMINI_MODEL") or None,
-            ai_daily_budget_usd=get_float("JARVIS_AI_DAILY_BUDGET_USD", 5.0),
-            ai_timeout_seconds=get_float("JARVIS_AI_TIMEOUT_SECONDS", 60.0),
+            cors_origins=_split_csv(get("APEX_CORS_ORIGINS", "http://localhost:3000,http://localhost:8000")),
+            allowed_hosts=_split_csv(get("APEX_ALLOWED_HOSTS")),
+            trusted_proxies=_split_csv(get("APEX_TRUSTED_PROXIES")),
+            session_ttl_minutes=get_int("APEX_SESSION_TTL_MINUTES", 480),
+            rate_limit_per_minute=get_int("APEX_RATE_LIMIT_PER_MINUTE", 120),
+            login_max_failures=get_int("APEX_LOGIN_MAX_FAILURES", 5),
+            login_lockout_seconds=get_int("APEX_LOGIN_LOCKOUT_SECONDS", 900),
+            registration_open=get_bool("APEX_REGISTRATION_OPEN", not strict),
+            max_upload_bytes=get_int("APEX_MAX_UPLOAD_BYTES", 10 * 1024 * 1024),
+            max_image_pixels=get_int("APEX_MAX_IMAGE_PIXELS", 40_000_000),
+            data_retention_days=get_int("APEX_DATA_RETENTION_DAYS", 90),
+            ai_primary_provider=get("APEX_AI_PRIMARY_PROVIDER") or "deterministic_local",
+            openai_api_key=get("APEX_OPENAI_API_KEY") or None,
+            anthropic_api_key=get("APEX_ANTHROPIC_API_KEY") or None,
+            gemini_api_key=get("APEX_GEMINI_API_KEY") or None,
+            ollama_base_url=get("APEX_OLLAMA_BASE_URL") or "http://127.0.0.1:11434",
+            ollama_model=get("APEX_OLLAMA_MODEL") or "llama3.2:3b",
+            openai_model=get("APEX_OPENAI_MODEL") or None,
+            anthropic_model=get("APEX_ANTHROPIC_MODEL") or None,
+            gemini_model=get("APEX_GEMINI_MODEL") or None,
+            ai_daily_budget_usd=get_float("APEX_AI_DAILY_BUDGET_USD", 5.0),
+            ai_timeout_seconds=get_float("APEX_AI_TIMEOUT_SECONDS", 60.0),
             market_data_provider=provider_alias,
             market_data_providers=provider_list,
-            market_data_stale_seconds=get_int("JARVIS_MARKET_DATA_STALE_SECONDS", 300),
-            market_data_timeout_seconds=get_float("JARVIS_MARKET_DATA_TIMEOUT_SECONDS", 8.0),
+            market_data_stale_seconds=get_int("APEX_MARKET_DATA_STALE_SECONDS", 300),
+            market_data_timeout_seconds=get_float("APEX_MARKET_DATA_TIMEOUT_SECONDS", 8.0),
             simulation_enabled=simulation,
-            upstox_private_use=get_bool("JARVIS_UPSTOX_PRIVATE_USE_ACK", False),
-            alpha_vantage_api_key=get("JARVIS_ALPHA_VANTAGE_API_KEY") or None,
-            twelve_data_api_key=get("JARVIS_TWELVE_DATA_API_KEY") or None,
-            worker_enabled=get_bool("JARVIS_WORKER_ENABLED", True),
-            worker_interval_seconds=get_float("JARVIS_WORKER_INTERVAL_SECONDS", 15.0),
+            upstox_private_use=get_bool("APEX_UPSTOX_PRIVATE_USE_ACK", False),
+            alpha_vantage_api_key=get("APEX_ALPHA_VANTAGE_API_KEY") or None,
+            twelve_data_api_key=get("APEX_TWELVE_DATA_API_KEY") or None,
+            worker_enabled=get_bool("APEX_WORKER_ENABLED", True),
+            worker_interval_seconds=get_float("APEX_WORKER_INTERVAL_SECONDS", 15.0),
             paper_starting_balance=get_float(
-                "JARVIS_PAPER_STARTING_BALANCE", 1_000_000.0 if account_currency == "INR" else 10_000.0
+                "APEX_PAPER_STARTING_BALANCE", 1_000_000.0 if account_currency == "INR" else 10_000.0
             ),
             paper_account_currency=account_currency,
             jurisdiction=jurisdiction,
-            risk_policy_json=get("JARVIS_RISK_POLICY"),
-            log_level=(get("JARVIS_LOG_LEVEL") or "INFO").upper(),
-            log_json=get_bool("JARVIS_LOG_JSON", strict),
-            metrics_token=get("JARVIS_METRICS_TOKEN") or None,
-            broker_provider=get("JARVIS_BROKER_PROVIDER") or "paper_simulator",
-            broker_api_key=get("JARVIS_BROKER_API_KEY") or None,
-            broker_account_id=get("JARVIS_BROKER_ACCOUNT_ID") or None,
+            risk_policy_json=get("APEX_RISK_POLICY"),
+            log_level=(get("APEX_LOG_LEVEL") or "INFO").upper(),
+            log_json=get_bool("APEX_LOG_JSON", strict),
+            metrics_token=get("APEX_METRICS_TOKEN") or None,
+            broker_provider=get("APEX_BROKER_PROVIDER") or "paper_simulator",
+            broker_api_key=get("APEX_BROKER_API_KEY") or None,
+            broker_account_id=get("APEX_BROKER_ACCOUNT_ID") or None,
             live_trading_enabled=False,
         )
 

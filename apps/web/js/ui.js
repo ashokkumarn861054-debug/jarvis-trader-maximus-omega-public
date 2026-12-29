@@ -153,7 +153,7 @@ export function dataClass(name) {
 /** How fresh a price is. A price from before the market closed is real, but it is not live any more. */
 export function freshness(quote) {
   if (quote.data_class === "simulated") return dataClass("simulated");
-  if (quote.session_open === false) return chip("Market closed, last price", "fact");
+  if (quote.session_open === false) return h("span", { class: "chip fact", title: "The market is closed. This is the last price before it closed." }, h("span", { class: "wide-only" }, "Market closed"), h("span", { class: "narrow-only" }, "Closed"));
   if (quote.is_stale) return chip("Old price", "warn");
   return dataClass(quote.data_class);
 }
@@ -188,21 +188,32 @@ export function facts(rows) {
   return h("dl", { class: "facts" }, rows.filter(Boolean).map(([name, value]) => [h("dt", null, name), h("dd", null, value ?? NONE)]));
 }
 
-const columnClass = (c) => [c.right ? "right" : "", c.minor ? "minor" : ""].filter(Boolean).join(" ");
+const columnClass = (c) => [c.right ? "right" : "", c.minor ? "minor" : "", c.tight ? "tight" : "", c.full ? "full" : ""].filter(Boolean).join(" ");
 
-/** A table. A column marked ``minor`` is left out on a phone, so that the ones that matter fit. */
-/** ``tall`` keeps a long list in its own scrolling area, so that what follows stays in reach. */
-export function table(columns, rows, { empty = "Nothing here yet.", open, caption, tall } = {}) {
+/**
+ * A table. A column marked ``minor`` is left out on a phone, so that the ones that matter fit. ``tight`` keeps a cell on
+ * one line. ``tall`` keeps a long list in its own scrolling area, so that what follows stays in reach.
+ */
+/**
+ * ``cards`` shows each row as a small card on a phone, for tables whose columns do not fit there. The roles are written
+ * out then, because a browser forgets them when a table is not laid out as one.
+ */
+export function table(columns, rows, { empty = "Nothing here yet.", open, caption, tall, cards } = {}) {
   if (!rows?.length) return h("p", { class: "empty" }, empty);
+  const role = (name) => (cards ? { role: name } : {});
   return h(
-    "div", { class: tall ? "table tall" : "table", tabindex: "0", role: "region", "aria-label": caption || "Table" },
+    "div", { class: `table${tall ? " tall" : ""}${cards ? " cards" : ""}`, tabindex: "0", role: "region", "aria-label": caption || "Table" },
     h(
-      "table", null,
+      "table", role("table"),
       caption ? h("caption", { class: "visually-hidden" }, caption) : null,
-      h("thead", null, h("tr", null, columns.map((c) => h("th", { scope: "col", class: columnClass(c) }, c.title)))),
-      h("tbody", null, rows.map((row) =>
-        h("tr", open ? { class: "click", tabindex: "0", on: { click: (e) => { if (!e.target.closest("button, a, input")) open(row); }, keydown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) open(row); } } } : null,
-          columns.map((c) => h("td", { class: columnClass(c) }, c.cell(row)))))),
+      h("thead", role("rowgroup"), h("tr", role("row"), columns.map((c) => h("th", { scope: "col", class: columnClass(c), ...role("columnheader") }, c.title)))),
+      h("tbody", role("rowgroup"), rows.map((row) =>
+        h("tr", { ...role("row"), ...(open ? { class: "click", tabindex: "0", on: { click: (e) => { if (!e.target.closest("button, a, input")) open(row); }, keydown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) open(row); } } } : {}) },
+          columns.map((c) => {
+            const cell = h("td", { class: columnClass(c), ...role("cell") }, c.cell(row));
+            if (cards) { cell.dataset.title = c.title; cell.classList.toggle("blank", cell.textContent === "–" || !cell.childNodes.length); }
+            return cell;
+          })))),
     ),
   );
 }

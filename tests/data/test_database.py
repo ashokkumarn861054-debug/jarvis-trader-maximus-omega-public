@@ -1,6 +1,6 @@
 """Schema upgrades, transactions, and the audit chain, on SQLite and, where one is offered, PostgreSQL.
 
-Set ``JARVIS_TEST_POSTGRES_URL`` to an empty server's URL to run the PostgreSQL half. Each test makes and drops its
+Set ``APEX_TEST_POSTGRES_URL`` to an empty server's URL to run the PostgreSQL half. Each test makes and drops its
 own database there.
 """
 
@@ -33,7 +33,7 @@ from services.agents.platform import resources
 from services.execution.paper import PaperTradingEngine
 from tests.support.trading import USER, make_desk
 
-POSTGRES = os.environ.get("JARVIS_TEST_POSTGRES_URL")
+POSTGRES = os.environ.get("APEX_TEST_POSTGRES_URL")
 SECRET = "test-audit-secret-0123456789abcdef"
 
 
@@ -43,8 +43,8 @@ def url(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[str]:
         yield f"sqlite:///{tmp_path / 'test.db'}"
         return
     if not POSTGRES:
-        pytest.skip("JARVIS_TEST_POSTGRES_URL is not set")
-    name = f"jarvis_{uuid.uuid4().hex[:12]}"
+        pytest.skip("APEX_TEST_POSTGRES_URL is not set")
+    name = f"apex_{uuid.uuid4().hex[:12]}"
     server = create_engine(POSTGRES, isolation_level="AUTOCOMMIT")
     with server.connect() as connection:
         connection.execute(text(f"CREATE DATABASE {name}"))
@@ -114,16 +114,16 @@ def test_a_new_database_matches_the_models(url: str) -> None:
 
 
 def test_signs_in_the_name_of_a_folder_do_no_harm(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    folder = tmp_path / "JARVIS 50%20 #1 & more (1)"
+    folder = tmp_path / "APEX 50%20 #1 & more (1)"
     shutil.copytree(migrate._MIGRATIONS, folder, ignore=shutil.ignore_patterns("__pycache__"))
     monkeypatch.setattr(migrate, "_MIGRATIONS", folder)
-    settings = Settings.from_env({"JARVIS_DATA_DIR": str(folder), "JARVIS_ENV": "test"})
+    settings = Settings.from_env({"APEX_DATA_DIR": str(folder), "APEX_ENV": "test"})
     url = settings.database_url
     _old_database(url)
     assert upgrade_database(url).action == "upgraded" and _differences(url) == []
     DatabaseManager(url, audit_secret=SECRET).engine.dispose()
     made = [p for p in tmp_path.rglob("*.db")]
-    assert made == [folder / "jarvis.db"]
+    assert made == [folder / "apex.db"]
     assert resources(settings)["database_bytes"] == made[0].stat().st_size
 
 

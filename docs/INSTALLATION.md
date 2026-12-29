@@ -27,17 +27,21 @@ Tesseract: `sudo apt-get install tesseract-ocr tesseract-ocr-eng` or `brew insta
 The first start takes a few minutes and asks whether you have an Upstox account. The browser opens by itself. Closing
 the black window stops the application.
 
-The start file keeps your data in `.jarvis-trader\data` in your user folder and your settings in `.jarvis-trader\.env`,
+The start file keeps your data in `.apex-quantum\data` in your user folder and your settings in `.apex-quantum\.env`,
 so both stay when you delete the downloaded folder. The installed packages are there too, because Windows refuses paths
 over 260 characters and a long download folder name reaches that.
 
 **A newer version:** close the black window, download and unpack it, and double-click its `start.bat`. It finds your
 account and settings. If you use the connection to the Claude app, get its file again on the Settings page.
 
-To install by hand, unpack to a short folder first, such as `jarvis` in your user folder:
+**From JARVIS TRADER 4.4:** the same. If your user folder has `.jarvis-trader`, the start file goes on using that folder
+and the database in it, so nothing has to be copied. You sign in once more. In the Claude app, remove the old
+"jarvis-trader" connection before you add the new one.
+
+To install by hand, unpack to a short folder first, such as `apex` in your user folder:
 
 ```powershell
-cd $HOME\jarvis
+cd $HOME\apex
 py -3 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -69,17 +73,17 @@ Windows and Linux; macOS has not been tried.
 
 1. Open <http://127.0.0.1:8000> and register. The first account on the server is its administrator. The password needs
    12 characters; a few unrelated words work well.
-2. For Indian shares and indices, answer yes at the first start, or set `JARVIS_UPSTOX_PRIVATE_USE_ACK=true` in `.env`
+2. For Indian shares and indices, answer yes at the first start, or set `APEX_UPSTOX_PRIVATE_USE_ACK=true` in `.env`
    and restart. It confirms that you hold an Upstox account and use its prices only for yourself. No Upstox login is
    needed for price history.
 3. For other markets, add a free Twelve Data or Alpha Vantage key ([MARKETS.md](MARKETS.md)), or import your own
    price file on the System page.
 4. Open an instrument, then try the assistant, the strategy lab, and a paper order.
 
-To try the screens without any price source, set `JARVIS_SIMULATION_ENABLED=true`. Everything is then labelled
+To try the screens without any price source, set `APEX_SIMULATION_ENABLED=true`. Everything is then labelled
 simulated, and no result says anything about a real market.
 
-Your data is the database, the keys, and encrypted uploads. The start file keeps it in `.jarvis-trader/data` in your
+Your data is the database, the keys, and encrypted uploads. The start file keeps it in `.apex-quantum/data` in your
 user folder; an installation by hand uses the `data` folder it was started in. Back it up with
 `python -m scripts.backup create` ([OPERATIONS.md](OPERATIONS.md)).
 
@@ -88,7 +92,7 @@ user folder; an installation by hand uses the `data` folder it was started in. B
 The phone must be on the same Wi-Fi as the computer.
 
 1. Register your account on the computer first: the first account is the administrator.
-2. Put `JARVIS_HOST=0.0.0.0` and `JARVIS_REGISTRATION_OPEN=false` in `.env` and restart. If the computer's firewall
+2. Put `APEX_HOST=0.0.0.0` and `APEX_REGISTRATION_OPEN=false` in `.env` and restart. If the computer's firewall
    asks, allow private networks only.
 3. Find the computer's address: `ipconfig` on Windows (the IPv4 address), `ipconfig getifaddr en0` on macOS, or
    `hostname -I` on Linux.

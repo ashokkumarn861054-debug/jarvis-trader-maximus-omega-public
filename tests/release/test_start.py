@@ -12,13 +12,13 @@ import pytest
 
 import start
 from apps.api import __main__ as launcher
-from core.configuration.envfile import environment, settings_file
+from core.configuration.envfile import environment, settings_file, user_folder
 from core.exceptions import ConfigurationError
 
 
 def test_windows_installs_outside_the_download_folder_so_paths_stay_short() -> None:
     home = Path("/Users/someone")
-    assert start.environment_folder(home, windows=True) == home / ".jarvis-trader" / "venv"
+    assert start.environment_folder(home, windows=True) == home / ".apex-quantum" / "venv"
     assert start.environment_folder(home, windows=False) == start.ROOT / ".venv"
 
 
@@ -59,9 +59,9 @@ def test_nobody_to_ask_means_no_and_an_existing_file_is_kept(tmp_path: Path) -> 
 
     start.first_settings(target, nobody)
     assert f"{start.UPSTOX}=false\n" in target.read_text(encoding="utf-8")
-    target.write_text("JARVIS_PORT=9000\n", encoding="utf-8")
+    target.write_text("APEX_PORT=9000\n", encoding="utf-8")
     start.first_settings(target, lambda _: "y")
-    assert target.read_text(encoding="utf-8") == "JARVIS_PORT=9000\n"
+    assert target.read_text(encoding="utf-8") == "APEX_PORT=9000\n"
 
 
 def test_a_newer_download_finds_the_same_settings_and_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -82,19 +82,35 @@ def test_a_newer_download_finds_the_same_settings_and_data(tmp_path: Path, monke
         assert start.main([]) == 0
 
     open_in(first)
-    settings = home / ".jarvis-trader" / ".env"
-    assert seen[0]["JARVIS_DATA_DIR"] == (home / ".jarvis-trader" / "data").as_posix()
+    settings = home / ".apex-quantum" / ".env"
+    assert seen[0]["APEX_DATA_DIR"] == (home / ".apex-quantum" / "data").as_posix()
     assert not (first / ".env").exists() and settings_file({}) == settings
     if start.os.name != "nt":
         assert settings.stat().st_mode & 0o077 == 0, "readable by the owner only"
-    settings.write_text(settings.read_text(encoding="utf-8") + "JARVIS_PORT=9100\n", encoding="utf-8")
+    settings.write_text(settings.read_text(encoding="utf-8") + "APEX_PORT=9100\n", encoding="utf-8")
     open_in(second)
-    assert seen[1] == {**seen[0], "JARVIS_PORT": "9100"}
+    assert seen[1] == {**seen[0], "APEX_PORT": "9100"}
     # A file in the folder itself wins, and the start file then leaves the other one alone.
-    (second / ".env").write_text("JARVIS_PORT=9200\n", encoding="utf-8")
+    (second / ".env").write_text("APEX_PORT=9200\n", encoding="utf-8")
     settings.unlink()
     open_in(second)
-    assert seen[2] == {"JARVIS_PORT": "9200"} and not settings.exists()
+    assert seen[2] == {"APEX_PORT": "9200"} and not settings.exists()
+
+
+def test_a_folder_from_before_the_new_name_is_used_further(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.chdir(tmp_path)
+    assert start.own_folder(tmp_path) == user_folder(tmp_path) == tmp_path / ".apex-quantum"
+    old = tmp_path / ".jarvis-trader"
+    old.mkdir()
+    (old / ".env").write_text(f'JARVIS_DATA_DIR="{old.as_posix()}/data"\nJARVIS_PORT=9100\n', encoding="utf-8")
+    assert start.own_folder(tmp_path) == user_folder(tmp_path) == old
+    assert settings_file({}) == old / ".env"
+    assert environment({}) == {"APEX_DATA_DIR": f"{old.as_posix()}/data", "APEX_PORT": "9100"}
+    start.first_settings(start.own_folder(tmp_path) / ".env", lambda _: "y")
+    assert "JARVIS_PORT=9100" in (old / ".env").read_text(encoding="utf-8"), "nothing in it is changed"
+    (tmp_path / ".apex-quantum").mkdir()
+    assert start.own_folder(tmp_path) == user_folder(tmp_path) == tmp_path / ".apex-quantum"
 
 
 def test_a_part_that_windows_refuses_is_explained(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -152,17 +168,17 @@ def test_a_named_settings_file_must_exist_and_a_service_needs_none(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     with pytest.raises(ConfigurationError, match="does not exist"):
-        environment({"JARVIS_ENV_FILE": str(tmp_path / "missing")})
+        environment({"APEX_ENV_FILE": str(tmp_path / "missing")})
     named = tmp_path / "other"
-    named.write_text("JARVIS_PORT=1\nJARVIS_HOST=a\n", encoding="utf-8")
-    assert environment({"JARVIS_ENV_FILE": str(named), "JARVIS_HOST": "b"})["JARVIS_PORT"] == "1"
-    assert environment({"JARVIS_ENV_FILE": str(named), "JARVIS_HOST": "b"})["JARVIS_HOST"] == "b"
+    named.write_text("APEX_PORT=1\nAPEX_HOST=a\n", encoding="utf-8")
+    assert environment({"APEX_ENV_FILE": str(named), "APEX_HOST": "b"})["APEX_PORT"] == "1"
+    assert environment({"APEX_ENV_FILE": str(named), "APEX_HOST": "b"})["APEX_HOST"] == "b"
 
     def homeless() -> Path:
         raise RuntimeError("no home")
 
     monkeypatch.setattr(Path, "home", homeless)
-    assert environment({"JARVIS_PORT": "2"}) == {"JARVIS_PORT": "2"}
+    assert environment({"APEX_PORT": "2"}) == {"APEX_PORT": "2"}
 
 
 def test_the_windows_file_has_windows_line_endings_and_the_repository_keeps_them() -> None:
@@ -177,7 +193,7 @@ def test_opening_it_twice_or_while_another_program_has_the_port_is_explained(
     opened: list[str] = []
     monkeypatch.setattr(launcher.webbrowser, "open", lambda address: opened.append(address) or True)
     monkeypatch.setattr(launcher.uvicorn, "run", lambda *_, **__: pytest.fail("it must not start"))
-    replies = {"jarvis": b'{"ready": true, "version": "4.4.0", "database": "ok"}', "another program": b"hello"}
+    replies = {"apex": b'{"ready": true, "version": "5.0.0", "database": "ok"}', "another program": b"hello"}
     for who, reply in replies.items():
 
         class Site(BaseHTTPRequestHandler):
@@ -194,15 +210,15 @@ def test_opening_it_twice_or_while_another_program_has_the_port_is_explained(
         with ThreadingHTTPServer(("127.0.0.1", 0), Site) as web:
             threading.Thread(target=web.serve_forever, daemon=True).start()
             assert launcher.who_answers("127.0.0.1", web.server_port) == who
-            monkeypatch.setenv("JARVIS_PORT", str(web.server_port))
-            monkeypatch.setenv("JARVIS_ENV", "test")
+            monkeypatch.setenv("APEX_PORT", str(web.server_port))
+            monkeypatch.setenv("APEX_ENV", "test")
             code = launcher.main(["--open"])
             web.shutdown()
         said = capsys.readouterr()
-        if who == "jarvis":
+        if who == "apex":
             assert code == 0 and "already running" in said.out and opened == [f"http://127.0.0.1:{web.server_port}"]
         else:
-            assert code == 2 and "JARVIS_PORT" in said.err and len(opened) == 1
+            assert code == 2 and "APEX_PORT" in said.err and len(opened) == 1
         assert launcher.who_answers("127.0.0.1", web.server_port) == "nobody"
 
 

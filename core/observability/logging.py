@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
 
-request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar("jarvis_request_id", default=None)
+request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar("apex_request_id", default=None)
 
 MASK = "[REDACTED]"
 
@@ -98,9 +98,9 @@ class TextFormatter(logging.Formatter):
 
 
 def configure_logging(level: str = "INFO", *, as_json: bool = False, secrets: Iterable[str] = ()) -> None:
-    """Install one redacting handler on the ``jarvis`` logger tree. Safe to call more than once."""
+    """Install one redacting handler on the ``apex`` logger tree. Safe to call more than once."""
     known = tuple(secrets)
-    logger = logging.getLogger("jarvis")
+    logger = logging.getLogger("apex")
     for handler in list(logger.handlers):
         logger.removeHandler(handler)
     stream = logging.StreamHandler(sys.stderr)
@@ -115,4 +115,4 @@ def configure_logging(level: str = "INFO", *, as_json: bool = False, secrets: It
 
 
 def get_logger(name: str) -> logging.Logger:
-    return logging.getLogger(f"jarvis.{name}")
+    return logging.getLogger(f"apex.{name}")

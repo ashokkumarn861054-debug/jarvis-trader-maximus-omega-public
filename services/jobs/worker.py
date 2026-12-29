@@ -11,7 +11,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from core.exceptions import JarvisError
+from core.exceptions import ApexError
 from core.observability import METRICS, get_logger
 from services.jobs.leases import JobLeases
 
@@ -65,7 +65,7 @@ class BackgroundWorker:
             with METRICS.timer("job_duration_ms", job=job.name):
                 try:
                     detail = job.run()
-                except JarvisError as exc:
+                except ApexError as exc:
                     ok, detail = False, exc.message
                 except Exception as exc:
                     ok, detail = False, type(exc).__name__
@@ -88,7 +88,7 @@ class BackgroundWorker:
         if self.running:
             return
         self._stop.clear()
-        self._thread = threading.Thread(target=self._loop, name="jarvis-worker", daemon=True)
+        self._thread = threading.Thread(target=self._loop, name="apex-worker", daemon=True)
         self._thread.start()
 
     def stop(self, timeout: float = 10.0) -> None:

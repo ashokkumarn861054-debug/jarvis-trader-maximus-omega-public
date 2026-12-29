@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from core.contracts.market import CandleSeries, Timeframe
 from core.contracts.schemas import MarketQuote
 from core.contracts.vocabulary import DataClass
-from core.exceptions import InvalidRequestError, JarvisError, NotFoundError
+from core.exceptions import ApexError, InvalidRequestError, NotFoundError
 from core.money import plain
 from core.observability import METRICS, get_logger
 from infrastructure.database.models import MonitorRuleRecord, NotificationRecord
@@ -169,7 +169,7 @@ class MonitoringService:
     def _side_of(self, symbol: str, target: float, fallback: int) -> int:
         try:
             price = self._md.get_quote(symbol).mid
-        except JarvisError:
+        except ApexError:
             return fallback
         return 1 if target > price else -1
 
@@ -297,7 +297,7 @@ class MonitoringService:
             if condition.target == "percent":
                 return self._check_change(rule, instrument, prices)
             return self._check_price(rule, instrument, now, prices)
-        except JarvisError as exc:
+        except ApexError as exc:
             return _Outcome(error=exc.message)
 
     def _quote(self, symbol: str, prices: _Round) -> MarketQuote | str:
@@ -306,7 +306,7 @@ class MonitoringService:
                 quote = self._md.get_quote(symbol)
                 problem = f"The price is out of date: {quote.stale_reason}." if quote.is_stale else None
                 prices.quotes[symbol] = problem or quote
-            except JarvisError as exc:
+            except ApexError as exc:
                 prices.quotes[symbol] = exc.message
         return prices.quotes[symbol]
 
@@ -315,7 +315,7 @@ class MonitoringService:
         if key not in prices.bars:
             try:
                 prices.bars[key] = self._md.get_candles(symbol, timeframe, count)
-            except JarvisError as exc:
+            except ApexError as exc:
                 prices.bars[key] = exc.message
         return prices.bars[key]
 

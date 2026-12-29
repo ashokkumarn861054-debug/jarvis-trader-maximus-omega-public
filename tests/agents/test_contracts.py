@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from core.exceptions import JarvisError
+from core.exceptions import ApexError
 from services.agents.framework import AGENTS, DIVISIONS, AgentContext, AgentSpec, Permission, clean
 from tests.support.agents import FakeData, populate, run
 
@@ -48,7 +48,7 @@ def test_without_any_prices_an_agent_says_why_instead_of_crashing(spec: AgentSpe
     instrument = "EURUSD" if spec.id == "macro_economic_intelligence" else "RELIANCE.NS"
     try:
         output = run(spec.id, populate(FakeData()), instrument)
-    except JarvisError as exc:
+    except ApexError as exc:
         assert exc.message
         return
     json.dumps(clean(output.data))

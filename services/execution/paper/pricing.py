@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from core.contracts.market import CandleSeries, Timeframe
 from core.contracts.schemas import MarketQuote, OHLCVCandle, OrderSide
 from core.contracts.vocabulary import DataClass
-from core.exceptions import InvalidRequestError, JarvisError, ProviderUnavailableError
+from core.exceptions import ApexError, InvalidRequestError, ProviderUnavailableError
 from infrastructure.database.models import DemoOrderRecord
 from services.execution.costs import trading_costs
 from services.execution.reference import ReferenceStats, reference_stats
@@ -127,7 +127,7 @@ class PriceDesk:
                 continue
             try:
                 marks[order.instrument] = self.mark(order.instrument, currency, simulated=is_simulated(order))
-            except JarvisError as exc:
+            except ApexError as exc:
                 problems[order.instrument] = exc.message
         return marks, problems
 

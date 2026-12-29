@@ -86,12 +86,12 @@ export async function page(root, _params, ctx) {
   }
 
   const showHistory = () => load(history, () => api.get("/agents/runs?limit=30"), (runs) => table([
-    { title: "When", cell: (r) => when(r.created_at) },
+    { title: "When", tight: true, cell: (r) => when(r.created_at) },
     { title: "Agent", cell: (r) => byId.get(r.agent_id)?.title || r.agent_id },
     { title: "Instrument", cell: (r) => r.instrument || "–" },
     { title: "Result", cell: (r) => [statusChip(r.status), h("span", { class: "sub" }, r.summary || "")] },
     { title: "", cell: (r) => button("Open", async () => show(async () => [await api.get(`/agents/runs/${r.run_id}`)]), "small") },
-  ], runs, { empty: "No agent has been run yet.", caption: "Earlier runs" }), { keep: true });
+  ], runs, { empty: "No agent has been run yet.", caption: "Earlier runs", cards: true }), { keep: true });
 
   search.addEventListener("input", draw);
   division.addEventListener("change", draw);

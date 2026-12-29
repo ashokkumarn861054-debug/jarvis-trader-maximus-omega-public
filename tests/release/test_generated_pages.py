@@ -37,7 +37,7 @@ def test_the_agent_registry_lists_exactly_the_agents_that_exist() -> None:
 def test_every_environment_variable_the_application_reads_is_documented() -> None:
     sources = [ROOT / "core" / "configuration" / "settings.py", ROOT / "core" / "configuration" / "envfile.py"]
     sources += sorted((ROOT / "scripts").glob("*.py"))
-    read = {name for path in sources for name in re.findall(r"JARVIS_[A-Z0-9_]+[A-Z0-9]", path.read_text("utf-8"))}
+    read = {name for path in sources for name in re.findall(r"APEX_[A-Z0-9_]+[A-Z0-9]", path.read_text("utf-8"))}
     page = (ROOT / "docs" / "CONFIGURATION.md").read_text(encoding="utf-8")
     assert sorted(name for name in read if f"`{name}`" not in page) == []
 

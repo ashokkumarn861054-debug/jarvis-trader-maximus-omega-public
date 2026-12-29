@@ -21,10 +21,10 @@ The choices that shape this build, and why. Change one only with a reason at lea
 | Audit entries are chained and signed with the server's secret | Edits and deletions are detectable | Losing the secret makes old entries unverifiable |
 | NSE files are imported by hand, and Upstox closes registration | Their terms allow private use only, or no automated collection | Less convenient |
 | Machine-learning libraries are used for research results only | Too little data to trust them with orders | No model-driven trading |
-| Claude models are reached only with an explicit `JARVIS_ANTHROPIC_API_KEY`, under a daily budget | No accidental spending from credentials found on the machine | One more setting |
+| Claude models are reached only with an explicit `APEX_ANTHROPIC_API_KEY`, under a daily budget | No accidental spending from credentials found on the machine | One more setting |
 | The connection for AI apps has no tool that orders | Text that an AI app reads can mislead it, so orders stay in the person's hands | Paper orders are placed on the Trade page |
 | The connection file holds no key; the Claude app asks for it | Files are copied, mailed, and left in Downloads | One more step |
-| The start file keeps settings and data in `.jarvis-trader` in the user's folder | A newer download finds the account | Deleting the downloaded folder does not delete the data |
+| The start file keeps settings and data in `.apex-quantum` in the user's folder | A newer download finds the account | Deleting the downloaded folder does not delete the data |
 | Price ranges replay past moves sized for today's swings, and show how often such a range held | The older range held only about 80% of the time instead of 90% when a market was nervous ([figures](docs/READINESS.md#tried-on-real-prices)) | A little too narrow in calm times |
-| The version stays 4.4.0 | It is the version the request named; nothing is published | The changelog marks the rebuild |
+| Version 5.0.0 with the new name | The names of settings, the data folder, and the MCP server change, which an older setup notices | The old names and the old folder are still understood |
 | Earlier status reports were removed | They claimed results the code did not support | Kept in Git history |

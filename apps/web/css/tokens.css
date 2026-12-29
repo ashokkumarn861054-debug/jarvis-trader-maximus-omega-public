@@ -1,0 +1,111 @@
+/* The look of APEX-QUANTUM as named roles. Dark is the first theme; light overrides the same roles.
+   Fonts are kept with the application, so a page never asks another server for anything. */
+@font-face { font-family: "Saira"; font-weight: 100 900; font-display: swap; src: url("../assets/fonts/saira-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: "Saira"; font-weight: 100 900; font-display: swap; src: url("../assets/fonts/saira-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF; }
+@font-face { font-family: "Geist"; font-weight: 100 900; font-display: swap; src: url("../assets/fonts/geist-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: "Geist"; font-weight: 100 900; font-display: swap; src: url("../assets/fonts/geist-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF; }
+@font-face { font-family: "Geist Mono"; font-weight: 100 900; font-display: swap; src: url("../assets/fonts/geist-mono-latin-wght-normal.woff2") format("woff2"); }
+
+:root {
+  color-scheme: dark;
+  --font: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --display: "Saira", "Geist", system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --page: #04070e;
+  --surface: #0a1220;
+  --surface-2: #101b2e;
+  --surface-3: #16243b;
+  --border: #1a2941;
+  --border-strong: #2c4163;
+  --ink: #e8f0fb;
+  --ink-2: #93a7c0;
+  --ink-3: #7389a6;
+  --accent: #58d0ff;
+  --accent-ink: #03141f;
+  --accent-soft: #0e2a40;
+  --gold: #ffc56e;
+  --focus: #8fdfff;
+  --glow: 88, 208, 255;
+  --sheen: rgba(160, 215, 255, 0.1);
+  --scan: rgba(120, 180, 255, 0.032);
+  --grid: #15223a;
+  --axis: #35496a;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --rise: #2fd38c;
+  --fall: #ff6b78;
+  --good: #2fd38c;
+  --good-ink: #3ddc97;
+  --good-soft: #0b2b24;
+  --warn: #ffb454;
+  --warn-ink: #ffb454;
+  --warn-soft: #2f2310;
+  --bad: #ff5c6c;
+  --bad-ink: #ff7a85;
+  --bad-soft: #361420;
+  --info-soft: #13213a;
+  --panel: linear-gradient(180deg, rgba(18, 31, 53, 0.78), rgba(10, 18, 32, 0.86));
+  --bar: #060b14;
+  --shadow: 0 24px 48px -32px rgba(0, 0, 0, 0.9);
+  --lift: 0 24px 70px rgba(0, 0, 0, 0.62);
+  --backdrop:
+    radial-gradient(1100px 620px at 82% -12%, rgba(47, 126, 255, 0.2), transparent 62%),
+    radial-gradient(900px 560px at -8% 104%, rgba(255, 190, 100, 0.055), transparent 58%);
+  --radius: 10px;
+  --radius-s: 6px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #e9eef6;
+  --surface: #ffffff;
+  --surface-2: #f3f6fb;
+  --surface-3: #e6ecf5;
+  --border: #d5deea;
+  --border-strong: #b3c1d4;
+  --ink: #0c1626;
+  --ink-2: #4a5b72;
+  --ink-3: #5a6a81;
+  --accent: #0a68aa;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcecf9;
+  --gold: #8a5a00;
+  --focus: #0a68aa;
+  --glow: 10, 104, 170;
+  --sheen: rgba(255, 255, 255, 0.9);
+  --scan: rgba(20, 70, 130, 0.035);
+  --grid: #e3e9f2;
+  --axis: #aebbcc;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --rise: #06874c;
+  --fall: #cf2f3d;
+  --good: #06874c;
+  --good-ink: #04713f;
+  --good-soft: #dff4e9;
+  --warn: #c77700;
+  --warn-ink: #7d4d00;
+  --warn-soft: #fff0d6;
+  --bad: #cf2f3d;
+  --bad-ink: #b3202f;
+  --bad-soft: #fde6e8;
+  --info-soft: #e4ebf5;
+  --panel: linear-gradient(180deg, #ffffff, #fbfcfe);
+  --bar: #ffffff;
+  --shadow: 0 1px 2px rgba(16, 32, 60, 0.06), 0 14px 30px -26px rgba(16, 32, 60, 0.5);
+  --lift: 0 24px 60px rgba(18, 38, 70, 0.24);
+  --backdrop: radial-gradient(1100px 620px at 82% -12%, rgba(80, 150, 230, 0.2), transparent 62%);
+}

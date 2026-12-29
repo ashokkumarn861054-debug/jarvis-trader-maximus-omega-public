@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from core.contracts.market import CandleSeries
 from core.contracts.vocabulary import Timeframe
-from core.exceptions import JarvisError
+from core.exceptions import ApexError
 from infrastructure.database.models import ForecastRecord
 from infrastructure.database.session import DatabaseManager
 from services.market_data.service import MarketDataService
@@ -74,7 +74,7 @@ class ForecastBook:
                     series_cache[key] = self._md.get_candles(
                         row.instrument, Timeframe.parse(row.timeframe), 1_000, allow_simulated=False
                     )
-                except JarvisError as exc:
+                except ApexError as exc:
                     log.info("forecast_not_scored", extra={"instrument": row.instrument, "reason": exc.message})
                     series_cache[key] = None
             series = series_cache[key]

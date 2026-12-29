@@ -100,7 +100,7 @@ def test_prompt_injection_sanitizer_and_rate_limiter() -> None:
     "password",
     [
         "short", "elevenchars", "password12345", "P@ssw0rd!2026", "aaaaaaaaaaaaaaa", "123456789012345",
-        "Trading!!!2026", "jarvis-trader-2026", "meera.kapoor.99",
+        "Trading!!!2026", "jarvis-trader-2026", "apex-quantum-2026", "meera.kapoor.99",
     ],
 )  # fmt: skip
 def test_guessable_new_passwords_are_refused(password: str) -> None:

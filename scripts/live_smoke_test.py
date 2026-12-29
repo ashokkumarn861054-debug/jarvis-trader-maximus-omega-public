@@ -76,12 +76,12 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
         env = {
             **os.environ,
-            "JARVIS_ENV": "test",
-            "JARVIS_DATA_DIR": folder,
-            "JARVIS_DATABASE_URL": f"sqlite:///{Path(folder).as_posix()}/smoke.db",
-            "JARVIS_STORAGE_DIR": str(Path(folder) / "uploads"),
-            "JARVIS_MARKET_DATA_PROVIDERS": "stored",
-            "JARVIS_SIMULATION_ENABLED": "true",
+            "APEX_ENV": "test",
+            "APEX_DATA_DIR": folder,
+            "APEX_DATABASE_URL": f"sqlite:///{Path(folder).as_posix()}/smoke.db",
+            "APEX_STORAGE_DIR": str(Path(folder) / "uploads"),
+            "APEX_MARKET_DATA_PROVIDERS": "stored",
+            "APEX_SIMULATION_ENABLED": "true",
         }
         # Fixed arguments, no shell.
         server = subprocess.Popen(  # noqa: S603  # nosec B603

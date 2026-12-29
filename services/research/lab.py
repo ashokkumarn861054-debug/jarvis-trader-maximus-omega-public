@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 
 from core.configuration.settings import APP_VERSION
 from core.contracts.market import CandleSeries, Timeframe
-from core.exceptions import InsufficientDataError, InvalidRequestError, JarvisError, NotFoundError
+from core.exceptions import ApexError, InsufficientDataError, InvalidRequestError, NotFoundError
 from infrastructure.database.models import ExperimentRecord, StrategyVersionRecord
 from infrastructure.database.session import DatabaseManager
 from services.market_data.service import MarketDataService
@@ -103,7 +103,7 @@ def _attempt(call: Callable[[], dict[str, Any]]) -> dict[str, Any]:
     """Run an optional check. If the data is not enough for it, say so instead of failing the whole report."""
     try:
         return call()
-    except JarvisError as exc:
+    except ApexError as exc:
         return {"not_available": str(exc)}
 
 
@@ -388,7 +388,7 @@ class StrategyLab:
                 trial = Trial(series, item, template, settings, context)
                 context = trial.context
                 result = trial.run(None, split, len(series))
-            except JarvisError as exc:
+            except ApexError as exc:
                 skipped[template.id] = str(exc)
                 continue
             measured = result.metrics()

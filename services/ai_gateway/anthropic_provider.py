@@ -28,7 +28,7 @@ class AnthropicProvider:
         return self._client is not None
 
     def not_configured_reason(self) -> str:
-        return "Set JARVIS_ANTHROPIC_API_KEY to use Claude. Calls are billed to your Anthropic account."
+        return "Set APEX_ANTHROPIC_API_KEY to use Claude. Calls are billed to your Anthropic account."
 
     def close(self) -> None:
         if self._client is not None:

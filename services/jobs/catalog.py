@@ -8,7 +8,7 @@ from pathlib import Path
 
 from sqlalchemy import delete, select
 
-from core.exceptions import JarvisError
+from core.exceptions import ApexError
 from core.observability import get_logger
 from infrastructure.database.models import (
     AgentRunRecord,
@@ -34,7 +34,7 @@ def process_paper_orders(paper: PaperTradingEngine) -> str:
     for user_id in users:
         try:
             paper.process_account(user_id)
-        except JarvisError as exc:
+        except ApexError as exc:
             failed += 1
             log.warning("paper_account_not_processed", extra={"user": user_id, "code": exc.code})
     return f"{len(users)} accounts checked" + (f", {failed} could not be checked" if failed else "")

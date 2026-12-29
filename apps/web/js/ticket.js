@@ -1,6 +1,7 @@
 // The order form for the paper account. It always shows the risk check and the charges before an order is sent.
 import { api } from "./api.js";
-import { amount, button, chip, facts, field, freshness, h, input, money, notice, num, pct, price, problem, put, select, signed, sourceName, toast, words } from "./ui.js";
+import { symbolBox } from "./symbolbox.js";
+import { amount, button, chip, facts, field, freshness, h, input, money, notice, num, pct, price, problem, put, signed, sourceName, tabs, toast, words } from "./ui.js";
 
 const TYPES = [["MARKET", "Market"], ["LIMIT", "Limit"], ["STOP", "Stop entry"]];
 
@@ -11,11 +12,24 @@ function waitsFor(quote, kind) {
   return "It would wait until the market opens.";
 }
 
-export function ticket(ctx, { symbol = "", onPlaced = () => {}, side = "BUY" } = {}) {
+/**
+ * The order form. ``fixed`` hides the instrument, because the page already shows one.
+ * ``onDraft`` receives the levels of the order while it is written, so that a chart can show them.
+ */
+export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, onDraft = () => {}, side = "BUY" } = {}) {
   if (!ctx.can("demo")) return notice("", "Read-only account", "Your role can view the paper account but cannot trade in it.");
-  const instrument = input({ type: "text", value: symbol, required: true, maxlength: "40", autocomplete: "off", placeholder: "RELIANCE.NS" });
-  const direction = select([["BUY", "Buy"], ["SELL", "Sell short"]], side);
-  const type = select(TYPES, "MARKET");
+  const place_ = symbolBox({ value: symbol, required: true });
+  const instrument = place_.box;
+  let direction = side;
+  const buttons = [["BUY", "Buy", "buy"], ["SELL", "Sell short", "sell"]].map(([id, text, kind]) => h("button", { type: "button", data: { id, kind }, on: { click: () => choose(id) } }, text));
+  const choose = (id) => {
+    direction = id;
+    for (const b of buttons) { b.setAttribute("aria-pressed", String(b.dataset.id === id)); b.className = b.dataset.id === id ? b.dataset.kind : ""; }
+    forget();
+  };
+  let kind = "MARKET";
+  const types = tabs(TYPES, kind, (id) => { kind = id; showEntry(); forget(); });
+  types.setAttribute("aria-label", "Order type");
   const quantity = input({ type: "number", min: "0", step: "any", required: true, inputmode: "decimal" });
   const entry = input({ type: "number", min: "0", step: "any", inputmode: "decimal" });
   const stop = input({ type: "number", min: "0", step: "any", inputmode: "decimal", placeholder: "Exit price if wrong" });
@@ -26,20 +40,38 @@ export function ticket(ctx, { symbol = "", onPlaced = () => {}, side = "BUY" } =
   place.hidden = true;
   let checked = null;
 
-  const showEntry = () => { entryField.hidden = type.value === "MARKET"; };
-  type.addEventListener("change", showEntry);
-  showEntry();
-  const forget = () => { checked = null; place.hidden = true; put(result); };
+  const showEntry = () => { entryField.hidden = kind === "MARKET"; };
+  const value = (box) => (box.value === "" ? undefined : Number(box.value));
+  const forget = () => {
+    checked = null;
+    place.hidden = true;
+    put(result);
+    onDraft([["Entry", kind === "MARKET" ? undefined : value(entry), "accent"], ["Stop", value(stop), "bad"], ["Target", value(target), "good"]].filter(([, v]) => v > 0).map(([name, v, color]) => ({ name: `${name} (draft)`, price: v, color })));
+  };
 
   function body() {
-    const value = (box) => (box.value === "" ? undefined : Number(box.value));
     const order = {
-      instrument: instrument.value.trim().toUpperCase(), side: direction.value, order_type: type.value,
+      instrument: instrument.value.trim().toUpperCase(), side: direction, order_type: kind,
       quantity_lots: value(quantity), stop_loss: value(stop), take_profit: value(target),
     };
-    if (type.value === "LIMIT") order.limit_price = value(entry);
-    if (type.value === "STOP") order.stop_price = value(entry);
+    if (kind === "LIMIT") order.limit_price = value(entry);
+    if (kind === "STOP") order.stop_price = value(entry);
     return order;
+  }
+
+  /** The quantity whose loss at the stop is a small, fixed part of the account. The same agent that JARVIS uses. */
+  async function size() {
+    const symbol = instrument.value.trim().toUpperCase();
+    // A market order starts from the price of this moment. Without one, the agent uses the last close and says so.
+    const quote = kind === "MARKET" ? await api.get(`/markets/quote/${encodeURIComponent(symbol)}`).catch(() => null) : null;
+    const from = kind === "MARKET" ? (direction === "BUY" ? quote?.ask : quote?.bid) : entry.value ? value(entry) : null;
+    const done = await api.post("/agents/position_sizing/run", { instrument: symbol, params: { position_sizing: { ...(stop.value ? { stop: value(stop) } : {}), ...(from ? { entry: from } : {}) } } });
+    if (done.status !== "ok") throw new Error(done.summary);
+    if (!done.data.quantity) { toast(done.summary, "bad"); return; }
+    quantity.value = done.data.quantity;
+    if (!stop.value && direction === "BUY") stop.value = done.data.stop;
+    forget();
+    toast(done.summary);
   }
 
   async function check() {
@@ -91,12 +123,15 @@ export function ticket(ctx, { symbol = "", onPlaced = () => {}, side = "BUY" } =
   }
 
   const form = h(
-    "form", { class: "stack", on: { submit: (event) => { event.preventDefault(); check(); }, input: forget } },
-    h("div", { class: "fields" }, field("Instrument", instrument), field("Side", direction), field("Type", type)),
+    "form", { class: "stack ticket", on: { submit: (event) => { event.preventDefault(); check(); }, input: forget } },
+    fixed ? null : field("Instrument", place_),
+    h("div", { class: "sides", role: "group", "aria-label": "Side" }, buttons), types,
     h("div", { class: "fields" }, field("Quantity", quantity), entryField, field("Stop loss", stop), field("Take profit", target)),
-    h("div", { class: "row" }, h("button", { type: "submit" }, "Check risk and cost"), place),
+    h("div", { class: "row" }, h("button", { type: "submit" }, "Check risk and cost"), ctx.can("analyze") ? button("Size it by risk", size, "small quiet", { title: "The quantity that loses 1% of the account at the stop, within your limits" }) : null, place),
     result,
   );
+  choose(side);
+  showEntry();
   form.fill = (values) => { if (values.stop) stop.value = values.stop; if (values.symbol) instrument.value = values.symbol; if (values.quantity) quantity.value = values.quantity; if (values.target) target.value = values.target; forget(); };
   return form;
 }

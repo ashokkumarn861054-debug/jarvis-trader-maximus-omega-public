@@ -22,13 +22,13 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: jarvis
+          POSTGRES_USER: apex
           POSTGRES_PASSWORD: ci-only-password
-          POSTGRES_DB: jarvis
+          POSTGRES_DB: apex
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U jarvis" --health-interval 5s --health-timeout 5s --health-retries 20
+          --health-cmd "pg_isready -U apex" --health-interval 5s --health-timeout 5s --health-retries 20
 
     steps:
       # The repository uses SHA-256 object names, which actions/checkout cannot clone.
@@ -83,22 +83,22 @@ jobs:
 
       - name: Migrations go up and down
         run: |
-          export JARVIS_DATABASE_URL=sqlite:///./ci_migration_test.db
+          export APEX_DATABASE_URL=sqlite:///./ci_migration_test.db
           python -m scripts.migrate
           alembic downgrade base
           alembic upgrade head
 
       - name: Tests, including PostgreSQL and the browser
         env:
-          JARVIS_TEST_POSTGRES_URL: postgresql+psycopg://jarvis:ci-only-password@localhost:5432/jarvis
-          JARVIS_REQUIRE_BROWSER: "1"
+          APEX_TEST_POSTGRES_URL: postgresql+psycopg://apex:ci-only-password@localhost:5432/apex
+          APEX_REQUIRE_BROWSER: "1"
         run: pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps --cov-report=term-missing:skip-covered
 
       - name: Run the server and use it over the network
         run: PYTHONPATH=. python scripts/live_smoke_test.py
 
       - name: Build the container image
-        run: docker build -f infrastructure/docker/Dockerfile -t jarvis-trader:ci .
+        run: docker build -f infrastructure/docker/Dockerfile -t apex-quantum:ci .
 
   # The same application on the computers people use at home, started the way they start it.
   windows:
@@ -140,7 +140,7 @@ jobs:
           set -euo pipefail
           export BROWSER=true
           mkdir -p "$USERPROFILE"
-          download="$(cygpath "$RUNNER_TEMP")/JARVIS TRADER 50%20 & more (1)"
+          download="$(cygpath "$RUNNER_TEMP")/APEX-QUANTUM 50%20 & more (1)"
           cp -r . "$download"
           cd "$download"
           start() { cmd //c start.bat < /dev/null; }
@@ -159,7 +159,7 @@ jobs:
           cat second.log
           grep -q "already running" second.log
           # A newer download must find the account, so it is not in the downloaded folder.
-          test -f "$USERPROFILE/.jarvis-trader/data/jarvis.db"
+          test -f "$USERPROFILE/.apex-quantum/data/apex.db"
           test ! -e data
 
       - name: Use the installed application and its connection for the Claude app
@@ -168,7 +168,7 @@ jobs:
           USERPROFILE: 'C:\Users\Home PC घर'
         run: |
           set -euo pipefail
-          PY="$USERPROFILE/.jarvis-trader/venv/Scripts/python.exe"
+          PY="$USERPROFILE/.apex-quantum/venv/Scripts/python.exe"
           "$PY" -V
           PYTHONPATH=. "$PY" scripts/live_smoke_test.py
 

@@ -13,7 +13,7 @@ export async function page(root, _params, ctx) {
   const live = h("div");
   const jobs = h("div");
   const audit = h("div");
-  put(root, pageHead("System", "What is running, where prices come from, and a record of what happened."),
+  put(root, pageHead("System health", "What is running, where prices come from, and a record of what happened."),
     h("div", { class: "stack" }, health, h("div", { class: "grid" },
       card("Price sources", { kind: "fact", actions: ctx.can("analyze") ? button("Test all now", async () => { const r = await api.post("/providers/test"); await showSources(r.results); }, "small") : null, note: "“Working” means that a real call succeeded within the last hour." }, sources),
       card("Price history on this server", { wide: "w7", kind: "fact" }, data),
@@ -24,7 +24,7 @@ export async function page(root, _params, ctx) {
   const showHealth = async (say) => {
     await load(health, () => Promise.all([api.get("/system/status"), api.get("/audit/verify")]), ([s, a]) => {
       put(jobs, h("div", { class: "stack" }, facts([["Worker", { running: "Running", separate: "Runs as a separate program", stopped: "Not running" }[s.worker] || words(s.worker)], ["Started", when(s.started_at)], ["Live streams", s.streams.length ? s.streams.join(", ") : "None"]]),
-        table([{ title: "Job", cell: (j) => words(j.name) }, { title: "Last run", cell: (j) => [ago(j.last_finished_at || j.last_started_at), j.last_status && j.last_status !== "ok" ? h("span", { class: "sub wrap" }, `${words(j.last_status)} ${j.last_detail || ""}`) : null] }], s.jobs, { empty: "No job has run yet.", caption: "Background jobs" })));
+        table([{ title: "Job", cell: (j) => words(j.name) }, { title: "Last run", tight: true, cell: (j) => [ago(j.last_finished_at || j.last_started_at), j.last_status && j.last_status !== "ok" ? h("span", { class: "sub wrap" }, `${words(j.last_status)} ${j.last_detail || ""}`) : null] }], s.jobs, { empty: "No job has run yet.", caption: "Background jobs" })));
       if (say) toast(a.valid ? `All ${num(a.entries, 0)} audit entries are intact.` : a.detail, a.valid ? "" : "bad");
       return stats(stat("Application", s.status === "ok" ? "Working" : words(s.status), `Version ${s.version}`), stat("Database", s.database === "ok" ? "Working" : words(s.database)), stat("Audit log", a.valid ? "Intact" : "Changed!", `${num(a.entries, 0)} entries checked`), stat("Price sources working", num(s.market_data.connected_sources.length, 0), s.market_data.simulation_enabled ? "Simulated prices are allowed" : "Simulated prices are off"));
     }, { keep: true });
@@ -34,7 +34,7 @@ export async function page(root, _params, ctx) {
     { title: "State", cell: (s) => { const [text, kind] = STATE[s.status] || [words(s.status), "plain"]; return [chip(text, kind), s.last_success_at ? h("span", { class: "sub" }, `Last answer ${ago(s.last_success_at)}`) : null]; } },
     { title: "Details", cell: (s) => { const t = tested?.find((x) => x.id === s.id); return h("span", { class: "small wrap" }, t ? (t.ok ? `Test passed: ${t.bars} bars of ${t.checked_symbol}. ` : `Test failed: ${t.detail}. `) : null, s.detail || (t ? null : "–"), s.licence ? h("span", { class: "sub" }, `Terms: ${s.licence}`) : null, s.documentation ? h("a", { href: s.documentation, target: "_blank", rel: "noopener noreferrer" }, "Documentation") : null); } },
     { title: "Answer time", right: true, cell: (s) => (s.latency_ms ? `${num(s.latency_ms, 0)} ms` : "–") },
-  ], p.market_data.sources, { caption: "Price sources" }), { keep: true });
+  ], p.market_data.sources, { caption: "Price sources", cards: true }), { keep: true });
 
   const showData = () => load(data, () => Promise.all([api.get("/data/coverage"), api.get("/data/datasets")]), ([rows, files]) => {
     const symbol = input({ type: "text", placeholder: "RELIANCE.NS", maxlength: "40" });
@@ -51,12 +51,12 @@ export async function page(root, _params, ctx) {
           const form = new FormData(); form.append("file", file.files[0]); if (fileSymbol.value.trim()) form.append("symbol", fileSymbol.value.trim());
           const r = await api.upload("/data/import", form); toast(`Imported ${num(r.rows ?? r.bars ?? r.stored ?? 0, 0)} rows.`); await showData();
         }, "primary")))] : null,
-      files.length ? table([{ title: "Imported file", cell: (f) => [f.name, h("span", { class: "sub" }, `${num(f.rows, 0)} rows, ${f.symbols} instruments`)] }, { title: "When", cell: (f) => when(f.imported_at) }, { title: "", cell: (f) => button("Remove", async () => { if (await confirm("Remove this file from the list?", "You can then import it again. The prices already read from it stay on the server.", "Remove")) { await api.remove(`/data/datasets/${f.dataset_id}`); await showData(); } }, "small") }], files) : null);
+      files.length ? table([{ title: "Imported file", cell: (f) => [f.name, h("span", { class: "sub" }, `${num(f.rows, 0)} rows, ${f.symbols} instruments`)] }, { title: "When", tight: true, cell: (f) => when(f.imported_at) }, { title: "", cell: (f) => button("Remove", async () => { if (await confirm("Remove this file from the list?", "You can then import it again. The prices already read from it stay on the server.", "Remove")) { await api.remove(`/data/datasets/${f.dataset_id}`); await showData(); } }, "small") }], files) : null);
   }, { keep: true });
 
   await Promise.all([showHealth(), showSources(), showData(),
     load(live, () => api.get("/live/readiness"), (r) => h("ul", { class: "list small" }, r.gates.map((g) => h("li", null, chip(g.passed ? "Met" : "Not met", g.passed ? "good" : "plain"), ` ${g.requirement}`, g.passed ? null : h("div", { class: "muted" }, g.detail))))),
-    load(audit, () => api.get(ctx.can("admin") ? "/admin/audit?limit=40" : "/audit/logs?limit=40"), (rows) => table([{ title: "Time", cell: (r) => when(r.created_at) }, { title: "Event", cell: (r) => words(r.event_type.toLowerCase()) }, { title: "Details", cell: (r) => h("code", { class: "wrap small" }, JSON.stringify(r.details).slice(0, 160)) }], rows, { empty: "No events yet.", caption: "Audit log", tall: true })),
+    load(audit, () => api.get(ctx.can("admin") ? "/admin/audit?limit=40" : "/audit/logs?limit=40"), (rows) => table([{ title: "Time", tight: true, cell: (r) => when(r.created_at) }, { title: "Event", cell: (r) => words(r.event_type.toLowerCase()) }, { title: "Details", cell: (r) => h("code", { class: "wrap small" }, JSON.stringify(r.details).slice(0, 160)) }], rows, { empty: "No events yet.", caption: "Audit log", cards: true, tall: true })),
   ]);
   void notice;
 }

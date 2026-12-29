@@ -19,9 +19,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def tool(tmp_path: Path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
-    base = {k: v for k, v in os.environ.items() if not k.startswith("JARVIS_")}
+    base = {k: v for k, v in os.environ.items() if not k.startswith("APEX_")}
     base.update(
-        JARVIS_DATA_DIR=str(tmp_path / "data"), JARVIS_DATABASE_URL=f"sqlite:///{tmp_path}/data/app.db",
+        APEX_DATA_DIR=str(tmp_path / "data"), APEX_DATABASE_URL=f"sqlite:///{tmp_path}/data/app.db",
         PYTHONPATH=str(ROOT), **env,
     )  # fmt: skip
     return subprocess.run(
@@ -35,13 +35,13 @@ def test_migrate_then_manage_accounts(tmp_path: Path) -> None:
     assert first.returncode == 0, first.stderr
     assert "created" in first.stdout
     assert "unchanged" in tool(tmp_path, "scripts.migrate").stdout
-    made = tool(tmp_path, "scripts.manage_users", "create", "a@example.test", JARVIS_NEW_PASSWORD="long enough words 7")
+    made = tool(tmp_path, "scripts.manage_users", "create", "a@example.test", APEX_NEW_PASSWORD="long enough words 7")
     assert made.returncode == 0, made.stderr
     assert "a@example.test as admin" in made.stdout
     assert "a@example.test  admin" in tool(tmp_path, "scripts.manage_users", "list").stdout
     refused = tool(tmp_path, "scripts.manage_users", "set-role", "a@example.test", "viewer")
     assert refused.returncode == 1 and "only administrator" in refused.stderr
-    weak = tool(tmp_path, "scripts.manage_users", "create", "b@example.test", JARVIS_NEW_PASSWORD="short")
+    weak = tool(tmp_path, "scripts.manage_users", "create", "b@example.test", APEX_NEW_PASSWORD="short")
     assert weak.returncode == 1
 
 
@@ -50,7 +50,7 @@ def test_backup_restores_the_database_and_pictures(tmp_path: Path) -> None:
     (data / "uploads").mkdir(parents=True)
     (data / "uploads" / "one.png.enc").write_bytes(b"sealed")
     assert tool(tmp_path, "scripts.manage_users", "create", "a@example.test",
-                JARVIS_NEW_PASSWORD="long enough words 7").returncode == 0  # fmt: skip
+                APEX_NEW_PASSWORD="long enough words 7").returncode == 0  # fmt: skip
     made = tool(tmp_path, "scripts.backup", "create", "--to", str(tmp_path / "backups"))
     assert made.returncode == 0, made.stderr
     archive = next((tmp_path / "backups").glob("*.tar.gz"))
@@ -93,7 +93,7 @@ def test_release_checksums_are_signed_with_the_operators_key(tmp_path: Path) -> 
     (tmp_path / "app.bin").write_bytes(b"release bytes")
     done = subprocess.run(  # noqa: S603
         [sys.executable, str(ROOT / "scripts" / "build_release.py"), str(tmp_path / "out"), str(tmp_path / "app.bin")],
-        env={**os.environ, "JARVIS_RELEASE_KEY": str(tmp_path / "key.pem")},
+        env={**os.environ, "APEX_RELEASE_KEY": str(tmp_path / "key.pem")},
         capture_output=True,
         text=True,
         timeout=60,

@@ -10,7 +10,7 @@ import numpy as np
 from pydantic import Field
 
 from core.contracts.vocabulary import DataClass, EvidenceLabel, Timeframe
-from core.exceptions import InsufficientDataError, JarvisError
+from core.exceptions import ApexError, InsufficientDataError
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need, NeedsInput, NotApplicable
 from services.agents.tools import counted, last, log_returns, percent
 from services.markets.compliance import assess
@@ -589,7 +589,7 @@ def broker_reconciliation(ctx: AgentContext, params: AgentParams) -> AgentOutput
         problems.append(f"The ledger adds up to {total:,.2f}, but the balance is {balance:,.2f}.")
     try:
         broker = ctx.system("broker")
-    except JarvisError as exc:
+    except ApexError as exc:
         broker = {"status": "failing", "detail": exc.message}
     return AgentOutput(
         f"The books agree. Checked: {counted(found['orders_checked'], 'order')} and "

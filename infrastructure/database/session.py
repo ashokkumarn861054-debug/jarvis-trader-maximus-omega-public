@@ -84,6 +84,7 @@ class DatabaseManager:
         self.database_url = normalize_database_url(database_url)
         self.is_sqlite = self.database_url.startswith("sqlite")
         self._memory_lock: threading.RLock | None = None
+        # The first words are part of the seal on every audit entry ever written, so they never change.
         self._audit_key = (
             hashlib.sha256(b"jarvis-audit-v2:" + audit_secret.encode("utf-8")).digest() if audit_secret else None
         )
@@ -124,7 +125,7 @@ class DatabaseManager:
 
         @event.listens_for(self.engine, "begin")
         def _on_begin(connection: Connection) -> None:
-            read_only = connection.get_execution_options().get("jarvis_read_only", False)
+            read_only = connection.get_execution_options().get("apex_read_only", False)
             connection.exec_driver_sql("BEGIN" if read_only else "BEGIN IMMEDIATE")
 
     def create_tables(self) -> None:
@@ -153,7 +154,7 @@ class DatabaseManager:
         db = self._session_factory()
         try:
             if read_only:
-                db.connection(execution_options={"jarvis_read_only": True})
+                db.connection(execution_options={"apex_read_only": True})
             yield db
             if read_only:
                 # Detach first: a rollback would otherwise discard the values of rows the caller keeps.
@@ -170,7 +171,7 @@ class DatabaseManager:
                 lock.release()
 
     def ping(self) -> bool:
-        with self.engine.connect().execution_options(jarvis_read_only=True) as connection:
+        with self.engine.connect().execution_options(apex_read_only=True) as connection:
             connection.execute(text("SELECT 1"))
         return True
 

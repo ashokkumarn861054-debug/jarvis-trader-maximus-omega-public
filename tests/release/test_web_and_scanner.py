@@ -68,14 +68,18 @@ def web_calls() -> list[tuple[str, str, str]]:
 
 def test_every_call_the_pages_make_has_a_route(tmp_path: Path) -> None:
     schema = create_app(test_settings(tmp_path)).openapi()
-    routes = {
-        (method, re.sub(r"\{[^}]+\}", "{}", path.removeprefix("/api/v1")))
+    routes = [
+        (method, re.compile(re.sub(r"\\\{[^}]+\\\}", "[^/]+", re.escape(path.removeprefix("/api/v1")))))
         for path, operations in schema["paths"].items()
         for method in operations
-    }
+    ]
     calls = web_calls()
     assert len(calls) > 80, "the pages make many calls; finding few means this check no longer reads them"
-    missing = [f"{where}: {method.upper()} {path}" for method, path, where in calls if (method, path) not in routes]
+    missing = [
+        f"{where}: {method.upper()} {path}"
+        for method, path, where in calls
+        if not any(method == known and pattern.fullmatch(path) for known, pattern in routes)
+    ]
     assert missing == []
 
 
@@ -111,6 +115,21 @@ def test_the_unfixed_pillow_advisory_stays_out_of_reach() -> None:
     assert [str(p.relative_to(ROOT)) for p in sources if "ImageMath" in p.read_text(encoding="utf-8")] == []
 
 
+def _needed_to_start(script: Path, web: Path) -> set[str]:
+    """The script and everything it imports before it runs, as the addresses the browser asks for."""
+    found: set[Path] = set()
+    waiting = [script.resolve()]
+    while waiting:
+        file = waiting.pop()
+        if file not in found:
+            found.add(file)
+            text = file.read_text(encoding="utf-8")
+            waiting += [
+                (file.parent / m).resolve() for m in re.findall(r"^(?:im|ex)port\s[^;]*?from \"(.+?)\"", text, re.M)
+            ]
+    return {f"/web/{file.relative_to(web.resolve()).as_posix()}" for file in found}
+
+
 def test_the_page_can_be_installed_on_a_phone(tmp_path: Path) -> None:
     web = ROOT / "apps" / "web"
     manifest = json.loads((web / "manifest.webmanifest").read_text(encoding="utf-8"))
@@ -119,7 +138,8 @@ def test_the_page_can_be_installed_on_a_phone(tmp_path: Path) -> None:
         with Image.open(web / icon["src"].removeprefix("/web/")) as picture:
             assert f"{picture.width}x{picture.height}" == icon["sizes"], icon["src"]
     worker = (web / "sw.js").read_text(encoding="utf-8")
-    kept = json.loads(re.search(r"const SHELL = (\[.*?\]);", worker).group(1))  # type: ignore[union-attr]
+    kept = json.loads(re.search(r"const SHELL = (\[.*?\]);", worker, re.S).group(1))  # type: ignore[union-attr]
+    assert not _needed_to_start(web / "js" / "app.js", web) - set(kept), "without a network the page would not start"
     with TestClient(create_app(test_settings(tmp_path))) as client:
         for path in [*kept, "/sw.js"]:
             assert client.get(path).status_code == 200, path

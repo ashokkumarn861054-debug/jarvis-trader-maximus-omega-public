@@ -122,7 +122,7 @@ Comparing a second volatility model before forecasting made a five-agent run abo
 - The software asks no fee.
 - Prices: Upstox comes with an Upstox account. Twelve Data and Alpha Vantage have free keys with daily limits.
 - AI models are optional. Paid providers bill per use; the application stops calling them after 5 US dollars a day
-  unless you change `JARVIS_AI_DAILY_BUDGET_USD`. A local Ollama model has no per-call fee.
+  unless you change `APEX_AI_DAILY_BUDGET_USD`. A local Ollama model has no per-call fee.
 - Hosting is not needed on your own computer. The Render setup uses paid plans.
 
 ## Depends on

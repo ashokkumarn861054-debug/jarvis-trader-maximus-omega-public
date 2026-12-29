@@ -1,6 +1,6 @@
 @echo off
-rem Double-click this file to start JARVIS TRADER. Close the window to stop it.
-title JARVIS TRADER
+rem Double-click this file to start APEX-QUANTUM. Close the window to stop it.
+title APEX-QUANTUM
 cd /d "%~dp0"
 set "PYTHONUTF8=1"
 
@@ -11,7 +11,7 @@ if not exist start.py (
   exit /b 2
 )
 
-echo Starting JARVIS TRADER. If Windows has to fetch Python first, this takes a few minutes.
+echo Starting APEX-QUANTUM. If Windows has to fetch Python first, this takes a few minutes.
 py -3 -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>nul
 if not errorlevel 1 (
   py -3 start.py %*

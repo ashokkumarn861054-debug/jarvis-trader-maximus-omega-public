@@ -1,6 +1,8 @@
 // Ask the supervisor. It suggests at most a paper order, and only the person can place it.
 import { api } from "../api.js";
 import { lean, sourcesTable, statusChip } from "../agentview.js";
+import { mountOrb } from "../orb.js";
+import { symbolBox } from "../symbolbox.js";
 import { amount, button, card, check, chip, evidence, facts, field, h, input, load, money, notice, num, pageHead, pct, price, problem, put, select, table, when, words } from "../ui.js";
 import { ticket } from "../ticket.js";
 
@@ -80,8 +82,12 @@ export async function page(root, params, ctx) {
   const can = ctx.can("analyze");
 
   const question = h("textarea", { required: true, minlength: "3", maxlength: "2000", rows: "3", placeholder: "For example: Should I buy Reliance?", "aria-label": "Your question" });
-  const instrument = input({ type: "text", maxlength: "40", autocomplete: "off", placeholder: "Optional, e.g. RELIANCE.NS" });
-  if (params[0]) instrument.value = params[0];
+  const instrumentBox = symbolBox({ value: params[0] || "", placeholder: "Optional, e.g. RELIANCE.NS" });
+  const instrument = instrumentBox.box;
+  const canvas = h("canvas", { class: "orb", "aria-hidden": "true" });
+  const state = h("p", { class: "small muted", role: "status" }, "Ready");
+  let orb = null;
+  const mood = (name, text) => { orb?.state(name); state.textContent = text; };
   const frame = select(FRAMES, "D1");
   const [practiceNode, practice] = check("Use practice (simulated) prices", false);
   practiceNode.hidden = !options.simulation_enabled;
@@ -100,19 +106,22 @@ export async function page(root, params, ctx) {
     submit.disabled = true;
     say("you", h("p", { class: "wrap" }, text));
     const reply = say("jarvis", h("div", { class: "loading" }), h("p", { class: "small muted" }, "Choosing agents and checking. This can take up to a minute."));
+    mood("thinking", "Choosing agents and checking");
     try {
       const answer = await api.post("/assistant/ask", { question: text, instrument: instrument.value.trim() || null, timeframe: frame.value, simulated: practice.checked });
       put(reply, answerView(answer, ctx));
       question.value = "";
+      mood("idle", "Ready");
       await showHistory();
     } catch (error) {
       put(reply, problem(error));
+      mood("alert", "The last question failed");
     } finally {
       submit.disabled = false;
     }
   }
 
-  const showHistory = () => load(history, () => api.get("/assistant/answers?limit=25"), (rows) => rows.length ? h("ul", { class: "list" }, rows.map((r) => h("li", null,
+  const showHistory = () => load(history, () => api.get("/assistant/answers?limit=25"), (rows) => rows.length ? h("ul", { class: "list tall" }, rows.map((r) => h("li", null,
     button(r.question, async () => {
       const kept = await api.get(`/assistant/answers/${r.session_id}`);
       say("you", h("p", { class: "wrap" }, kept.question));
@@ -130,15 +139,20 @@ export async function page(root, params, ctx) {
 
   const form = h("form", { class: "stack", on: { submit: (e) => { e.preventDefault(); ask(); } } },
     question,
-    h("div", { class: "fields" }, field("Instrument", instrument), field("Bar size", frame)),
+    h("div", { class: "fields" }, field("Instrument", instrumentBox), field("Bar size", frame)),
     practiceNode,
     h("div", { class: "row" }, submit, EXAMPLES.map((text) => button(text, () => { question.value = text; return ask(); }, "small quiet"))));
   question.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); ask(); } });
 
   put(root,
-    pageHead("Assistant", "Ask about an instrument, your paper account, or the system. A supervisor picks specialist agents, weighs what they find, and says where they disagree. It never places an order."),
+    pageHead("Ask JARVIS", "Ask about an instrument, your paper account, or the system. JARVIS picks specialist agents, weighs what they find, and says where they disagree. It never places an order."),
     h("div", { class: "grid" },
-      h("div", { class: "w8 stack" }, card("Ask", {}, can ? form : notice("", "Your role can read answers but not ask", "Ask an administrator for the trader role."), talk)),
-      h("div", { class: "w4 stack" }, card("Earlier questions", { kind: "account" }, history), card("Language model", {}, model))));
+      h("div", { class: "w8 stack" }, card("Ask", { wide: "hud" }, can ? form : notice("", "Your role can read answers but not ask", "Ask an administrator for the trader role."), talk)),
+      h("div", { class: "w4 stack" }, card(null, {}, h("div", { class: "orb-panel" }, canvas, h("div", { class: "orb-name" }, "JARVIS"), state)), card("Earlier questions", { kind: "account" }, history), card("Language model", {}, model))));
+  orb = mountOrb(canvas, { points: 460 });
   await Promise.all([showHistory(), showModel()]);
+  // A question typed on another page, such as in the search or on mission control.
+  const waiting = sessionStorage.getItem("question");
+  if (waiting && can) { sessionStorage.removeItem("question"); question.value = waiting; ask(); }
+  return () => orb.stop();
 }

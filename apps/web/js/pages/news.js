@@ -45,13 +45,13 @@ export async function page(root, params, ctx) {
     h("p", { class: "small muted" }, summary.note)), { keep: true });
 
   const showItems = () => load(items, () => api.get("/news"), (rows) => table([
-    { title: "When", cell: (r) => when(r.time) },
+    { title: "When", tight: true, cell: (r) => when(r.time) },
     { title: "Item", cell: (r) => [r.url ? h("a", { href: r.url, rel: "noopener noreferrer", target: "_blank" }, r.title) : r.title, h("span", { class: "sub" }, `${r.kind === "event" ? "Event" : "News"} · ${r.source} · entered by you`)] },
     { title: "About", cell: (r) => r.affects.join(", ") || "Nothing in particular" },
     { title: "Impact", cell: (r) => chip(r.impact, IMPACT[r.impact] || "plain") },
     { title: "Tone", cell: (r) => (r.kind === "news" ? tone(r.sentiment) : "–") },
     { title: "", cell: (r) => (can ? button("Delete", async () => { await api.remove(`/news/${r.id}`); await Promise.all([showItems(), showView()]); }, "small") : null) },
-  ], rows, { empty: "Nothing entered in the last week, and no events ahead.", caption: "News and events" }), { keep: true });
+  ], rows, { empty: "Nothing entered in the last week, and no events ahead.", caption: "News and events", cards: true }), { keep: true });
 
   put(root, pageHead("News and events", "No news source is connected. Enter headlines and dates you have seen; the agents weigh them and warn before a large one. Everything is marked as entered by you."),
     h("div", { class: "grid" },

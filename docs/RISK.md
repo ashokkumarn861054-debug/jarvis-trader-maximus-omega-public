@@ -7,7 +7,7 @@ venue directly. A missing, non-finite, or stale input is a reason to refuse, nev
 
 ## Limits
 
-The operator sets the platform limits with `JARVIS_RISK_POLICY`. A person can only make their own limits stricter
+The operator sets the platform limits with `APEX_RISK_POLICY`. A person can only make their own limits stricter
 (Portfolio page, or `PUT /api/v1/risk/limits`). No setting can go past the hard ceiling.
 
 | Limit | Default | Hard ceiling |
@@ -53,7 +53,7 @@ waiting orders, and records it in the audit log. Closing positions stays possibl
 
 ## Real money
 
-There is no code that sends an order to a market. `JARVIS_LIVE_TRADING_ENABLED` stops the server from starting,
+There is no code that sends an order to a market. `APEX_LIVE_TRADING_ENABLED` stops the server from starting,
 `Settings.live_trading_enabled` can only be `False`, and `GET /api/v1/live/readiness` lists what would have to exist
 first. See [BROKERS.md](BROKERS.md).
 

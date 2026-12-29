@@ -1,39 +1,65 @@
 import { api, query } from "../api.js";
-import { ago, button, card, chip, freshness, h, input, load, missingPrices, pageHead, price, put, select, sourceName, table, toast, words } from "../ui.js";
+import { heatmap } from "../charts.js";
+import { change, moves, pulse, quoteTable } from "../quotes.js";
+import { button, card, chip, h, input, load, pageHead, put, select, sourceName, table, tabs, toast, words } from "../ui.js";
 
 const SUPPORT = {
   live_verified: ["good", "Live"], paper_trading: ["good", "Paper trading"], data_only: ["fact", "Prices only"],
   research_only: ["model", "Research only"], unsupported: ["bad", "Not supported"],
 };
 export const supportChip = (state) => { const [kind, text] = SUPPORT[state] || ["plain", words(state)]; return chip(text, kind); };
+/** Markets that have their own tab, when the server knows instruments in them. */
+const GROUPS = [["indian_equities", "Indian shares"], ["indices", "Indices"], ["cryptocurrencies", "Crypto"], ["foreign_exchange", "Currencies"], ["global_equities", "US shares"], ["commodities", "Commodities"], ["energy", "Energy"]];
+const AT_ONCE = 24;
 
 export async function page(root, _params, ctx) {
   const watch = h("div");
   const list = h("div");
   const overview = h("div");
+  const map = h("div");
+  const leaders = h("div");
   const search = input({ type: "search", placeholder: "Name, symbol, or ISIN", "aria-label": "Search instruments" });
   const category = select([["", "All markets"]], "", { "aria-label": "Market" });
+  const categories = await api.get("/markets/categories");
+  const known = new Set(categories.filter((c) => c.instrument_count).map((c) => c.category));
+  const groups = [["watchlist", "Watchlist"], ...GROUPS.filter(([id]) => known.has(id))];
+  let group = "watchlist";
+
   put(root,
     pageHead("Markets", "Every price shows where it came from and how old it is. When no source has a price, you see that instead of a number."),
     h("div", { class: "grid" },
+      card("Market map", { wide: "w8 hud", kind: "fact", actions: tabs(groups, group, (id) => { group = id; showMap(); }), note: "A larger tile moved more. Each change is measured from the last daily close." }, map),
+      card("Leaders", { wide: "w4", kind: "fact" }, leaders),
       card("Watchlist", { kind: "fact", actions: button("Refresh", () => quotes(), "small") }, watch),
       card("Instruments", { wide: "w7" }, h("div", { class: "row" }, h("div", { style: { flex: "2 1 200px" } }, search), h("div", { style: { flex: "1 1 160px" } }, category)), list),
       card("What each market supports", { wide: "w5" }, overview)));
 
+  let shown = 0;
+  const showMap = () => {
+    const mine = (shown += 1);
+    put(leaders, h("div", { class: "loading" }));
+    return load(map, async () => pulse(group === "watchlist" ? ctx.prefs.watchlist : (await api.get(`/markets/instruments${query({ category: group, limit: AT_ONCE })}`)).map((i) => i.symbol)), (rows) => {
+      if (mine !== shown) return "";
+      const known_ = rows.filter((q) => !q.error && q.change_pct !== null).sort((a, b) => b.change_pct - a.change_pct);
+      const why = [...new Set(rows.filter((q) => q.error).map((q) => q.detail.replace(/^No price for [^ ]+\. /, "")))][0];
+      const line = (q) => h("li", null, h("div", { class: "row spread" }, h("a", { href: `#/markets/${encodeURIComponent(q.instrument)}` }, q.instrument), change(q)));
+      put(leaders, known_.length ? h("div", { class: "stack" }, h("div", null, h("p", { class: "micro" }, "Up most"), h("ul", { class: "list small" }, known_.slice(0, 5).filter((q) => q.change_pct > 0).map(line))), h("div", null, h("p", { class: "micro" }, "Down most"), h("ul", { class: "list small" }, known_.slice(-5).reverse().filter((q) => q.change_pct < 0).map(line)))) : h("p", { class: "empty" }, "No changes are known."));
+      if (!known_.length) return h("p", { class: "empty" }, rows.length ? `No price is known for this group. ${why || ""}` : "Your watchlist is empty. Add instruments from the list below.");
+      return [heatmap(moves(rows), { height: 330 }), rows.length > known_.length ? h("p", { class: "small muted" }, `${rows.length - known_.length} of ${rows.length} have no price now.`) : null];
+    }, { keep: true });
+  };
+
   const saveList = async (symbols) => {
     ctx.prefs = { ...ctx.prefs, ...(await api.put("/preferences", { watchlist: symbols })) };
+    window.dispatchEvent(new Event("watchlistchange"));
     await quotes();
     await find();
+    if (group === "watchlist") await showMap();
   };
-  const quotes = () => load(watch, () => (ctx.prefs.watchlist.length ? api.get(`/markets/quotes${query({ symbols: ctx.prefs.watchlist.join(",") })}`) : []), (rows) => [table([
-    { title: "Instrument", cell: (q) => h("a", { href: `#/markets/${encodeURIComponent(q.instrument)}` }, q.instrument) },
-    { title: "Last", right: true, cell: (q) => (q.error ? "No price" : price(q.last)) },
-    { title: "Bid", right: true, minor: true, cell: (q) => price(q.bid) },
-    { title: "Ask", right: true, minor: true, cell: (q) => [price(q.ask), q.spread_is_estimated ? h("span", { class: "sub" }, "Estimated spread") : null] },
-    { title: "Currency", minor: true, cell: (q) => q.currency || "–" },
-    { title: "Source", cell: (q) => (q.error ? "–" : [freshness(q), h("span", { class: "sub" }, `${sourceName(q.provider)}, ${ago(q.timestamp)}`)]) },
-    { title: "", cell: (q) => button("Remove", () => saveList(ctx.prefs.watchlist.filter((s) => s !== q.instrument)), "small quiet") },
-  ], rows, { empty: "Add instruments from the list below.", caption: "Watchlist prices" }), missingPrices(rows)], { keep: true });
+  const quotes = () => load(watch, () => pulse(ctx.prefs.watchlist), (rows) => quoteTable(rows, {
+    empty: "Add instruments from the list below.", caption: "Watchlist prices",
+    extra: [{ title: "", minor: true, cell: (q) => button("Remove", () => saveList(ctx.prefs.watchlist.filter((s) => s !== q.instrument)), "small quiet") }],
+  }), { keep: true });
 
   let turn = 0;
   const find = () => {
@@ -45,17 +71,17 @@ export async function page(root, _params, ctx) {
         { title: "Market", cell: (i) => words(i.category) },
         { title: "Support", cell: (i) => supportChip(i.platform_support) },
         { title: "", cell: (i) => (ctx.prefs.watchlist.includes(i.symbol) ? h("span", { class: "muted small" }, "Watching") : button("Watch", async () => { await saveList([...ctx.prefs.watchlist, i.symbol]); toast(`${i.symbol} is on your watchlist.`); }, "small")) },
-      ], rows, { empty: "No instrument matches.", caption: "Instruments" });
+      ], rows, { empty: "No instrument matches.", caption: "Instruments", tall: true });
     }, { keep: true }).then(() => { if (mine === turn && list.querySelectorAll("tbody tr").length === 25) list.append(h("p", { class: "small muted" }, "The first 25 are shown. Search or choose a market to find others.")); });
   };
   let pause;
   search.addEventListener("input", () => { clearTimeout(pause); pause = setTimeout(find, 220); });
   category.addEventListener("change", find);
-
-  await Promise.all([quotes(), find(), load(overview, () => api.get("/markets/categories"), (rows) => {
-    for (const c of rows) category.append(h("option", { value: c.category }, c.title));
-    return h("div", null, rows.map((c) => h("details", { class: "small" }, h("summary", null, `${c.title} (${c.instrument_count})`),
-      h("div", { class: "row" }, Object.keys(c.support_states).map(supportChip)),
-      h("dl", { class: "facts" }, [["Prices from", c.data_providers.map(sourceName).join(", ") || "None"], ["History", c.history], ["Delay", c.latency], ["Terms", c.licensing], ["Cost", c.api_cost], ["Broker", c.broker_availability], ["Rules", c.regional_restrictions]].flatMap(([k, v]) => [h("dt", null, k), h("dd", null, v)])))));
-  })]);
+  for (const c of categories) category.append(h("option", { value: c.category }, c.title));
+  put(overview, categories.map((c) => h("details", { class: "small" }, h("summary", null, `${c.title} (${c.instrument_count})`),
+    h("div", { class: "row" }, Object.keys(c.support_states).map(supportChip)),
+    h("dl", { class: "facts" }, [["Prices from", c.data_providers.map(sourceName).join(", ") || "None"], ["History", c.history], ["Delay", c.latency], ["Terms", c.licensing], ["Cost", c.api_cost], ["Broker", c.broker_availability], ["Rules", c.regional_restrictions]].flatMap(([k, v]) => [h("dt", null, k), h("dd", null, v)])))));
+  await Promise.all([quotes(), find(), showMap()]);
+  const timer = setInterval(() => { if (!document.hidden) { quotes(); showMap(); } }, 45000);
+  return () => clearInterval(timer);
 }

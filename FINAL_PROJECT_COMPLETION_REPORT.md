@@ -1,4 +1,4 @@
-# Final project completion report: JARVIS TRADER MAXIMUS OMEGA 4.4.0
+# Final project completion report: APEX-QUANTUM MAXIMUS OMEGA 4.4.0
 
 29 December 2026. **Classification: B, locally complete, external activation required.** This is not class A: the
 items in section 12 and the unchecked points in section 13 remain.
@@ -103,7 +103,7 @@ is not used; no outside security review or penetration test.
 | `PYTHONPATH=. python scripts/security_scan.py` | Passed: no tracked secrets, live trading off |
 | `pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940` | No known vulnerabilities |
 | `python -m scripts.migrate`, `alembic downgrade base`, `alembic upgrade head` | Passed |
-| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,817 passed, 0 skipped; 95.7% line coverage (769 of 17,815 statements missed) |
+| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `APEX_TEST_POSTGRES_URL` and `APEX_REQUIRE_BROWSER=1` | 1,817 passed, 0 skipped; 95.7% line coverage (769 of 17,815 statements missed) |
 | `PYTHONPATH=. python scripts/live_smoke_test.py` | Passed |
 | `docker build -f infrastructure/docker/Dockerfile .` | Built |
 | On Windows Server 2025 with Python 3.15 (GitHub): `start.bat` twice, the smoke test, `pytest` without PostgreSQL and the browser | Passed |
@@ -149,7 +149,7 @@ before-and-after figures: [docs/READINESS.md](docs/READINESS.md).
 
 ## 12. Remaining external actions
 
-1. Indian prices: set `JARVIS_UPSTOX_PRIVATE_USE_ACK=true` if you hold an Upstox account and keep the data private.
+1. Indian prices: set `APEX_UPSTOX_PRIVATE_USE_ACK=true` if you hold an Upstox account and keep the data private.
 2. US shares and currencies: add a Twelve Data or Alpha Vantage key.
 3. AI answers: add an API key, or run Ollama.
 4. Practice broker: an OANDA practice account, and your approval to send orders to it.

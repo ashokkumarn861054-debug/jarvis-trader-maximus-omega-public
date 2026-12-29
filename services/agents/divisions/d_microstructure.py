@@ -14,7 +14,7 @@ from pydantic import Field
 
 from core.contracts.schemas import OrderSide
 from core.contracts.vocabulary import EvidenceLabel, Timeframe
-from core.exceptions import InsufficientDataError, JarvisError
+from core.exceptions import ApexError, InsufficientDataError
 from core.money import plain
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need, NotApplicable
 from services.agents.tools import counted, has_range, log_returns, number, percent, squash
@@ -198,7 +198,7 @@ def trade_flow(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     if len(prints) >= 200:
         try:
             impact = micro.kyle_lambda(prints)
-        except JarvisError as exc:
+        except ApexError as exc:
             ctx.warn(exc.message)
     lean, pace = float(flow["imbalance"]), len(prints) / minutes
     return AgentOutput(
@@ -293,7 +293,7 @@ def slippage_estimation(ctx: AgentContext, params: SlippageParams) -> AgentOutpu
         depth = bool(walked["enough_depth"])
         if not depth:
             short = f" The visible book holds only {plain(float(walked['filled']))} of it."
-    except JarvisError:
+    except ApexError:
         slip = estimate_slippage(
             quote.mid, quote.spread or assumed_spread(item, quote.mid), quantity,
             average_daily_quantity=daily or None, daily_volatility=float(log_returns(s)[-60:].std(ddof=1)),
@@ -334,7 +334,7 @@ def spread_analysis(ctx: AgentContext, params: AgentParams) -> AgentOutput:
         quote = ctx.quote()
         if not quote.spread_is_estimated and quote.spread > 0:
             quoted = quote.spread / quote.mid
-    except JarvisError as exc:
+    except ApexError as exc:
         ctx.warn(exc.message)
     ranges, closes = micro.corwin_schultz_spread(s) if has_range(s) else None, micro.roll_spread(s)
     assumed = assumed_spread(ctx.instrument, price) / price
@@ -377,7 +377,7 @@ def auction_dynamics(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     try:
         intraday = ctx.bars(500, Timeframe.M15, minimum=80)
         edges = micro.closing_auction_share(intraday, list(volume.session_ids(intraday, ctx.instrument.calendar)))
-    except JarvisError as exc:
+    except ApexError as exc:
         ctx.warn(f"No 15-minute volume: {exc.message}")
     text = f"The last session opened {percent(size / s.closes[-2], 2)} away from the close before it."
     if rate is not None:

@@ -13,12 +13,12 @@ A model cannot place an order, change a limit, or read a secret.
 
 | Provider | Variables | Notes |
 |---|---|---|
-| Anthropic | `JARVIS_ANTHROPIC_API_KEY` | Uses the official SDK. Default model `claude-opus-5-6`, `claude-haiku-5-5` for simple sorting. |
-| OpenAI | `JARVIS_OPENAI_API_KEY` | Responses API, with `store: false`. |
-| Google Gemini | `JARVIS_GEMINI_API_KEY` | Generate Content API. |
-| Ollama | `JARVIS_AI_PRIMARY_PROVIDER=ollama`, `JARVIS_OLLAMA_BASE_URL`, `JARVIS_OLLAMA_MODEL` | Runs on your computer at no cost. |
+| Anthropic | `APEX_ANTHROPIC_API_KEY` | Uses the official SDK. Default model `claude-opus-5-6`, `claude-haiku-5-5` for simple sorting. |
+| OpenAI | `APEX_OPENAI_API_KEY` | Responses API, with `store: false`. |
+| Google Gemini | `APEX_GEMINI_API_KEY` | Generate Content API. |
+| Ollama | `APEX_AI_PRIMARY_PROVIDER=ollama`, `APEX_OLLAMA_BASE_URL`, `APEX_OLLAMA_MODEL` | Runs on your computer at no cost. |
 
-Set `JARVIS_AI_PRIMARY_PROVIDER` to choose which is tried first. The others with a key are fallbacks, in the order
+Set `APEX_AI_PRIMARY_PROVIDER` to choose which is tried first. The others with a key are fallbacks, in the order
 Anthropic, OpenAI, Gemini, Ollama.
 
 The server only uses keys given to it in these variables. It does not pick up a sign-in from another tool on your
@@ -27,7 +27,7 @@ Gemini) is not an API key and is billed separately.
 
 ## Cost control
 
-- `JARVIS_AI_DAILY_BUDGET_USD` (default 5) caps what paid models may spend in a UTC day. The worst possible cost of a
+- `APEX_AI_DAILY_BUDGET_USD` (default 5) caps what paid models may spend in a UTC day. The worst possible cost of a
   call is set aside before it is made, so calls at the same moment cannot overspend together.
 - Identical requests are answered from memory for 10 minutes.
 - A provider that fails three times in a row is left alone for a minute.

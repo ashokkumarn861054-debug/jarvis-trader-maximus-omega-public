@@ -30,7 +30,7 @@ const go = async (hash) => {
   await settled();
 };
 const card = (title) => page.locator("section.card", { has: page.locator("h2", { hasText: title }) }).first();
-const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "lab", "agents", "assistant", "news", "screenshot", "alerts", "system", "settings"];
+const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade", "portfolio", "risk", "lab", "agents", "assistant", "news", "screenshot", "alerts", "system", "settings"];
 
 (async () => {
   const browser = await chromium.launch();
@@ -51,11 +51,15 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
     await page.click("button[type=submit]");
     await page.waitForSelector(".shell");
     await settled();
-    check(await page.locator("h1").innerText() === "Dashboard", "the dashboard did not open");
+    check(await page.locator("h1").innerText() === "Mission control", "mission control did not open");
   });
 
   const available = await page.locator(".side nav a").evaluateAll((links) => links.map((a) => a.getAttribute("href").slice(2)));
   const pages = PAGES.filter((p) => available.includes(p.split("/")[0]));
+  await step("every page of the menu is tested here", async () => {
+    const left = available.filter((id) => !pages.some((p) => p.split("/")[0] === id));
+    check(!left.length, `not tested: ${left}`);
+  });
   for (const name of pages) {
     await step(`page ${name} loads without errors`, async () => {
       await go(`#/${name}`);
@@ -139,16 +143,119 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
     await page.screenshot({ path: `${shots}/lab-range.png`, fullPage: true });
   });
 
+  const chart = () => page.locator("canvas.top-layer").first();
+  const legend = () => page.locator(".legend-box").first().innerText();
+  const painted = () => page.evaluate(() => {
+    const canvas = document.querySelector(".pricechart canvas");
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    let hash = 0;
+    let marks = 0;
+    for (let i = 0; i < data.length; i += 16) { if (data[i + 3]) marks += 1; hash = (hash * 31 + data[i] + data[i + 1] * 3 + data[i + 2] * 7) | 0; }
+    return { hash, marks };
+  });
+
   await step("the chart works with the keyboard and has a table", async () => {
     await go("#/markets/RELIANCE.NS");
-    const chart = page.locator("figure.chart svg").first();
-    await chart.focus();
+    await page.waitForFunction(() => /EMA 20/.test(document.querySelector(".legend-box")?.innerText || ""));
+    check((await painted()).marks > 2000, "the chart is empty");
+    const newest = await legend();
+    await chart().focus();
     await page.keyboard.press("ArrowLeft");
-    await page.locator("figure.chart .tip").first().waitFor();
-    check(/Close/.test(await page.locator("figure.chart .tip").first().innerText()), "the tooltip has no price");
+    await page.keyboard.press("ArrowLeft");
+    check(await legend() !== newest, "the arrow keys do not move to an earlier bar");
+    const said = await page.locator(".pricechart [aria-live]").first().innerText();
+    check(/open [\d,.]+, high [\d,.]+, low [\d,.]+, close [\d,.]+/.test(said), `the bar is not spoken: ${said}`);
     await page.getByText("View as a table").first().click();
-    await page.locator("figure.chart table tbody tr").nth(50).waitFor();
-    check(await page.locator("figure.chart table tbody tr").count() > 50, "the table is empty");
+    await page.locator(".pricechart table tbody tr").nth(50).waitFor();
+    check(/open/i.test(await page.locator(".pricechart table thead").innerText()), "the table has no prices");
+  });
+
+  await step("the chart zooms, moves, and shows every bar again", async () => {
+    await go("#/markets/RELIANCE.NS");
+    await page.waitForFunction(() => /EMA 20/.test(document.querySelector(".legend-box")?.innerText || ""));
+    const box = await chart().boundingBox();
+    const seen = [await painted()];
+    await page.mouse.move(box.x + 300, box.y + 120);
+    await page.mouse.wheel(0, -600);
+    await page.waitForTimeout(120);
+    seen.push(await painted());
+    await page.mouse.down();
+    await page.mouse.move(box.x + 420, box.y + 140, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(120);
+    seen.push(await painted());
+    await page.getByRole("button", { name: "Show every bar" }).click();
+    await page.waitForTimeout(120);
+    seen.push(await painted());
+    check(new Set(seen.map((s) => s.hash)).size === 4, "zooming, dragging, or fitting did not change the picture");
+  });
+
+  await step("indicators and drawings can be added, and stay after a reload", async () => {
+    await page.locator(".menu > summary").click();
+    await page.getByLabel("Bollinger bands").check();
+    await page.getByLabel("MACD 12, 26, 9").check();
+    await page.keyboard.press("Escape");
+    check(/Bollinger/.test(await legend()), "the bands are not in the legend");
+    const box = await chart().boundingBox();
+    const before = await painted();
+    await page.getByRole("button", { name: "Trend line" }).click();
+    await page.mouse.move(box.x + 80, box.y + 160);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 330, box.y + 90, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(120);
+    check((await painted()).hash !== before.hash, "the line was not drawn");
+    const kept = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("drawings:")).map(([, v]) => JSON.parse(v).length));
+    check((await kept())[0] === 1, "the drawing was not kept");
+    await page.reload();
+    await settled();
+    await page.waitForFunction(() => /Bollinger/.test(document.querySelector(".legend-box")?.innerText || ""));
+    check((await kept())[0] === 1, "the drawing is gone after a reload");
+    await page.screenshot({ path: `${shots}/chart.png`, fullPage: true });
+    await page.getByRole("button", { name: "Remove the chosen drawing, or all of them" }).click();
+    check((await kept()).length === 0, "the drawing cannot be removed");
+  });
+
+  await step("several charts sit beside each other and their crosshairs move together", async () => {
+    await go("#/charts");
+    await page.getByRole("button", { name: "Two charts" }).click();
+    for (const [i, symbol] of ["RELIANCE.NS", "TCS.NS"].entries()) {
+      const box = page.getByRole("combobox", { name: `Instrument of chart ${i + 1}` });
+      await box.fill(symbol);
+      await box.press("Enter");
+    }
+    await page.waitForFunction(() => { const boxes = [...document.querySelectorAll(".legend-box")].map((n) => n.innerText); return boxes.length === 2 && boxes[0].includes("RELIANCE.NS") && boxes[1].includes("TCS.NS"); });
+    const second = page.locator(".legend-box").nth(1);
+    const before = await second.innerText();
+    const box = await chart().boundingBox();
+    await page.mouse.move(box.x + 150, box.y + 120);
+    await page.waitForTimeout(150);
+    check(await second.innerText() !== before, "the second chart does not follow the first");
+    await page.screenshot({ path: `${shots}/workspace.png` });
+    await page.reload();
+    await settled();
+    await page.waitForFunction(() => document.querySelectorAll(".legend-box").length === 2 && document.querySelectorAll(".legend-box")[1].innerText.includes("TCS.NS"));
+  });
+
+  await step("the frame shows prices, clocks, and the state of the system", async () => {
+    await go("#/dashboard");
+    await page.locator(".tape a", { hasText: "RELIANCE" }).first().waitFor();
+    check(await page.locator(".clocks .clock").count() === 4, "the clocks are missing");
+    check(/\d\d:\d\d/.test(await page.locator(".clocks .clock b").first().innerText()), "the clocks do not run");
+    check(/v5\.0\.0/.test(await page.locator(".status").innerText()), "the version is not in the status line");
+    check(await page.locator(".top .mode").innerText().then((x) => /paper/i.test(x)), "the mode is not shown");
+    check(await page.locator(".gauge").count() === 4, "the risk limits are not shown");
+  });
+
+  await step("the size of an order can follow the risk", async () => {
+    await go("#/markets/RELIANCE.NS");
+    const form = card("Paper order");
+    await form.getByLabel("Stop loss").fill("950");
+    await form.getByRole("button", { name: "Size it by risk" }).click();
+    await page.waitForFunction(() => Number([...document.querySelectorAll("form.ticket input[type=number]")][0].value) > 0);
+    const quantity = Number(await form.getByLabel("Quantity").inputValue());
+    // One percent of a million, divided by a distance of about 50 rupees.
+    check(quantity > 150 && quantity < 250, `the quantity is ${quantity}`);
   });
 
   await step("an alert can be made and deleted", async () => {
@@ -177,7 +284,7 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
     await go("#/settings");
     const claude = card("Use it from the Claude app");
     const [file] = await Promise.all([page.waitForEvent("download"), claude.getByRole("button", { name: "Get the connection file" }).click()]);
-    check(file.suggestedFilename() === "jarvis-trader.mcpb", `the file is called ${file.suggestedFilename()}`);
+    check(file.suggestedFilename() === "apex-quantum.mcpb", `the file is called ${file.suggestedFilename()}`);
     check(fs.statSync(await file.path()).size > 5000, "the file is empty");
     await claude.getByRole("button", { name: "Create its key" }).click();
     check((await page.locator("dialog pre").innerText()).startsWith("jrv_"), "no key is shown");
@@ -189,15 +296,40 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
   });
 
   await step("search finds an instrument with the keyboard", async () => {
-    await page.getByRole("combobox", { name: "Find an instrument" }).fill("infosys");
-    await page.locator(".suggest a").first().waitFor();
+    await page.keyboard.press("Control+k");
+    await page.getByRole("combobox", { name: "Find anything" }).fill("infosys");
+    await page.locator("dialog.palette [role=option]", { hasText: "INFY" }).first().waitFor();
     await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => /^#\/markets\/INFY/.test(location.hash), null, { timeout: 5000 });
     await settled();
     // The scripted source has no Infosys prices, so the page must say that instead of showing a number.
     check(await page.locator(".notice.bad", { hasText: "No price is available" }).count() === 2, "the missing price is not explained");
     noise.length = 0;
+  });
+
+  await step("search opens what was typed even when Enter comes at once", async () => {
+    await go("#/dashboard");
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("TCS.NS");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => location.hash === "#/markets/TCS.NS");
+    await settled();
+  });
+
+  await step("search also finds pages and actions, and passes a question on", async () => {
+    await page.getByRole("button", { name: /Find an instrument, page, or action/ }).click();
+    await page.getByRole("combobox", { name: "Find anything" }).fill("risk cen");
+    await page.locator("dialog.palette [role=option]", { hasText: "Risk center" }).click();
+    await page.waitForFunction(() => location.hash === "#/risk");
+    await settled();
+    await page.keyboard.press("/");
+    await page.getByRole("combobox", { name: "Find anything" }).fill("Is the system healthy?");
+    await page.locator("dialog.palette [role=option]", { hasText: "Ask JARVIS: Is the system healthy?" }).click();
+    await page.waitForFunction(() => location.hash === "#/assistant");
+    await page.locator(".talk .said.jarvis h3, .talk .said.jarvis .row").first().waitFor({ timeout: 60000 });
+    check((await page.locator(".talk .said.you").innerText()).includes("Is the system healthy?"), "the question did not arrive");
   });
 
   await step("an agent can be opened and run, and shows its figures", async () => {
@@ -276,18 +408,21 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
     await page.locator(".side.open").waitFor();
     await page.waitForTimeout(250);
     await page.screenshot({ path: `${shots}/phone-menu.png` });
-    await page.locator(".side a", { hasText: "Dashboard" }).click();
+    await page.locator(".side a", { hasText: "Mission control" }).last().click();
     await settled();
     await page.screenshot({ path: `${shots}/phone.png`, fullPage: true });
     await page.setViewportSize({ width: 1366, height: 900 });
   });
 
-  await step("the dark theme is kept after a reload", async () => {
+  await step("the colours are kept after a reload", async () => {
     await go("#/settings");
-    await page.getByLabel("Colours").selectOption("dark");
-    await page.reload();
-    await settled();
-    check(await page.evaluate(() => document.documentElement.dataset.theme === "dark"), "the theme was forgotten");
+    for (const theme of ["light", "dark"]) {
+      await page.getByLabel("Colours").selectOption(theme);
+      await page.reload();
+      await settled();
+      check(await page.evaluate(() => document.documentElement.dataset.theme) === theme, `${theme} was forgotten`);
+      await page.screenshot({ path: `${shots}/settings-${theme}.png` });
+    }
     await go("#/markets/RELIANCE.NS");
     await page.screenshot({ path: `${shots}/dark.png`, fullPage: true });
   });

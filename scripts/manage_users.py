@@ -6,7 +6,7 @@ python -m scripts.manage_users reset-password EMAIL
 python -m scripts.manage_users set-role EMAIL ROLE
 python -m scripts.manage_users disable EMAIL   (or enable)
 
-A new password is asked for at the terminal, or read from JARVIS_NEW_PASSWORD. It is never taken as an argument,
+A new password is asked for at the terminal, or read from APEX_NEW_PASSWORD. It is never taken as an argument,
 because arguments are visible to other users of the machine.
 """
 
@@ -20,7 +20,7 @@ from collections.abc import Sequence
 
 from core.configuration.envfile import environment
 from core.configuration.settings import Settings
-from core.exceptions import JarvisError
+from core.exceptions import ApexError
 from infrastructure.database.migrate import upgrade_database
 from infrastructure.database.session import DatabaseManager
 from services.accounts.permissions import ROLES
@@ -28,7 +28,7 @@ from services.accounts.service import AccountService
 
 
 def _password() -> str:
-    supplied = os.environ.get("JARVIS_NEW_PASSWORD")
+    supplied = os.environ.get("APEX_NEW_PASSWORD")
     if supplied:
         return supplied
     first = getpass.getpass("New password: ")
@@ -38,7 +38,7 @@ def _password() -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Manage JARVIS TRADER accounts.")
+    parser = argparse.ArgumentParser(description="Manage APEX-QUANTUM accounts.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list")
     create = commands.add_parser("create")
@@ -75,7 +75,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(f"{args.email}: {result['role']}, {'active' if result['active'] else 'disabled'}.")
         db.dispose()
         return 0
-    except JarvisError as exc:
+    except ApexError as exc:
         print(f"Not done: {exc.message}", file=sys.stderr)
         return 1
 

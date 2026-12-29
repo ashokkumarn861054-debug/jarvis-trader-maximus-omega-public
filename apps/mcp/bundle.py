@@ -20,15 +20,15 @@ _ICON = ROOT / "apps" / "web" / "assets" / "icon-512.png"
 #: Zip files hold a date. A fixed one makes the same settings give the same file.
 _DATE = (2026, 1, 1, 0, 0, 0)
 
-_START = '''"""Starts the connection from the folder where JARVIS TRADER is installed."""
+_START = '''"""Starts the connection from the folder where APEX-QUANTUM is installed."""
 
 import os
 import runpy
 import sys
 
-home = os.environ["JARVIS_MCP_HOME"]
+home = os.environ["APEX_MCP_HOME"]
 if not os.path.isfile(os.path.join(home, "apps", "mcp", "__main__.py")):
-    sys.exit(f"JARVIS TRADER is no longer in {home}. Download the connection file again from its Settings page.")
+    sys.exit(f"APEX-QUANTUM is no longer in {home}. Download the connection file again from its Settings page.")
 sys.path.insert(0, home)
 runpy.run_module("apps.mcp", run_name="__main__")
 '''
@@ -38,16 +38,16 @@ def manifest(url: str, tools: Mapping[str, str], *, python: str, platform: str, 
     """See https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md."""
     return {
         "manifest_version": "0.3",
-        "name": "jarvis-trader",
-        "display_name": "JARVIS TRADER",
+        "name": "apex-quantum",
+        "display_name": "APEX-QUANTUM",
         "version": APP_VERSION,
-        "description": "Prices, analysis agents, back-tests, and your paper account from JARVIS TRADER.",
+        "description": "Prices, analysis agents, back-tests, and your paper account from APEX-QUANTUM.",
         "long_description": (
-            "Start JARVIS TRADER first and keep it running. Claude can then read prices with their source, run the "
+            "Start APEX-QUANTUM first and keep it running. Claude can then read prices with their source, run the "
             "agents and back-tests, and see your paper account. It cannot place, change, or close an order. What it "
             "reads becomes part of your conversation with Claude."
         ),
-        "author": {"name": "JARVIS TRADER"},
+        "author": {"name": "APEX-QUANTUM"},
         "icon": "icon.png",
         "server": {
             "type": "python",
@@ -56,9 +56,9 @@ def manifest(url: str, tools: Mapping[str, str], *, python: str, platform: str, 
                 "command": python,
                 "args": ["${__dirname}/server/main.py"],
                 "env": {
-                    "JARVIS_MCP_HOME": str(root),
-                    "JARVIS_MCP_URL": url,
-                    "JARVIS_MCP_API_KEY": "${user_config.api_key}",
+                    "APEX_MCP_HOME": str(root),
+                    "APEX_MCP_URL": url,
+                    "APEX_MCP_API_KEY": "${user_config.api_key}",
                 },
             },
         },
@@ -66,8 +66,8 @@ def manifest(url: str, tools: Mapping[str, str], *, python: str, platform: str, 
         "user_config": {
             "api_key": {
                 "type": "string",
-                "title": "JARVIS TRADER key",
-                "description": 'Choose "Create its key" on the Settings page of JARVIS TRADER, and paste the key here.',
+                "title": "APEX-QUANTUM key",
+                "description": 'Choose "Create its key" on the Settings page of APEX-QUANTUM, and paste the key here.',
                 "sensitive": True,
                 "required": True,
             }

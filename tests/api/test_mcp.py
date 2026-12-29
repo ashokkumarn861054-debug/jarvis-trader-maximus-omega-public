@@ -157,11 +157,11 @@ def test_which_addresses_are_this_computer() -> None:
 def test_addresses_that_are_allowed() -> None:
     assert check_address("http://localhost:8000/") == "http://localhost:8000"
     assert check_address("http://[::1]:8000") == "http://[::1]:8000"
-    assert check_address("https://jarvis.example.com") == "https://jarvis.example.com"
+    assert check_address("https://apex.example.com") == "https://apex.example.com"
 
 
 def test_it_does_not_start_without_a_key(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.delenv("JARVIS_MCP_API_KEY", raising=False)
+    monkeypatch.delenv("APEX_MCP_API_KEY", raising=False)
     assert main([]) == 2
     printed = capsys.readouterr()
     assert not printed.out and "Settings page" in printed.err
@@ -169,12 +169,12 @@ def test_it_does_not_start_without_a_key(monkeypatch: pytest.MonkeyPatch, capsys
 
 def test_the_printed_settings_start_a_working_connection(tmp_path: Path) -> None:
     """From another folder, as an AI application starts it."""
-    env = {**os.environ, "JARVIS_PORT": "8123", "PYTHONPATH": str(ROOT)}
+    env = {**os.environ, "APEX_PORT": "8123", "PYTHONPATH": str(ROOT)}
     command = [sys.executable, "-m", "apps.mcp", "--config"]
     printed = subprocess.run(command, cwd=tmp_path, env=env, capture_output=True, text=True, check=True).stdout  # noqa: S603
-    entry = json.loads(printed)["mcpServers"]["jarvis-trader"]
-    assert entry == client_config("http://127.0.0.1:8123", "PASTE-YOUR-KEY-HERE")["mcpServers"]["jarvis-trader"]  # type: ignore[index]
-    entry["env"]["JARVIS_MCP_URL"] = "http://127.0.0.1:9"
+    entry = json.loads(printed)["mcpServers"]["apex-quantum"]
+    assert entry == client_config("http://127.0.0.1:8123", "PASTE-YOUR-KEY-HERE")["mcpServers"]["apex-quantum"]  # type: ignore[index]
+    entry["env"]["APEX_MCP_URL"] = "http://127.0.0.1:9"
 
     async def go() -> tuple[int, str]:
         started = StdioServerParameters(**entry, cwd=str(tmp_path))
@@ -196,7 +196,7 @@ def test_the_connection_file_starts_the_connection_as_the_claude_app_does(
 ) -> None:
     answer = at_the_computer(server).get("/api/v1/mcp/bundle", headers=owner.headers)
     assert answer.status_code == 200
-    assert 'filename="jarvis-trader.mcpb"' in answer.headers["content-disposition"]
+    assert 'filename="apex-quantum.mcpb"' in answer.headers["content-disposition"]
     with zipfile.ZipFile(io.BytesIO(answer.content)) as bundle:
         bundle.extractall(tmp_path)
         assert "jrv_" not in "".join(bundle.read(name).decode("latin-1") for name in bundle.namelist()), "holds a key"
@@ -206,12 +206,12 @@ def test_the_connection_file_starts_the_connection_as_the_claude_app_does(
     asked = details["user_config"]["api_key"]
     assert asked["sensitive"] is True and asked["required"] is True
     launch = details["server"]["mcp_config"]
-    assert launch["env"]["JARVIS_MCP_URL"] == "http://127.0.0.1:8123"
+    assert launch["env"]["APEX_MCP_URL"] == "http://127.0.0.1:8123"
 
     def fill(text: str) -> str:
         return text.replace("${__dirname}", str(tmp_path)).replace("${user_config.api_key}", "typed by the person")
 
-    launch["env"]["JARVIS_MCP_URL"] = "http://127.0.0.1:9"
+    launch["env"]["APEX_MCP_URL"] = "http://127.0.0.1:9"
     environment = {name: fill(value) for name, value in launch["env"].items()}
     command = [launch["command"], *(fill(part) for part in launch["args"])]
 
@@ -223,7 +223,7 @@ def test_the_connection_file_starts_the_connection_as_the_claude_app_does(
 
     assert asyncio.run(go())[0] == 12
 
-    environment["JARVIS_MCP_HOME"] = str(tmp_path / "moved")
+    environment["APEX_MCP_HOME"] = str(tmp_path / "moved")
     moved = subprocess.run(command, env={**os.environ, **environment}, capture_output=True, text=True, timeout=60)  # noqa: S603
     assert moved.returncode != 0 and "no longer in" in moved.stderr
 

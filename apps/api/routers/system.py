@@ -44,14 +44,14 @@ def ready(request: Request) -> JSONResponse:
 
 @router.get("/metrics", response_class=PlainTextResponse)
 def metrics(request: Request) -> str:
-    """Prometheus metrics. Needs ``JARVIS_METRICS_TOKEN`` as a bearer token outside development."""
+    """Prometheus metrics. Needs ``APEX_METRICS_TOKEN`` as a bearer token outside development."""
     settings = get_container(request).settings
     if settings.metrics_token:
         supplied = request.headers.get("authorization", "")
         if not hmac.compare_digest(supplied.encode(), f"Bearer {settings.metrics_token}".encode()):
             raise PermissionDeniedError("The metrics token is missing or wrong.")
     elif settings.is_strict:
-        raise PermissionDeniedError("Set JARVIS_METRICS_TOKEN to read metrics on this server.")
+        raise PermissionDeniedError("Set APEX_METRICS_TOKEN to read metrics on this server.")
     METRICS.gauge("live_trading_enabled", 0.0)
     return METRICS.render_prometheus()
 

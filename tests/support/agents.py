@@ -260,7 +260,7 @@ def populate(data: FakeData) -> FakeData:
         "broker": {"provider": "paper_simulator", "status": "not_configured"},
         "providers": [{"id": "upstox", "title": "Upstox", "status": "connected", "detail": None}],
         "health": {"status": "ok", "database": "ok", "audit_chain_valid": True, "worker": "running",
-                   "version": "4.4.0"},
+                   "version": "5.0.0"},
         "jobs": [{"name": "protective_orders", "last_status": "ok", "last_detail": "", "failures": 0, "runs": 5}],
         "metrics": {"http_requests": 100.0, "http_server_errors": 0.0},
         "ai": {"mode": "rules", "providers": [], "spent_today_usd": 0.0},

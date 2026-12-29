@@ -1,6 +1,6 @@
 """Run the background jobs in their own process: ``python -m apps.worker.main``.
 
-The web server runs them itself unless ``JARVIS_WORKER_ENABLED=false``. Every job holds a lease, so running both,
+The web server runs them itself unless ``APEX_WORKER_ENABLED=false``. Every job holds a lease, so running both,
 or several workers, never does the same work twice at once. ``--once`` runs what is due and exits, for cron.
 """
 
@@ -22,7 +22,7 @@ log = get_logger(__name__)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="JARVIS TRADER background jobs.")
+    parser = argparse.ArgumentParser(description="APEX-QUANTUM background jobs.")
     parser.add_argument("--once", action="store_true", help="run the jobs that are due, then exit")
     args = parser.parse_args(argv)
     try:

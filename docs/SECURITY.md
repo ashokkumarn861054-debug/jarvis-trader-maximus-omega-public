@@ -6,7 +6,7 @@ This describes what the code does and what it does not. No outside party has tes
 
 - Passwords are hashed with Argon2id (64 MiB, 2 passes). New ones need 12 characters and are refused when they are
   among the first an attacker would try or contain your email name.
-- A sign-in is a token signed with `JARVIS_SECRET_KEY` that expires (8 hours by default). The browser gets it as an
+- A sign-in is a token signed with `APEX_SECRET_KEY` that expires (8 hours by default). The browser gets it as an
   `HttpOnly`, `SameSite=Strict` cookie, marked `Secure` over HTTPS and always in staging and production.
 - A change made with the cookie also needs a header the page sends and a matching origin, which stops other sites
   from making requests for you.
@@ -36,7 +36,7 @@ only inside that computer.
 - Per-caller rate limit (120 a minute by default) and body size limits.
 - Strict content security policy (`default-src 'none'`), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, and HSTS
   over HTTPS. The page loads nothing from other sites.
-- `X-Forwarded-For` is believed only from proxies listed in `JARVIS_TRUSTED_PROXIES`.
+- `X-Forwarded-For` is believed only from proxies listed in `APEX_TRUSTED_PROXIES`.
 - Screenshots are checked by their first bytes (PNG, JPEG, WebP), size, and pixel count, then stored encrypted with
   AES-256-GCM bound to their id, under a generated file name.
 - Text read from pictures and news is treated as data: hidden characters and instruction-like phrases are removed
@@ -47,7 +47,7 @@ only inside that computer.
 ## Records
 
 Every consequential action is written to an audit log in which each entry hashes the one before it and is signed
-with a key derived from `JARVIS_SECRET_KEY`. `GET /api/v1/audit/verify` recomputes it. A change or a deletion in the
+with a key derived from `APEX_SECRET_KEY`. `GET /api/v1/audit/verify` recomputes it. A change or a deletion in the
 middle is detected. It cannot detect removal of the newest entries, so keep backups. After the secret key is changed,
 older entries are reported as signed with another key.
 

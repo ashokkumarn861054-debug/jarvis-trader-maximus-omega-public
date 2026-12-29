@@ -20,7 +20,7 @@ from websockets.exceptions import WebSocketException
 
 from core.contracts.schemas import MarketQuote
 from core.contracts.vocabulary import DataClass
-from core.exceptions import JarvisError, RateLimitExceededError
+from core.exceptions import ApexError, RateLimitExceededError
 from core.observability import METRICS, get_logger
 from services.market_data.providers.base import from_epoch, to_float
 from services.market_data.providers.crypto import BinanceProvider
@@ -210,7 +210,7 @@ class PriceStream:
     async def _poll_once(self, channel: _Channel) -> None:
         try:
             quote = await asyncio.to_thread(self._market_data.get_quote, channel.instrument.symbol)
-        except JarvisError as exc:
+        except ApexError as exc:
             self._publish(channel, self._status(channel, "no_data", exc.message))
             return
         self._publish(channel, quote_event(quote))

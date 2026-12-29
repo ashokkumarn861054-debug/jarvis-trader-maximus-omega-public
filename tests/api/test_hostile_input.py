@@ -17,9 +17,11 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from core.exceptions import JarvisError
+from core.exceptions import ApexError
 from tests.support.server import SHARE, Person, Server, running_server
 
+#: How many cases the routes are divided into.
+SHARES = 8
 _TEXT: tuple[Any, ...] = (
     "",
     " ",
@@ -188,7 +190,10 @@ def _ask(client: TestClient, admin: Person, method: str, url: str, **kwargs: Any
     return answer.status_code, answer.text[:300], time.monotonic() - started
 
 
-def test_no_input_crashes_a_route(server: Server, admin: Person) -> None:
+@pytest.mark.divisible
+@pytest.mark.parametrize("share", range(SHARES))
+def test_no_input_crashes_a_route(server: Server, admin: Person, share: int) -> None:
+    """Each case takes every eighth route, so that the cases can run beside each other."""
     spec = server.client.app.openapi()  # type: ignore[attr-defined]
     client = TestClient(server.client.app, raise_server_exceptions=False, base_url=str(server.client.base_url))
     crashes: list[str] = []
@@ -204,7 +209,7 @@ def test_no_input_crashes_a_route(server: Server, admin: Person) -> None:
         if seconds > 15:
             slow.append(f"{seconds:.0f}s {method} {url} {label[:200]}")
 
-    for method, path, operation in _routes(spec):
+    for method, path, operation in list(_routes(spec))[share::SHARES]:
         parameters = operation.get("parameters", [])
         if "{" in path:
             for value in _PATH_VALUES:
@@ -233,11 +238,11 @@ def test_no_input_crashes_a_route(server: Server, admin: Person) -> None:
     for job in server.container.worker.jobs:
         try:
             job.run()
-        except JarvisError:
+        except ApexError:
             pass
         except Exception as exc:
             crashes.append(f"job {job.name}: {type(exc).__name__}: {exc}")
 
-    assert sent > 1_000, "the API description gave too little to try"
+    assert sent > 1_000 // SHARES, "the API description gave too little to try"
     assert not crashes, f"{len(crashes)} crashes:\n" + "\n".join(crashes[:60])
     assert not slow, "too slow:\n" + "\n".join(slow[:20])

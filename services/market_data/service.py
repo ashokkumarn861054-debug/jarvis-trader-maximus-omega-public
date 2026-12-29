@@ -628,8 +628,8 @@ class MarketDataService:
                     reason = "it is from before the last session's close"
         else:
             expected = calendar.last_completed_session(now - timedelta(hours=6))
-            if expected is not None and _trading_day(quote.timestamp, inst) < expected.day:
-                reason = f"the newest close available is from {_trading_day(quote.timestamp, inst):%d %b %Y}"
+            if expected is not None and trading_day(quote.timestamp, inst) < expected.day:
+                reason = f"the newest close available is from {trading_day(quote.timestamp, inst):%d %b %Y}"
         return quote.model_copy(
             update={
                 "is_stale": reason is not None,
@@ -792,7 +792,8 @@ class MarketDataService:
         return NoMarketDataError(f"No {what} for {instrument.symbol}. {hint}", list(attempts))
 
 
-def _trading_day(stamp: datetime, instrument: Instrument) -> date:
+def trading_day(stamp: datetime, instrument: Instrument) -> date:
+    """The day a price belongs to, by the venue's own clock."""
     local = stamp.astimezone(instrument.calendar.tz)
     return (local - timedelta(seconds=1)).date() if instrument.calendar.kind == "continuous" else local.date()
 

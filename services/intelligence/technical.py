@@ -12,15 +12,20 @@ from typing import Any
 import numpy as np
 
 from core.contracts.market import CandleSeries, FloatArray, finite_or_none
-from core.exceptions import JarvisError
+from core.exceptions import ApexError
 from services.markets.instruments import Instrument
 from services.quantitative import indicators as ta
 from services.quantitative import structure, volatility, volume
 from services.quantitative.regimes import classify_regime
 
 #: Lines a chart can draw over prices, and lines that need their own panel.
-OVERLAYS = ("ema20", "ema50", "ema200", "bollinger_upper", "bollinger_middle", "bollinger_lower", "supertrend", "vwap")
-PANELS = ("rsi", "macd", "macd_signal", "macd_histogram", "atr", "adx", "volume")
+OVERLAYS = (
+    "ema20", "ema50", "ema200", "hma20", "bollinger_upper", "bollinger_middle", "bollinger_lower", "supertrend", "vwap",
+    "ichimoku_conversion", "ichimoku_base", "ichimoku_span_a", "ichimoku_span_b",
+)  # fmt: skip
+PANELS = (
+    "rsi", "macd", "macd_signal", "macd_histogram", "stochastic_k", "stochastic_d", "atr", "adx", "cci", "mfi", "obv",
+)  # fmt: skip
 
 
 def _line(values: FloatArray, digits: int) -> list[float | None]:
@@ -30,7 +35,7 @@ def _line(values: FloatArray, digits: int) -> list[float | None]:
 def _attempt(action: Callable[[], Any], problems: dict[str, str], name: str) -> Any:
     try:
         return action()
-    except JarvisError as exc:
+    except ApexError as exc:
         problems[name] = exc.message
         return None
 
@@ -40,11 +45,12 @@ def chart_lines(series: CandleSeries, instrument: Instrument) -> dict[str, list[
     high, low, close = series.highs, series.lows, series.closes
     digits = max(instrument.precision, 4)
     bands, trend, directional = ta.bollinger(close), ta.supertrend(high, low, close), ta.adx(high, low, close)
-    momentum = ta.macd(close)
+    momentum, swing, cloud = ta.macd(close), ta.stochastic(high, low, close), ta.ichimoku(high, low)
     lines = {
         "ema20": _line(ta.ema(close, 20), digits),
         "ema50": _line(ta.ema(close, 50), digits),
         "ema200": _line(ta.ema(close, 200), digits),
+        "hma20": _line(ta.hma(close, 20), digits),
         "bollinger_upper": _line(bands.upper, digits),
         "bollinger_middle": _line(bands.middle, digits),
         "bollinger_lower": _line(bands.lower, digits),
@@ -55,7 +61,17 @@ def chart_lines(series: CandleSeries, instrument: Instrument) -> dict[str, list[
         "macd_histogram": _line(momentum.histogram, digits + 1),
         "atr": _line(ta.atr(high, low, close), digits),
         "adx": _line(directional.adx, 2),
+        "stochastic_k": _line(swing.k, 2),
+        "stochastic_d": _line(swing.d, 2),
+        "cci": _line(ta.cci(high, low, close), 2),
+        "ichimoku_conversion": _line(cloud.conversion, digits),
+        "ichimoku_base": _line(cloud.base, digits),
+        "ichimoku_span_a": _line(cloud.span_a, digits),
+        "ichimoku_span_b": _line(cloud.span_b, digits),
     }
+    if series.has_volume:
+        lines["mfi"] = _line(ta.mfi(high, low, close, series.volumes), 2)
+        lines["obv"] = _line(ta.obv(close, series.volumes), 2)
     if series.has_volume and series.timeframe.is_intraday:
         lines["vwap"] = _line(volume.session_vwap(series, instrument.calendar).vwap, digits)
     return lines

@@ -175,7 +175,7 @@ class JsonHttpClient:
         self._sleep = sleep
         self._client = client or httpx.Client(
             timeout=httpx.Timeout(timeout_seconds, connect=min(5.0, timeout_seconds)),
-            headers={"User-Agent": "jarvis-trader", "Accept": "application/json"},
+            headers={"User-Agent": "apex-quantum", "Accept": "application/json"},
             follow_redirects=False,
             limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
         )

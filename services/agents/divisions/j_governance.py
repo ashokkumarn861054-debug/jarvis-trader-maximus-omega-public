@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 from pydantic import Field
 
-from core.exceptions import InsufficientDataError, JarvisError
+from core.exceptions import ApexError, InsufficientDataError
 from services.agents.framework import (
     AGENTS,
     AgentContext,
@@ -310,7 +310,7 @@ def look_ahead_bias(ctx: AgentContext, params: AgentParams) -> AgentOutput:
             continue
         try:
             report = audit_strategy(template, template.settings(None), s, calendar)
-        except JarvisError:
+        except ApexError:
             skipped.append(name)
             continue
         (clean if report["passed"] else failed).append(name)

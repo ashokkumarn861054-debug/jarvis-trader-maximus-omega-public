@@ -17,7 +17,7 @@ def test_from_sign_up_to_account_deletion(tmp_path: Path) -> None:
     with running_server(tmp_path) as server:
         client = server.client
         health = client.get("/api/v1/health")
-        assert health.json()["version"] == "4.4.0" and client.get("/api/v1/ready").json()["ready"] is True
+        assert health.json()["version"] == "5.0.0" and client.get("/api/v1/ready").json()["ready"] is True
         assert health.headers["x-content-type-options"] == "nosniff"
         assert "default-src" in client.get("/").headers["content-security-policy"]
         assert client.get("/api/v1/demo/account").status_code == 401

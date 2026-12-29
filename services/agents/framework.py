@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict
 from core.contracts.market import CandleSeries, OrderBookSnapshot, TradePrint
 from core.contracts.schemas import MarketQuote
 from core.contracts.vocabulary import EvidenceLabel, Timeframe
-from core.exceptions import InsufficientDataError, InvalidRequestError, JarvisError, PermissionDeniedError
+from core.exceptions import ApexError, InsufficientDataError, InvalidRequestError, PermissionDeniedError
 from services.agents.tools import counted, has_range, number
 from services.markets.instruments import Instrument, MarketCategory, SupportState, all_instruments, get_instrument
 
@@ -83,11 +83,11 @@ class AgentStatus(StrEnum):
     FAILED = "failed"
 
 
-class NotApplicable(JarvisError):  # noqa: N818 - it is a normal answer, not an error
+class NotApplicable(ApexError):  # noqa: N818 - it is a normal answer, not an error
     """The agent has nothing to say about this market or timeframe."""
 
 
-class NeedsInput(JarvisError):  # noqa: N818 - it is a normal answer, not an error
+class NeedsInput(ApexError):  # noqa: N818 - it is a normal answer, not an error
     """The agent cannot work without figures that only the person can give."""
 
 
@@ -413,10 +413,10 @@ class AgentContext:
         """Bars of several instruments. The ones without data are left out and listed in ``missing``."""
         self._declared(Need.GROUP)
 
-        def load(symbol: str) -> CandleSeries | JarvisError:
+        def load(symbol: str) -> CandleSeries | ApexError:
             try:
                 return self._data.bars(symbol, timeframe, count)
-            except JarvisError as exc:
+            except ApexError as exc:
                 return exc
 
         found: dict[str, CandleSeries] = {}
@@ -428,7 +428,7 @@ class AgentContext:
         try:
             for symbol, series in zip(wanted, pool.map(load, wanted), strict=True):
                 self.check()
-                if isinstance(series, JarvisError):
+                if isinstance(series, ApexError):
                     self.missing[symbol] = series.message
                 elif len(series) < minimum_bars:
                     self.missing[symbol] = f"Only {len(series)} bars."

@@ -38,8 +38,8 @@ MIN_PASSWORD_LENGTH = 12
 _GUESSABLE = frozenset(
     "password passwort passw pass qwerty qwertyuiop asdfgh asdfghjkl zxcvbn letmein welcome admin administrator login "
     "iloveyou monkey dragon football cricket sunshine princess master superman batman trustno changeme default secret "
-    "test user guest root abc abcdef abcdefgh jarvis jarvistrader trader trading omega maximus nifty sensex india "
-    "money stock stocks invest".split()
+    "test user guest root abc abcdef abcdefgh jarvis jarvistrader apex quantum apexquantum trader trading omega "
+    "maximus nifty sensex india money stock stocks invest".split()
 )
 
 

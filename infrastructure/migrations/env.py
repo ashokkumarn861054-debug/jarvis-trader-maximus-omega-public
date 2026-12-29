@@ -1,7 +1,7 @@
 """Alembic environment for SQLite and PostgreSQL.
 
 ``infrastructure.database.migrate`` hands over an open connection. Running the ``alembic`` command directly
-also works: it then reads ``JARVIS_DATABASE_URL``, falling back to ``alembic.ini``.
+also works: it then reads ``APEX_DATABASE_URL``, falling back to ``alembic.ini``.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ target_metadata = Base.metadata
 
 def _url() -> str:
     return normalize_database_url(
-        os.getenv("JARVIS_DATABASE_URL") or config.get_main_option("sqlalchemy.url") or "sqlite:///./data/jarvis.db"
+        os.getenv("APEX_DATABASE_URL") or config.get_main_option("sqlalchemy.url") or "sqlite:///./data/apex.db"
     )
 
 

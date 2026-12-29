@@ -18,7 +18,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.contracts.vocabulary import Timeframe
-from core.exceptions import InvalidRequestError, JarvisError, ProviderUnavailableError
+from core.exceptions import ApexError, InvalidRequestError, ProviderUnavailableError
 from core.money import plain
 from infrastructure.database.models import AnalysisRecord
 from services.agents.framework import AGENTS, AgentRequest, AgentResult, AgentStatus
@@ -198,7 +198,7 @@ class Supervisor:
         if symbol is None and found.instrument:
             try:
                 symbol = get_instrument(found.instrument).symbol
-            except JarvisError:
+            except ApexError:
                 symbol = None
         if len(agents) < 3:
             agents = agents_for(found.task, symbol)[:MAX_AGENTS]
@@ -262,7 +262,7 @@ class Supervisor:
             return no(sizing.summary)
         try:
             quote = data.quote(item.symbol)
-        except JarvisError as exc:
+        except ApexError as exc:
             return no(exc.message)
         # The stop is placed from the present price, not from the last close, which may lie on the other side.
         entry = quote.ask if sign > 0 else quote.bid
@@ -277,7 +277,7 @@ class Supervisor:
         }  # fmt: skip
         try:
             preview = data.preview_order(order)
-        except JarvisError as exc:
+        except ApexError as exc:
             return no(exc.message)
         decision = preview["decision"]
         return {
@@ -498,7 +498,7 @@ def _rules_answer(
     if not done:
         unpriced = [r.summary for r in results if r.status is AgentStatus.NO_DATA]
         if symbol is not None and unpriced:
-            # "No D1 bars for XAUUSD. Set JARVIS_... to use ...": the second part is what a person can act on.
+            # "No D1 bars for XAUUSD. Set APEX_... to use ...": the second part is what a person can act on.
             own = next((m for m in unpriced if m.startswith("No ") and symbol in m), unpriced[0])
             advice = own.split(f"for {symbol}. ", 1)[-1]
             name = get_instrument(symbol).name

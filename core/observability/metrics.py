@@ -153,8 +153,8 @@ class MetricsRegistry:
                     lines.append(f"{name}_bucket{_format_labels(key, (('le', '+Inf'),))} {hist.count}")
                     lines.append(f"{name}_sum{_format_labels(key)} {hist.total:g}")
                     lines.append(f"{name}_count{_format_labels(key)} {hist.count}")
-            lines.append("# TYPE jarvis_uptime_seconds gauge")
-            lines.append(f"jarvis_uptime_seconds {time.time() - self.started_at:.0f}")
+            lines.append("# TYPE apex_uptime_seconds gauge")
+            lines.append(f"apex_uptime_seconds {time.time() - self.started_at:.0f}")
         return "\n".join(lines) + "\n"
 
 

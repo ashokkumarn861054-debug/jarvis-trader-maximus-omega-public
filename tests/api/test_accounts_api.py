@@ -14,7 +14,7 @@ from infrastructure.database.models import ScreenshotRecord, UserRecord
 from services.accounts.service import owned_tables
 from tests.support.server import PASSWORD, SHARE, Server, running_server, test_settings
 
-WRITE = {"X-Jarvis-Client": "web"}
+WRITE = {"X-Apex-Client": "web"}
 
 
 @pytest.fixture

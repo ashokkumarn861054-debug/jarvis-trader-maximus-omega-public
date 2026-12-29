@@ -1,11 +1,16 @@
 # Testing
 
 ```bash
-pytest                      # everything; PostgreSQL tests are skipped without a server
-JARVIS_TEST_POSTGRES_URL=postgresql+psycopg://postgres@127.0.0.1:5432/postgres JARVIS_REQUIRE_BROWSER=1 pytest
+python scripts/verify.py    # everything below with one command, in parallel; about two minutes on four cores
+pytest                      # all tests; PostgreSQL tests are skipped without a server
+APEX_TEST_POSTGRES_URL=postgresql+psycopg://postgres@127.0.0.1:5432/postgres APEX_REQUIRE_BROWSER=1 pytest
 pytest -m "not browser"     # without the browser test
 pytest --cov --cov-report=term-missing
 ```
+
+`verify.py` prints one line for each check and says "not run" for a check that this computer cannot do. It adds up the
+parallel parts and fails when they are not every test there is. `--static` leaves the tests out, and `--report FILE`
+writes the results as JSON. One part alone is `pytest --part 2/4`.
 
 No test needs a network, a key, or an account. Markets, clocks, and price sources are scripted, so results repeat.
 

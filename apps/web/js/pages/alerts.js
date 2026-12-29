@@ -19,7 +19,7 @@ export async function page(root, _params, ctx) {
     { title: "State", cell: (r) => (r.triggered ? chip(`Happened ${ago(r.triggered_at)}`, "good") : r.last_error ? chip("Cannot check", "warn") : chip("Watching", "fact")) },
     { title: "Last checked", cell: (r) => (r.last_checked_at ? ago(r.last_checked_at) : "Not yet") },
     { title: "", cell: (r) => (ctx.can("analyze") ? button("Delete", async () => { await api.remove(`/monitors/${r.rule_id}`); await showRules(); }, "small") : null) },
-  ], rows, { empty: "No alerts yet.", caption: "Alerts" }), { keep: true });
+  ], rows, { empty: "No alerts yet.", caption: "Alerts", cards: true }), { keep: true });
   const showInbox = () => load(inbox, () => api.get("/notifications?limit=100"), (rows) => rows.length ? h("ul", { class: "list" }, rows.map((n) => h("li", null, h("div", { class: "row" }, h("strong", null, n.title), n.is_read ? null : chip("New", "warn"), h("span", { class: "small muted" }, when(n.created_at))), h("p", { class: "small wrap" }, n.message)))) : h("p", { class: "empty" }, "No notifications."), { keep: true });
   put(root, pageHead("Alerts", "Alerts are checked in the background about once a minute, and each one fires once. Messages appear in this application only."),
     h("div", { class: "grid" },

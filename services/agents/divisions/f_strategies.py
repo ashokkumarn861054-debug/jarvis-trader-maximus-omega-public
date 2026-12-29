@@ -11,7 +11,7 @@ from pydantic import Field
 
 from core.contracts.market import FloatArray
 from core.contracts.vocabulary import EvidenceLabel, Timeframe
-from core.exceptions import InsufficientDataError, InvalidRequestError, JarvisError
+from core.exceptions import ApexError, InsufficientDataError, InvalidRequestError
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need, NeedsInput, NotApplicable
 from services.agents.tools import aligned_returns, counted, has_range, log_returns, number, percent
 from services.execution.costs import round_trip_cost_fraction
@@ -252,7 +252,7 @@ def scalping_strategy(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     if possible:
         try:
             test = _test(ctx, ("scalping_reversion",), Timeframe.M5)[1]
-        except JarvisError as exc:
+        except ApexError as exc:
             ctx.warn(exc.message)
     return AgentOutput(
         f"A round trip costs {percent(cost, 3)} and the usual one-hour move is {percent(moves[60], 3)}. Trades would "

@@ -1,5 +1,27 @@
 # Changelog
 
+## [5.0.0] - in progress
+
+### Changed
+- The application is now called **APEX-QUANTUM TRADING SYSTEM**. Settings begin with `APEX_`, the start file keeps its
+  folder in `.apex-quantum`, and the database file is `apex.db`. An existing `.jarvis-trader` folder, `jarvis.db`, and
+  settings that begin with `JARVIS_` are still found and used, so an account from before keeps working.
+- After the upgrade you sign in once more. In the Claude app, remove the old "jarvis-trader" connection and add the new
+  file from the Settings page. Docker volumes have new names; [OPERATIONS.md](docs/OPERATIONS.md) says how to keep the
+  old ones.
+- A new workstation design, dark by default and light on request: mission control, a world clock with the hours of
+  eight markets, a price tape, a market map, and a risk centre with dials.
+- Charts are drawn by a new engine: candles, hollow candles, bars, line, area, and Heikin Ashi; zoom, drag, and pinch;
+  21 indicators; trend lines, levels, boxes, Fibonacci levels, and a ruler that are kept; your trades on the chart.
+
+### Added
+- Chart workspace with one, two, or four charts whose crosshairs move together.
+- Portfolio page with the account's history, the split of the money, and results by instrument.
+- One search for instruments, pages, actions, and questions (Ctrl K).
+- "Size it by risk" in the order form works out the quantity from the price of this moment and your stop.
+- `GET /api/v1/markets/pulse` and `GET /api/v1/markets/sessions`.
+- `python scripts/verify.py` runs every check with one command.
+
 ## [4.4.0, rebuilt] - 2026-12-28
 
 The application was rebuilt after an audit of the earlier 4.4.0 code. The audit found that prices were produced by

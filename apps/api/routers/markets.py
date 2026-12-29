@@ -12,12 +12,14 @@ from pydantic import BaseModel, Field
 
 from apps.api.deps import Requires, get_container, identify_socket
 from core.contracts.vocabulary import Timeframe
-from core.exceptions import JarvisError, SecurityError
+from core.exceptions import ApexError, SecurityError
 from services.accounts.permissions import ANALYZE, READ, Principal
 from services.intelligence.technical import chart_lines, technical_snapshot
+from services.market_data.pulse import market_pulse
 from services.markets.categories import category_overview
 from services.markets.compliance import assess, effective_support
 from services.markets.instruments import MarketCategory, search_instruments
+from services.markets.sessions import world_sessions
 
 router = APIRouter(prefix="/api/v1", tags=["Markets"])
 
@@ -83,13 +85,25 @@ def quotes(request: Request, caller: Reader, symbols: Annotated[str, Query(max_l
     def one(symbol: str) -> dict[str, Any]:
         try:
             return market.get_quote(symbol).model_dump(mode="json")
-        except JarvisError as exc:
+        except ApexError as exc:
             return {"instrument": symbol.upper(), "error": exc.code, "detail": exc.message}
 
     if not wanted:
         return []
     with ThreadPoolExecutor(max_workers=min(8, len(wanted))) as pool:
         return list(pool.map(one, wanted))
+
+
+@router.get("/markets/pulse")
+def pulse(request: Request, caller: Reader, symbols: Annotated[str, Query(max_length=2_000)]) -> list[dict[str, Any]]:
+    """The day's change, a small price path, and the place in the year for up to 60 instruments."""
+    return market_pulse(get_container(request).market_data, symbols.split(",")[:60])
+
+
+@router.get("/markets/sessions")
+def sessions(request: Request, caller: Reader) -> dict[str, Any]:
+    """Which exchanges are open now, when they close or open next, and today's holidays."""
+    return world_sessions(get_container(request).clock())
 
 
 @router.get("/markets/ohlcv/{symbol}")
@@ -257,7 +271,7 @@ async def stream_prices(websocket: WebSocket, symbol: str) -> None:
     except SecurityError as exc:
         await websocket.send_json({"type": "error", "error": exc.code, "detail": exc.message})
         await websocket.close(code=4401)
-    except JarvisError as exc:
+    except ApexError as exc:
         await websocket.send_json({"type": "error", "error": exc.code, "detail": exc.message})
         await websocket.close(code=4400)
     except WebSocketDisconnect:

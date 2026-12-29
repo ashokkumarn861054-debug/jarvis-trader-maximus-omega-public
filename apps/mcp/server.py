@@ -23,7 +23,7 @@ from core.exceptions import ConfigurationError
 #: Agents and back-tests on a new installation first have to load years of prices.
 _TIMEOUT = httpx.Timeout(180.0, connect=5.0)
 
-_INSTRUCTIONS = """JARVIS TRADER is the person's own market research and paper-trading application.
+_INSTRUCTIONS = """APEX-QUANTUM is the person's own market research and paper-trading application.
 - State the source, the time, and the data class of a price. "simulated" prices are made up: always say so.
 - A null value, "no_data", or "missing" means unknown. Say that it is unknown and never fill it in.
 - Report the warnings, failed checks, and evidence against a view together with the view. Nothing here predicts
@@ -46,7 +46,7 @@ class Application:
 
     def __init__(self, url: str, api_key: str, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
         if not api_key.strip():
-            raise ConfigurationError("Set JARVIS_MCP_API_KEY to a key made on the Settings page of JARVIS TRADER.")
+            raise ConfigurationError("Set APEX_MCP_API_KEY to a key made on the Settings page of APEX-QUANTUM.")
         self._url = check_address(url)
         self._headers = {"X-API-Key": api_key.strip()}
         self._transport = transport
@@ -69,13 +69,13 @@ class Application:
             ) as client:
                 answer = await client.request(method, route, **content)
         except httpx.TimeoutException as exc:
-            raise ToolError("JARVIS TRADER did not answer in time. Try again, or ask for less.") from exc
+            raise ToolError("APEX-QUANTUM did not answer in time. Try again, or ask for less.") from exc
         except httpx.HTTPError as exc:
-            raise ToolError(f"JARVIS TRADER is not running at {self._url}. Ask the person to start it.") from exc
+            raise ToolError(f"APEX-QUANTUM is not running at {self._url}. Ask the person to start it.") from exc
         try:
             found = answer.json()
         except ValueError as exc:
-            raise ToolError(f"The program at {self._url} is not JARVIS TRADER.") from exc
+            raise ToolError(f"The program at {self._url} is not APEX-QUANTUM.") from exc
         if answer.is_success:
             return found
         detail = found.get("detail") if isinstance(found, dict) else None
@@ -98,7 +98,7 @@ def _agent(result: Mapping[str, Any], names: str) -> dict[str, Any]:
 
 def build_server(app: Application) -> MCPServer:
     """The tools. Long lists meant for charts are left out, because they fill a conversation without helping it."""
-    server = MCPServer("jarvis-trader", title="JARVIS TRADER", instructions=_INSTRUCTIONS, log_level="WARNING")
+    server = MCPServer("apex-quantum", title="APEX-QUANTUM", instructions=_INSTRUCTIONS, log_level="WARNING")
 
     @server.tool(title="Find an instrument", annotations=_READS)
     async def find_instruments(

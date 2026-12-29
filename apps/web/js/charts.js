@@ -2,8 +2,10 @@
 import { day, h, num, price, put, s, table } from "./ui.js";
 
 const finite = (v) => v !== null && v !== undefined && Number.isFinite(v);
+let shades = 0;
 
-function ticks(low, high, count) {
+/** Round steps between two values. */
+export function ticks(low, high, count) {
   const rough = (high - low || Math.abs(high) || 1) / count;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((v) => v >= rough * 0.999);
@@ -115,7 +117,17 @@ export function chart({ label, times, panels, timeFormat = day, columns = null }
           path += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
           pen = true;
         });
+        if (path && line.area && !path.slice(1).includes("M")) {
+          const id = `shade-${(shades += 1)}`;
+          const known = [...line.values.keys()].filter((i) => finite(line.values[i]));
+          svg.append(s("defs", null, s("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, s("stop", { offset: 0, style: { stopColor: color(line.color), stopOpacity: 0.34 } }), s("stop", { offset: 1, style: { stopColor: color(line.color), stopOpacity: 0 } }))));
+          svg.append(s("path", { d: `${path}L${x(known.at(-1)).toFixed(1)},${y0 + panel.height}L${x(known[0]).toFixed(1)},${y0 + panel.height}Z`, style: { fill: `url(#${id})` } }));
+        }
         if (path) svg.append(s("path", { d: path, style: { fill: "none", stroke: color(line.color), strokeWidth: 2, strokeLinejoin: "round", strokeDasharray: line.dash ? "5 4" : "none" } }));
+        if (path && line.area) {
+          const end = line.values.findLastIndex(finite);
+          svg.append(s("circle", { cx: x(end), cy: y(line.values[end]), r: 4, style: { fill: color(line.color), stroke: "var(--surface)", strokeWidth: 2 } }));
+        }
       }
       for (const reference of panel.references || []) {
         if (reference.value < low || reference.value > high) continue;
@@ -199,16 +211,6 @@ export function chart({ label, times, panels, timeFormat = day, columns = null }
   return figure;
 }
 
-/** Candles with optional overlays, a volume panel, and one indicator panel. */
-export function priceChart({ symbol, candles, overlays = [], bands = [], references = [], indicator = null, timeFormat = day, height = 320 }) {
-  const panels = [{ height, candles, lines: overlays, bands, references, format: price }];
-  if (candles.some((c) => c.volume > 0)) {
-    panels.push({ height: 60, title: "Volume", bars: { name: "Volume", values: candles.map((c) => c.volume), color: "series-1", opacity: 0.45 }, format: (v) => Number(v).toLocaleString("en-IN", { notation: "compact" }) });
-  }
-  if (indicator) panels.push(indicator);
-  return chart({ label: `${symbol} price chart`, times: candles.map((c) => c.timestamp), panels, timeFormat });
-}
-
 export function lineChart({ label, times, lines, format = (v) => num(v), height = 220, references = [], bands = [], timeFormat = day }) {
   return chart({ label, times, timeFormat, panels: [{ height, lines, bands, references, format }] });
 }
@@ -233,4 +235,111 @@ export function meter(label, used, limit, format) {
     h("div", { class: "row spread small" }, h("span", null, label), h("span", { class: "num" }, `${format(used)} of ${format(limit)}, ${words}`)),
     h("div", { class: `meter ${state}`, role: "meter", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": String(limit), "aria-valuenow": String(used) }, h("i", { style: { width: `${Math.min(100, Math.max(0, portion * 100))}%` } })),
   );
+}
+
+/** A small path of prices without axes, for tables and the price tape. Its colour says up or down, and so does its end. */
+export function spark(values, { width = 96, height = 28, area = true } = {}) {
+  const known = (values || []).filter(finite);
+  if (known.length < 2) return h("span", { class: "faint" }, "–");
+  const low = Math.min(...known);
+  const high = Math.max(...known);
+  const x = (i) => 1.5 + (i / (known.length - 1)) * (width - 5);
+  const y = (v) => 2.5 + (1 - (v - low) / (high - low || 1)) * (height - 5);
+  const path = known.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const tint = color(known.at(-1) >= known[0] ? "rise" : "fall");
+  const id = `shade-${(shades += 1)}`;
+  return s("svg", { width, height, viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true" },
+    area ? [s("defs", null, s("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, s("stop", { offset: 0, style: { stopColor: tint, stopOpacity: 0.3 } }), s("stop", { offset: 1, style: { stopColor: tint, stopOpacity: 0 } }))), s("path", { d: `${path}L${x(known.length - 1).toFixed(1)},${height}L1.5,${height}Z`, style: { fill: `url(#${id})` } })] : null,
+    s("path", { d: path, style: { fill: "none", stroke: tint, strokeWidth: 1.6, strokeLinejoin: "round" } }),
+    s("circle", { cx: x(known.length - 1), cy: y(known.at(-1)), r: 2, style: { fill: tint } }));
+}
+
+/** How much of a limit is used, as a dial. The word below it says the same without colour. */
+export function gauge(label, used, limit, format) {
+  const portion = limit > 0 && finite(used) ? Math.max(0, used / limit) : 0;
+  const state = portion >= 1 ? "bad" : portion >= 0.75 ? "warn" : "accent";
+  const words = !finite(used) ? "not known" : portion >= 1 ? "limit reached" : portion >= 0.75 ? "close to the limit" : "within the limit";
+  const [cx, cy, r] = [60, 58, 46];
+  const at = (part, radius) => { const a = Math.PI * (0.8 + 1.4 * part); return [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius]; };
+  const arc = (from, to) => { const [x1, y1] = at(from, r); const [x2, y2] = at(to, r); return `M${x1.toFixed(2)},${y1.toFixed(2)}A${r},${r} 0 ${1.4 * (to - from) > 1 ? 1 : 0} 1 ${x2.toFixed(2)},${y2.toFixed(2)}`; };
+  const marks = Array.from({ length: 21 }, (_, i) => { const [x1, y1] = at(i / 20, r + 7); const [x2, y2] = at(i / 20, r + (i % 5 ? 9.5 : 12)); return s("line", { x1, y1, x2, y2, style: { stroke: i / 20 >= 0.75 ? "var(--warn)" : "var(--axis)", strokeWidth: 1.2 } }); });
+  return h("div", { class: "gauge", role: "meter", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": String(limit), "aria-valuenow": String(finite(used) ? used : 0), "aria-valuetext": `${format(used)} of ${format(limit)}, ${words}` },
+    s("svg", { viewBox: "0 0 120 98", "aria-hidden": "true" }, marks,
+      s("path", { d: arc(0, 1), style: { fill: "none", stroke: "var(--surface-3)", strokeWidth: 8, strokeLinecap: "round" } }),
+      portion > 0 ? s("path", { d: arc(0, Math.max(0.004, Math.min(1, portion))), style: { fill: "none", stroke: color(state), strokeWidth: 8, strokeLinecap: "round" } }) : null,
+      s("text", { x: cx, y: cy + 6, "text-anchor": "middle", style: { fill: "var(--ink)", font: "600 19px var(--display)" } }, format(used))),
+    h("div", { class: "small" }, label), h("div", { class: "small faint" }, `limit ${format(limit)}`),
+    portion >= 0.75 ? h("div", { class: `small ${portion >= 1 ? "down" : ""}` }, words) : null);
+}
+
+/** Rectangles whose areas follow the weights, as close to squares as they get (Bruls, Huizing, van Wijk). */
+export function squarify(weights, width, height) {
+  const total = weights.reduce((a, b) => a + b, 0) || 1;
+  const areas = weights.map((v) => (v / total) * width * height);
+  const out = [];
+  let [x, y, w, d] = [0, 0, width, height];
+  let i = 0;
+  while (i < areas.length) {
+    const side = Math.min(w, d);
+    let row = [areas[i]];
+    let sum = areas[i];
+    const worst = (list, all) => Math.max(...list.map((a) => Math.max((side * side * a) / (all * all), (all * all) / (side * side * a))));
+    while (i + row.length < areas.length && worst([...row, areas[i + row.length]], sum + areas[i + row.length]) <= worst(row, sum)) { sum += areas[i + row.length]; row = [...row, areas[i + row.length]]; }
+    const thick = sum / side;
+    let along = 0;
+    for (const a of row) {
+      const long = a / thick;
+      out.push(w >= d ? [x, y + along, thick, long] : [x + along, y, long, thick]);
+      along += long;
+    }
+    if (w >= d) { x += thick; w -= thick; } else { y += thick; d -= thick; }
+    i += row.length;
+  }
+  return out;
+}
+
+const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
+const [FALL, FLAT, RISE] = [[168, 34, 54], [52, 68, 94], [10, 122, 75]];
+/** Red for a fall, grey-blue for no change, green for a rise. White text stays readable on each. */
+export const changeColor = (value, most) => { const t = Math.max(-1, Math.min(1, value / most)); return t < 0 ? mix(FLAT, FALL, -t) : mix(FLAT, RISE, t); };
+
+/** A map of tiles: the area is the weight, the colour is the change, and each tile says its change as a number. */
+export function heatmap(items, { height = 260, most = 3, label = "Changes of the day" } = {}) {
+  if (!items.length) return h("p", { class: "empty" }, "No changes to show yet.");
+  const box = h("div", { class: "tiles", role: "group", "aria-label": label, style: { height: `${height}px` } });
+  let last = 0;
+  const draw = () => {
+    const width = box.clientWidth;
+    if (!width || Math.abs(width - last) < 2) return;
+    last = width;
+    const sorted = [...items].sort((a, b) => b.weight - a.weight);
+    const places = squarify(sorted.map((i) => i.weight), width, height);
+    put(box, sorted.map((item, i) => {
+      const [x, y, w, d] = places[i];
+      const text = Math.max(10, Math.min(21, Math.sqrt(w * d) / 6.500));
+      const change = `${item.change > 0 ? "+" : item.change < 0 ? "−" : ""}${num(Math.abs(item.change), 2)}%`;
+      return h("a", { href: item.href, title: `${item.title || item.name}: ${change}`, "aria-label": `${item.title || item.name}: ${change}`, style: { left: `${x + 1}px`, top: `${y + 1}px`, width: `${Math.max(0, w - 2)}px`, height: `${Math.max(0, d - 2)}px`, background: changeColor(item.change, most) } },
+        w > 34 && d > 20 ? h("b", { style: { fontSize: `${text}px` } }, item.name) : null, w > 44 && d > 40 ? h("span", { style: { fontSize: `${Math.max(10, text * 0.72)}px` } }, change) : null);
+    }));
+  };
+  new ResizeObserver(draw).observe(box);
+  return h("div", null, box, h("div", { class: "scale", "aria-hidden": "true" }, `−${most}% and less`, h("i", { style: { background: `linear-gradient(90deg, ${changeColor(-most, most)}, ${changeColor(0, most)}, ${changeColor(most, most)})` } }), `+${most}% and more`));
+}
+
+/** One day of the world's exchanges: when each is open, with a mark for now. */
+export function dayBand({ now, venues }) {
+  const at = new Date(now).getTime();
+  const from = at - 6 * 3600e3;
+  const wide = 24 * 3600e3;
+  const clock = (value, zone) => new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: zone });
+  const until = (value) => { const m = Math.max(0, Math.round((new Date(value).getTime() - at) / 60000)); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${Math.round(m / 1440)} days`; };
+  const mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return h("div", { class: "band" }, venues.map((v) => {
+    const parts = v.never_closes ? [[from, from + wide]] : v.sessions.map((x) => [new Date(x.open).getTime(), new Date(x.close).getTime()]).filter(([a, b]) => b > from && a < from + wide);
+    const text = v.never_closes ? "Always open" : v.is_open ? `Closes in ${until(v.closes_at)}` : v.next_open ? `Opens in ${until(v.next_open)}` : "Closed";
+    const title = `${v.name}: ${v.is_open ? "open" : "closed"}${v.holiday_today ? `, holiday today (${v.holiday_today})` : ""}. ${parts.map(([a, b]) => `${clock(a, mine)} to ${clock(b, mine)} on your clock`).join(", ")}`;
+    return [h("span", { class: "city", title }, h("span", { class: `lamp ${v.is_open ? "on" : ""}` }), v.city),
+      h("span", { class: "lane", title, "aria-hidden": "true" }, parts.map(([a, b]) => h("i", { class: a <= at && b > at ? "on" : "", style: { left: `${Math.max(0, ((a - from) / wide) * 100)}%`, right: `${Math.max(0, 100 - ((b - from) / wide) * 100)}%` } })), h("u", { style: { left: "25%" } })),
+      h("span", { class: "state" }, v.holiday_today && !v.is_open ? "Holiday" : text)];
+  }));
 }

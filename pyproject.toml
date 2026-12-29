@@ -3,9 +3,9 @@ requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "jarvis-trader-maximus-omega"
-version = "4.4.0"
-description = "JARVIS TRADER, Maximus Omega 4.4: market research and paper trading with an independent risk layer"
+name = "apex-quantum-trading-system"
+version = "5.0.0"
+description = "APEX-QUANTUM TRADING SYSTEM: market research and paper trading with an independent risk layer"
 readme = "README.md"
 requires-python = ">=3.11"
 # The versions that were tested are in requirements.txt, which is made from this file (see docs/DEVELOPMENT.md).
@@ -62,9 +62,10 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q --strict-markers"
 markers = [
-    "postgres: needs a PostgreSQL server, given by JARVIS_TEST_POSTGRES_URL",
+    "postgres: needs a PostgreSQL server, given by APEX_TEST_POSTGRES_URL",
     "browser: needs a Chromium browser and Node.js with Playwright",
     "live: talks to a real external service; never runs unless asked for by name",
+    "divisible: its cases may run in different processes; see tests/conftest.py",
 ]
 filterwarnings = [
     "ignore::DeprecationWarning:starlette.*",

@@ -1,22 +1,22 @@
 # Run from this folder:  docker compose up --build
 # Put the three secrets in a .env file next to this one (it is ignored by git):
-#   JARVIS_SECRET_KEY=        python -c "import secrets; print(secrets.token_hex(32))"
-#   JARVIS_ENCRYPTION_KEY_B64=  python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
+#   APEX_SECRET_KEY=        python -c "import secrets; print(secrets.token_hex(32))"
+#   APEX_ENCRYPTION_KEY_B64=  python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
 #   POSTGRES_PASSWORD=        any long random text
 x-app: &app
   build:
     context: ../..
     dockerfile: infrastructure/docker/Dockerfile
   environment: &env
-    JARVIS_ENV: production
-    JARVIS_DATABASE_URL: postgresql+psycopg://jarvis:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/jarvis
-    JARVIS_SECRET_KEY: ${JARVIS_SECRET_KEY:?set JARVIS_SECRET_KEY}
-    JARVIS_ENCRYPTION_KEY_B64: ${JARVIS_ENCRYPTION_KEY_B64:?set JARVIS_ENCRYPTION_KEY_B64}
-    JARVIS_UPSTOX_PRIVATE_USE_ACK: ${JARVIS_UPSTOX_PRIVATE_USE_ACK:-false}
-    JARVIS_ANTHROPIC_API_KEY: ${JARVIS_ANTHROPIC_API_KEY:-}
-    JARVIS_AI_PRIMARY_PROVIDER: ${JARVIS_AI_PRIMARY_PROVIDER:-deterministic_local}
+    APEX_ENV: production
+    APEX_DATABASE_URL: postgresql+psycopg://apex:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/apex
+    APEX_SECRET_KEY: ${APEX_SECRET_KEY:?set APEX_SECRET_KEY}
+    APEX_ENCRYPTION_KEY_B64: ${APEX_ENCRYPTION_KEY_B64:?set APEX_ENCRYPTION_KEY_B64}
+    APEX_UPSTOX_PRIVATE_USE_ACK: ${APEX_UPSTOX_PRIVATE_USE_ACK:-false}
+    APEX_ANTHROPIC_API_KEY: ${APEX_ANTHROPIC_API_KEY:-}
+    APEX_AI_PRIMARY_PROVIDER: ${APEX_AI_PRIMARY_PROVIDER:-deterministic_local}
   volumes:
-    - jarvis_data:/app/data
+    - apex_data:/app/data
   depends_on:
     postgres:
       condition: service_healthy
@@ -30,7 +30,7 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       <<: *env
-      JARVIS_WORKER_ENABLED: "false"
+      APEX_WORKER_ENABLED: "false"
 
   worker:
     <<: *app
@@ -44,18 +44,18 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: jarvis
+      POSTGRES_USER: apex
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_DB: jarvis
+      POSTGRES_DB: apex
     volumes:
-      - jarvis_pgdata:/var/lib/postgresql/data
+      - apex_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U jarvis"]
+      test: ["CMD-SHELL", "pg_isready -U apex"]
       interval: 5s
       timeout: 5s
       retries: 10
     restart: unless-stopped
 
 volumes:
-  jarvis_pgdata:
-  jarvis_data:
+  apex_pgdata:
+  apex_data:

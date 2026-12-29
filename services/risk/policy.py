@@ -76,17 +76,17 @@ class RiskPolicy:
 
     @classmethod
     def from_json(cls, raw: str) -> RiskPolicy:
-        """Operator overrides from ``JARVIS_RISK_POLICY``, for example ``{"max_open_positions": 5}``."""
+        """Operator overrides from ``APEX_RISK_POLICY``, for example ``{"max_open_positions": 5}``."""
         try:
             data = json.loads(raw)
         except ValueError as exc:
-            raise ConfigurationError("JARVIS_RISK_POLICY must be a JSON object.") from exc
+            raise ConfigurationError("APEX_RISK_POLICY must be a JSON object.") from exc
         if not isinstance(data, dict):
-            raise ConfigurationError("JARVIS_RISK_POLICY must be a JSON object.")
+            raise ConfigurationError("APEX_RISK_POLICY must be a JSON object.")
         try:
             return replace(cls(), **validate_limits(data))  # type: ignore[arg-type]
         except InvalidRequestError as exc:
-            raise ConfigurationError(f"JARVIS_RISK_POLICY: {exc.message}") from exc
+            raise ConfigurationError(f"APEX_RISK_POLICY: {exc.message}") from exc
 
 
 _LARGER_IS_STRICTER = frozenset({"duplicate_window_seconds"})

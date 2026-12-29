@@ -20,7 +20,7 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 |---|---|---|---|
 | GET | `/health` | public | Whether the application works. Public, quick, and without details an attacker could use. |
 | GET | `/ready` | public | For load balancers: 200 when requests can be served, 503 when they cannot. |
-| GET | `/metrics` | public | Prometheus metrics. Needs ``JARVIS_METRICS_TOKEN`` as a bearer token outside development. |
+| GET | `/metrics` | public | Prometheus metrics. Needs ``APEX_METRICS_TOKEN`` as a bearer token outside development. |
 | GET | `/system/status` | read | The state of each part of the application, for the system page. |
 | GET | `/providers` | read | Every outside service, with its real state. "Connected" means a call worked within the last hour. |
 | GET | `/providers/diagnostics` | read | Price sources and the paper broker in one list, each with its state. |
@@ -62,6 +62,8 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | GET | `/markets/instruments/{symbol}` | read | How an instrument trades, whether its market is open, the rules for your country, and stored history. |
 | GET | `/markets/quote/{symbol}` | read | The best available price with its source and age, or an error that says why there is none. |
 | GET | `/markets/quotes` | read | Several prices at once. An instrument without a price has an ``error`` instead. |
+| GET | `/markets/pulse` | read | The day's change, a small price path, and the place in the year for up to 60 instruments. |
+| GET | `/markets/sessions` | read | Which exchanges are open now, when they close or open next, and today's holidays. |
 | GET | `/markets/ohlcv/{symbol}` | read | Completed bars, oldest first, with where they came from. The unfinished bar is separate. |
 | GET | `/markets/orderbook/{symbol}` | read | Real exchange depth. Only some sources have it, and it is never estimated from prices. |
 | GET | `/markets/trades/{symbol}` | read | Recent public trades reported by the exchange. |

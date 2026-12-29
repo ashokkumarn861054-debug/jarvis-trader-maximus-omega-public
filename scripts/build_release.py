@@ -2,7 +2,7 @@
 
     python scripts/build_release.py OUT_DIR FILE...
 
-Set ``JARVIS_RELEASE_KEY`` to the path of your private key (PEM) to sign with it. Without it a new key is made for
+Set ``APEX_RELEASE_KEY`` to the path of your private key (PEM) to sign with it. Without it a new key is made for
 this run only. A signature from such a key detects damage, but not tampering: anyone can replace the files, the
 checksums, the signature, and the public key together.
 """
@@ -35,13 +35,13 @@ def main(argv: list[str]) -> int:
     text = "".join(f"{sha256_file(path)}  {path.name}\n" for path in files)
     (out_dir / "SHA256SUMS.txt").write_text(text, encoding="utf-8", newline="\n")
 
-    key_path = os.environ.get("JARVIS_RELEASE_KEY", "").strip()
+    key_path = os.environ.get("APEX_RELEASE_KEY", "").strip()
     if key_path:
         private = Path(key_path).read_bytes()
         public = _public_from(private)
     else:
         private, public = generate_ed25519_keypair()
-        print("No JARVIS_RELEASE_KEY: signed with a one-off key, which does not prove who made these files.")
+        print("No APEX_RELEASE_KEY: signed with a one-off key, which does not prove who made these files.")
     signature = sign_ed25519(text.encode("utf-8"), private)
     if not verify_ed25519(text.encode("utf-8"), signature, public):
         print("The signature does not verify.", file=sys.stderr)

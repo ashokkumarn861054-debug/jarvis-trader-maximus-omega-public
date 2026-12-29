@@ -188,7 +188,7 @@ async def claude_connection(request: Request, caller: Owner) -> Response:
     here = request.url
     if not (is_this_computer(here.hostname or "") and is_this_computer(caller_address(request))):
         # It names folders of this computer, so elsewhere it would neither work nor be anyone's business.
-        raise InvalidRequestError("Open this page on the computer where JARVIS TRADER runs, and get the file there.")
+        raise InvalidRequestError("Open this page on the computer where APEX-QUANTUM runs, and get the file there.")
     try:
         from apps.mcp.server import Application, build_server
     except ImportError as exc:
@@ -199,7 +199,7 @@ async def claude_connection(request: Request, caller: Owner) -> Response:
     return Response(
         build_bundle(details),
         media_type="application/octet-stream",
-        headers={"Content-Disposition": 'attachment; filename="jarvis-trader.mcpb"'},
+        headers={"Content-Disposition": 'attachment; filename="apex-quantum.mcpb"'},
     )
 
 

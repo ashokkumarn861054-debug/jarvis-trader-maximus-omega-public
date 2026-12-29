@@ -43,7 +43,7 @@ def render_annotated_chart(bgr: np.ndarray, elements: VisualChartElements) -> by
         cv2.rectangle(canvas, (tx1, ty1), (tx2, ty2 - 1), (148, 163, 184), 1)
 
     badge = (
-        f"JARVIS VISION | H-Lines:{elements.detected_horizontal_lines} "
+        f"APEX VISION | H-Lines:{elements.detected_horizontal_lines} "
         f"Trendlines:{elements.detected_trendlines} | VISUAL ESTIMATE ONLY"
     )
     cv2.rectangle(canvas, (0, 0), (canvas.shape[1], 26), (15, 23, 42), -1)

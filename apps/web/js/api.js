@@ -17,7 +17,7 @@ export function onSignedOut(callback) {
 
 async function call(method, path, { json, form, signal, raw = false } = {}) {
   // The server refuses changes without this header, because another site cannot add it.
-  const headers = { "X-Jarvis-Client": "web" };
+  const headers = { "X-Apex-Client": "web" };
   let body;
   if (json !== undefined) {
     headers["Content-Type"] = "application/json";

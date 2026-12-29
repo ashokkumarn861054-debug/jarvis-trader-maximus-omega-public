@@ -24,7 +24,7 @@ def check_address(url: str) -> str:
     parts = urlsplit(url)
     host = parts.hostname or ""
     if parts.scheme not in ("http", "https") or not host or parts.username or parts.query or parts.fragment:
-        raise ConfigurationError("JARVIS_MCP_URL must be an address such as http://127.0.0.1:8000.")
+        raise ConfigurationError("APEX_MCP_URL must be an address such as http://127.0.0.1:8000.")
     if parts.scheme == "http" and not is_this_computer(host):
-        raise ConfigurationError("JARVIS_MCP_URL must begin with https:// unless the application is on this computer.")
+        raise ConfigurationError("APEX_MCP_URL must begin with https:// unless the application is on this computer.")
     return url.rstrip("/")

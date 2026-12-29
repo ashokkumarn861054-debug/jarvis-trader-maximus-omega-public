@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from core.exceptions import (
+    ApexError,
     BudgetExceededError,
     ConfigurationError,
     ConflictError,
@@ -16,7 +17,6 @@ from core.exceptions import (
     ImageValidationError,
     InsufficientDataError,
     InvalidRequestError,
-    JarvisError,
     LiveTradingDisabledError,
     NoMarketDataError,
     NotFoundError,
@@ -32,7 +32,7 @@ from core.observability import get_logger
 log = get_logger(__name__)
 
 #: Checked in order, so subclasses come before their parents.
-_STATUS: tuple[tuple[type[JarvisError], int], ...] = (
+_STATUS: tuple[tuple[type[ApexError], int], ...] = (
     (LiveTradingDisabledError, 403),
     (PermissionDeniedError, 403),
     (RateLimitExceededError, 429),
@@ -60,13 +60,13 @@ _CODE_STATUS = {
 }
 
 
-def status_for(exc: JarvisError) -> int:
+def status_for(exc: ApexError) -> int:
     if exc.code in _CODE_STATUS:
         return _CODE_STATUS[exc.code]
     return next((status for kind, status in _STATUS if isinstance(exc, kind)), 400)
 
 
-def error_body(exc: JarvisError) -> dict[str, Any]:
+def error_body(exc: ApexError) -> dict[str, Any]:
     body: dict[str, Any] = {"error": exc.code, "detail": exc.message}
     if isinstance(exc, RiskRejectionError):
         body["reasons"] = exc.reasons
@@ -77,8 +77,8 @@ def error_body(exc: JarvisError) -> dict[str, Any]:
 
 
 def install_error_handlers(app: FastAPI) -> None:
-    @app.exception_handler(JarvisError)
-    async def _domain(_request: Request, exc: JarvisError) -> JSONResponse:
+    @app.exception_handler(ApexError)
+    async def _domain(_request: Request, exc: ApexError) -> JSONResponse:
         status = status_for(exc)
         headers: dict[str, str] = {}
         if isinstance(exc, RateLimitExceededError):

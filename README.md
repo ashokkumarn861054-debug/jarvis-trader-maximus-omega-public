@@ -1,8 +1,8 @@
-# JARVIS TRADER — Maximus Omega 4.4.0
+# APEX-QUANTUM TRADING SYSTEM 5.0.0
 
 Market research and paper trading that you run on your own computer. It shows prices with their source and age, runs
 130 analysis agents, back-tests strategies with charges and spread included, and keeps a paper account behind an
-independent risk layer.
+independent risk layer. It was called JARVIS TRADER before version 5; JARVIS is still the name of its assistant.
 
 **It cannot trade real money**, and nothing in it can predict prices. What it shows is research, not financial advice.
 
@@ -19,7 +19,7 @@ python -m apps.api                                 # then open http://127.0.0.1:
 ```
 
 Register (the first account is the administrator). Indian shares and indices need a yes to that question, or
-`JARVIS_UPSTOX_PRIVATE_USE_ACK=true` in a file called `.env`: it confirms you hold an Upstox account and use its prices
+`APEX_UPSTOX_PRIVATE_USE_ACK=true` in a file called `.env`: it confirms you hold an Upstox account and use its prices
 only for yourself. More in [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
 With the server running, `python examples/first_analysis.py --email you@example.com` asks the assistant about
@@ -49,7 +49,7 @@ RELIANCE and previews a paper order from the command line.
 | Indian shares | An Upstox account, and the confirmation above |
 | Crypto, and one currency rate a day | Nothing |
 | US shares, and currencies during the day | A free Twelve Data or Alpha Vantage key |
-| AI-written answers | An API key from Anthropic (`JARVIS_ANTHROPIC_API_KEY`), OpenAI, or Google, or a local Ollama |
+| AI-written answers | An API key from Anthropic (`APEX_ANTHROPIC_API_KEY`), OpenAI, or Google, or a local Ollama |
 | Real-money trading | Not available in this version |
 
 ## How far it is verified

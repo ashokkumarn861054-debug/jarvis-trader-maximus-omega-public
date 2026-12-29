@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from apps.api.middleware import CONTENT_SECURITY_POLICY, client_address, parse_networks
-from core.exceptions import JarvisError
+from core.exceptions import ApexError
 from infrastructure.database.models import AuditLogRecord
 from services.jobs.leases import JobLeases
 from services.jobs.worker import BackgroundWorker, Job
@@ -200,7 +200,7 @@ def test_two_workers_never_run_the_same_job_at_once() -> None:
 
 def test_one_failing_job_does_not_stop_the_others() -> None:
     def broken() -> str:
-        raise JarvisError("a source is down")
+        raise ApexError("a source is down")
 
     def buggy() -> str:
         raise ValueError("a bug")

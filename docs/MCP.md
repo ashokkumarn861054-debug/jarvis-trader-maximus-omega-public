@@ -8,15 +8,15 @@ What the tools return, including your paper account, is sent to the AI app's pro
 
 ## Set it up with the Claude app
 
-On the computer where JARVIS TRADER runs, open its **Settings** page and find "Use it from the Claude app".
+On the computer where APEX-QUANTUM runs, open its **Settings** page and find "Use it from the Claude app".
 
-1. Choose **Get the connection file**. It is called `jarvis-trader.mcpb`.
+1. Choose **Get the connection file**. It is called `apex-quantum.mcpb`.
 2. Choose **Create its key** and copy the key. It can read and run analyses, and it cannot trade.
 3. Double-click the file. Claude opens, shows what it will install, and asks for the key. It keeps the key in the
    password store of the computer.
 
 If a double-click does nothing, open Claude's settings, then Extensions, Advanced settings, and Install Extension, and
-choose the file. JARVIS TRADER must be running while you use it. If you move its folder or
+choose the file. APEX-QUANTUM must be running while you use it. If you move its folder or
 start a newer version from another one, get the file again.
 
 ## Set it up with another AI app
@@ -24,7 +24,7 @@ start a newer version from another one, get the file again.
 Print the settings and paste them into the app's own MCP configuration, with a key from the Settings page:
 
 ```powershell
-& "$HOME\.jarvis-trader\venv\Scripts\python.exe" -m apps.mcp --config
+& "$HOME\.apex-quantum\venv\Scripts\python.exe" -m apps.mcp --config
 ```
 
 On macOS and Linux: `.venv/bin/python -m apps.mcp --config`
@@ -53,8 +53,8 @@ On macOS and Linux: `.venv/bin/python -m apps.mcp --config`
 
 | Name | Default | Meaning |
 |---|---|---|
-| `JARVIS_MCP_API_KEY` | none | The key from the Settings page |
-| `JARVIS_MCP_URL` | `http://127.0.0.1:8000` | Where JARVIS TRADER runs |
+| `APEX_MCP_API_KEY` | none | The key from the Settings page |
+| `APEX_MCP_URL` | `http://127.0.0.1:8000` | Where APEX-QUANTUM runs |
 
 It was tested with the official MCP client on real prices, and the connection file with the official MCP Bundle tool. It
 has not been tried inside the Claude app itself.

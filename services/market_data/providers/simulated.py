@@ -1,6 +1,6 @@
 """A made-up price path for development and demonstrations.
 
-Off unless ``JARVIS_SIMULATION_ENABLED`` is true, and refused in production. Every value it produces is
+Off unless ``APEX_SIMULATION_ENABLED`` is true, and refused in production. Every value it produces is
 labelled ``simulated`` and the decision engine never issues a buy or sell from it.
 
 The path is a fixed function of the symbol and the clock, so a quote always agrees with the bar that contains

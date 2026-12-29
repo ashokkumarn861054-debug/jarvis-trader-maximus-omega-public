@@ -112,7 +112,7 @@ class TwelveDataProvider(MarketDataProvider):
         return bool(self._api_key)
 
     def not_configured_reason(self) -> str:
-        return "Set JARVIS_TWELVE_DATA_API_KEY to use Twelve Data."
+        return "Set APEX_TWELVE_DATA_API_KEY to use Twelve Data."
 
     def latency_ms(self) -> float | None:
         return self.http.last_latency_ms
@@ -199,7 +199,7 @@ class AlphaVantageProvider(MarketDataProvider):
         return bool(self._api_key)
 
     def not_configured_reason(self) -> str:
-        return "Set JARVIS_ALPHA_VANTAGE_API_KEY to use Alpha Vantage."
+        return "Set APEX_ALPHA_VANTAGE_API_KEY to use Alpha Vantage."
 
     def latency_ms(self) -> float | None:
         return self.http.last_latency_ms

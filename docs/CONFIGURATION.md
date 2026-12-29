@@ -1,15 +1,18 @@
 # Configuration
 
-Everything is set with environment variables, all starting with `JARVIS_`. On your own computer none is required.
+Everything is set with environment variables, all starting with `APEX_`. On your own computer none is required.
 
 Put lines of `NAME=value` in a file called `.env`. The application uses the first of these that exists: the file named
-in `JARVIS_ENV_FILE`, `.env` in the folder you start from, or `.jarvis-trader/.env` in your user folder, which the start
+in `APEX_ENV_FILE`, `.env` in the folder you start from, or `.apex-quantum/.env` in your user folder, which the start
 file makes. A variable that is already set in the environment wins over the file. `.env` is ignored by git.
 [`.env.example`](../.env.example) is a starting point.
 
+Before version 5 the names began with `JARVIS_`. Those are still understood: `JARVIS_X` counts as `APEX_X` unless both
+are set, and then the new name wins.
+
 ## Environments
 
-`JARVIS_ENV` is `development` (the default), `test`, `staging`, or `production`.
+`APEX_ENV` is `development` (the default), `test`, `staging`, or `production`.
 
 - In development, missing secrets are generated once and kept in `data/keys`, so a restart keeps you signed in.
 - In staging and production the server refuses to start without real secrets, keeps registration closed, writes JSON
@@ -20,41 +23,41 @@ file makes. A variable that is already set in the environment wins over the file
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_SECRET_KEY` | generated in development | Signs sessions. At least 32 random characters. `python -c "import secrets; print(secrets.token_hex(32))"` |
-| `JARVIS_ENCRYPTION_KEY_B64` | generated in development | Encrypts stored screenshots (AES-256-GCM): 32 random bytes in base64. `python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"` Keep a copy: without it, stored pictures cannot be read. |
+| `APEX_SECRET_KEY` | generated in development | Signs sessions. At least 32 random characters. `python -c "import secrets; print(secrets.token_hex(32))"` |
+| `APEX_ENCRYPTION_KEY_B64` | generated in development | Encrypts stored screenshots (AES-256-GCM): 32 random bytes in base64. `python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"` Keep a copy: without it, stored pictures cannot be read. |
 
 ## Server
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_HOST` | `127.0.0.1` | Address to listen on. `0.0.0.0` opens the server to the network. At home, see [INSTALLATION.md](INSTALLATION.md#open-it-on-your-phone); anywhere else, put HTTPS in front first. |
-| `JARVIS_PORT` | `8000` | Port. In the container image, `PORT` (set by some hosts) wins. |
-| `JARVIS_APP_NAME` | JARVIS TRADER — MAXIMUS OMEGA 4.4 | Name shown in the interface and the API documentation. |
-| `JARVIS_CORS_ORIGINS` | `http://localhost:3000,http://localhost:8000` | Other web addresses allowed to call the API from a browser. `*` is refused in staging and production. |
-| `JARVIS_ALLOWED_HOSTS` | any | Host names the server answers to. |
-| `JARVIS_TRUSTED_PROXIES` | none | Addresses or networks of reverse proxies whose `X-Forwarded-For` header is believed. |
+| `APEX_HOST` | `127.0.0.1` | Address to listen on. `0.0.0.0` opens the server to the network. At home, see [INSTALLATION.md](INSTALLATION.md#open-it-on-your-phone); anywhere else, put HTTPS in front first. |
+| `APEX_PORT` | `8000` | Port. In the container image, `PORT` (set by some hosts) wins. |
+| `APEX_APP_NAME` | APEX-QUANTUM TRADING SYSTEM | Name shown in the interface and the API documentation. |
+| `APEX_CORS_ORIGINS` | `http://localhost:3000,http://localhost:8000` | Other web addresses allowed to call the API from a browser. `*` is refused in staging and production. |
+| `APEX_ALLOWED_HOSTS` | any | Host names the server answers to. |
+| `APEX_TRUSTED_PROXIES` | none | Addresses or networks of reverse proxies whose `X-Forwarded-For` header is believed. |
 
 ## Accounts and limits
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_REGISTRATION_OPEN` | yes in development, no otherwise | Whether people can register themselves. The first account on a server is its administrator. With registration closed, create accounts with `python -m scripts.manage_users create EMAIL`. |
-| `JARVIS_SESSION_TTL_MINUTES` | `480` | How long a sign-in lasts. |
-| `JARVIS_RATE_LIMIT_PER_MINUTE` | `120` | Requests one caller may make each minute, per server process. |
-| `JARVIS_LOGIN_MAX_FAILURES` | `5` | Wrong passwords before sign-in is locked. |
-| `JARVIS_LOGIN_LOCKOUT_SECONDS` | `900` | How long it stays locked. |
-| `JARVIS_MAX_UPLOAD_BYTES` | 10 MB | Largest upload (at most 25 MB). |
-| `JARVIS_MAX_IMAGE_PIXELS` | 40,000,000 | Largest picture, in pixels. |
-| `JARVIS_DATA_RETENTION_DAYS` | `90` | Screenshots, agent runs, AI usage rows, and read notifications are deleted after this many days. |
+| `APEX_REGISTRATION_OPEN` | yes in development, no otherwise | Whether people can register themselves. The first account on a server is its administrator. With registration closed, create accounts with `python -m scripts.manage_users create EMAIL`. |
+| `APEX_SESSION_TTL_MINUTES` | `480` | How long a sign-in lasts. |
+| `APEX_RATE_LIMIT_PER_MINUTE` | `120` | Requests one caller may make each minute, per server process. |
+| `APEX_LOGIN_MAX_FAILURES` | `5` | Wrong passwords before sign-in is locked. |
+| `APEX_LOGIN_LOCKOUT_SECONDS` | `900` | How long it stays locked. |
+| `APEX_MAX_UPLOAD_BYTES` | 10 MB | Largest upload (at most 25 MB). |
+| `APEX_MAX_IMAGE_PIXELS` | 40,000,000 | Largest picture, in pixels. |
+| `APEX_DATA_RETENTION_DAYS` | `90` | Screenshots, agent runs, AI usage rows, and read notifications are deleted after this many days. |
 
 ## Database and storage
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_DATA_DIR` | `./data` | Folder for the SQLite database, generated keys, and uploads. The start file sets it to `.jarvis-trader/data` in your user folder. |
-| `JARVIS_DATABASE_URL` | SQLite in the data folder | For PostgreSQL: `postgresql://user:password@host:5432/jarvis` (`postgres://` also works). |
-| `JARVIS_STORAGE_DIR` | `<data dir>/uploads` | Encrypted screenshots. |
-| `JARVIS_AUTO_CREATE_SCHEMA` | yes in development, no otherwise | Create or upgrade tables at start. |
+| `APEX_DATA_DIR` | `./data` | Folder for the SQLite database, generated keys, and uploads. The start file sets it to `.apex-quantum/data` in your user folder. |
+| `APEX_DATABASE_URL` | SQLite in the data folder | For PostgreSQL: `postgresql://user:password@host:5432/apex` (`postgres://` also works). |
+| `APEX_STORAGE_DIR` | `<data dir>/uploads` | Encrypted screenshots. |
+| `APEX_AUTO_CREATE_SCHEMA` | yes in development, no otherwise | Create or upgrade tables at start. |
 
 ## Prices
 
@@ -62,14 +65,14 @@ See [MARKETS.md](MARKETS.md) for what each source covers and its terms.
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_UPSTOX_PRIVATE_USE_ACK` | `false` | `true` confirms you hold an Upstox account and use its prices for yourself only. Indian shares and indices need it. Registration then closes after the first account. |
-| `JARVIS_TWELVE_DATA_API_KEY` | none | Twelve Data key. |
-| `JARVIS_ALPHA_VANTAGE_API_KEY` | none | Alpha Vantage key. |
-| `JARVIS_MARKET_DATA_PROVIDERS` | `stored,upstox,binance,kraken,coinbase,twelve_data,alpha_vantage,ecb` | Sources, in the order they are tried. |
-| `JARVIS_MARKET_DATA_PROVIDER` | `auto` | One source to try first. `simulated` also switches made-up prices on. |
-| `JARVIS_MARKET_DATA_STALE_SECONDS` | `300` | How old a price may be before it is called stale. |
-| `JARVIS_MARKET_DATA_TIMEOUT_SECONDS` | `8` | How long to wait for a source. |
-| `JARVIS_SIMULATION_ENABLED` | `false` | Made-up prices for trying the screens. Labelled everywhere, never used for a buy or sell view, refused in production. |
+| `APEX_UPSTOX_PRIVATE_USE_ACK` | `false` | `true` confirms you hold an Upstox account and use its prices for yourself only. Indian shares and indices need it. Registration then closes after the first account. |
+| `APEX_TWELVE_DATA_API_KEY` | none | Twelve Data key. |
+| `APEX_ALPHA_VANTAGE_API_KEY` | none | Alpha Vantage key. |
+| `APEX_MARKET_DATA_PROVIDERS` | `stored,upstox,binance,kraken,coinbase,twelve_data,alpha_vantage,ecb` | Sources, in the order they are tried. |
+| `APEX_MARKET_DATA_PROVIDER` | `auto` | One source to try first. `simulated` also switches made-up prices on. |
+| `APEX_MARKET_DATA_STALE_SECONDS` | `300` | How old a price may be before it is called stale. |
+| `APEX_MARKET_DATA_TIMEOUT_SECONDS` | `8` | How long to wait for a source. |
+| `APEX_SIMULATION_ENABLED` | `false` | Made-up prices for trying the screens. Labelled everywhere, never used for a buy or sell view, refused in production. |
 
 ## Connection for the Claude app and other AI apps
 
@@ -77,8 +80,8 @@ The connection file from the Settings page sets both. See [MCP.md](MCP.md).
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_MCP_API_KEY` | none | The API key that `python -m apps.mcp` uses. Make it on the Settings page; reading and analysis are enough. |
-| `JARVIS_MCP_URL` | `http://127.0.0.1:<JARVIS_PORT>` | Where the application runs. Any address outside this computer must begin with `https://`. |
+| `APEX_MCP_API_KEY` | none | The API key that `python -m apps.mcp` uses. Make it on the Settings page; reading and analysis are enough. |
+| `APEX_MCP_URL` | `http://127.0.0.1:<APEX_PORT>` | Where the application runs. Any address outside this computer must begin with `https://`. |
 
 ## AI models
 
@@ -87,15 +90,15 @@ See [AI_MODELS.md](AI_MODELS.md).
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_AI_PRIMARY_PROVIDER` | `deterministic_local` | `anthropic`, `openai`, `gemini`, or `ollama` to try that one first. Others with a key are fallbacks. |
-| `JARVIS_ANTHROPIC_API_KEY` | none | Anthropic API key. The server reads this variable, not `ANTHROPIC_API_KEY`. |
-| `JARVIS_OPENAI_API_KEY` | none | OpenAI API key. |
-| `JARVIS_GEMINI_API_KEY` | none | Google Gemini API key. |
-| `JARVIS_ANTHROPIC_MODEL`, `JARVIS_OPENAI_MODEL`, `JARVIS_GEMINI_MODEL` | by task | Use this model for every task of that provider. |
-| `JARVIS_OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Ollama server. Used only when the primary provider is `ollama`. |
-| `JARVIS_OLLAMA_MODEL` | `llama3.2:3b` | Ollama model. |
-| `JARVIS_AI_DAILY_BUDGET_USD` | `5` | Paid models are not called once this much has been spent today (UTC). |
-| `JARVIS_AI_TIMEOUT_SECONDS` | `60` | How long to wait for a model. |
+| `APEX_AI_PRIMARY_PROVIDER` | `deterministic_local` | `anthropic`, `openai`, `gemini`, or `ollama` to try that one first. Others with a key are fallbacks. |
+| `APEX_ANTHROPIC_API_KEY` | none | Anthropic API key. The server reads this variable, not `ANTHROPIC_API_KEY`. |
+| `APEX_OPENAI_API_KEY` | none | OpenAI API key. |
+| `APEX_GEMINI_API_KEY` | none | Google Gemini API key. |
+| `APEX_ANTHROPIC_MODEL`, `APEX_OPENAI_MODEL`, `APEX_GEMINI_MODEL` | by task | Use this model for every task of that provider. |
+| `APEX_OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Ollama server. Used only when the primary provider is `ollama`. |
+| `APEX_OLLAMA_MODEL` | `llama3.2:3b` | Ollama model. |
+| `APEX_AI_DAILY_BUDGET_USD` | `5` | Paid models are not called once this much has been spent today (UTC). |
+| `APEX_AI_TIMEOUT_SECONDS` | `60` | How long to wait for a model. |
 
 ## Paper account and risk
 
@@ -103,20 +106,20 @@ New accounts get these; an existing account keeps its currency.
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_PAPER_STARTING_BALANCE` | 1,000,000 (INR) or 10,000 | Starting paper money. |
-| `JARVIS_PAPER_ACCOUNT_CURRENCY` | `INR` in India, else `USD` | Account currency. |
-| `JARVIS_JURISDICTION` | `IN` | Country whose rules decide which instruments can be paper traded. |
-| `JARVIS_RISK_POLICY` | platform defaults | JSON that changes the platform limits, for example `{"max_open_positions": 5}`. See [RISK.md](RISK.md). |
+| `APEX_PAPER_STARTING_BALANCE` | 1,000,000 (INR) or 10,000 | Starting paper money. |
+| `APEX_PAPER_ACCOUNT_CURRENCY` | `INR` in India, else `USD` | Account currency. |
+| `APEX_JURISDICTION` | `IN` | Country whose rules decide which instruments can be paper traded. |
+| `APEX_RISK_POLICY` | platform defaults | JSON that changes the platform limits, for example `{"max_open_positions": 5}`. See [RISK.md](RISK.md). |
 
 ## Background work, logs, and metrics
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_WORKER_ENABLED` | `true` | Run order checks and alerts inside the web server. Set `false` when you run `python -m apps.worker.main`. |
-| `JARVIS_WORKER_INTERVAL_SECONDS` | `15` | How often open orders and alerts are checked. |
-| `JARVIS_LOG_LEVEL` | `INFO` | Log level. |
-| `JARVIS_LOG_JSON` | yes in staging and production | One JSON object per line. |
-| `JARVIS_METRICS_TOKEN` | none | Bearer token for `/api/v1/metrics` outside development. |
+| `APEX_WORKER_ENABLED` | `true` | Run order checks and alerts inside the web server. Set `false` when you run `python -m apps.worker.main`. |
+| `APEX_WORKER_INTERVAL_SECONDS` | `15` | How often open orders and alerts are checked. |
+| `APEX_LOG_LEVEL` | `INFO` | Log level. |
+| `APEX_LOG_JSON` | yes in staging and production | One JSON object per line. |
+| `APEX_METRICS_TOKEN` | none | Bearer token for `/api/v1/metrics` outside development. |
 
 ## Broker
 
@@ -125,16 +128,16 @@ the system page reports.
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_BROKER_PROVIDER` | `paper_simulator` | Name shown for the broker. |
-| `JARVIS_BROKER_API_KEY`, `JARVIS_BROKER_ACCOUNT_ID` | none | Reported as configured, not tested. |
+| `APEX_BROKER_PROVIDER` | `paper_simulator` | Name shown for the broker. |
+| `APEX_BROKER_API_KEY`, `APEX_BROKER_ACCOUNT_ID` | none | Reported as configured, not tested. |
 
-`JARVIS_LIVE_TRADING_ENABLED` does not exist as a setting: giving it a true value stops the server from starting.
+`APEX_LIVE_TRADING_ENABLED` does not exist as a setting: giving it a true value stops the server from starting.
 
 ## Used by scripts and tests only
 
 | Variable | Used by | What it is |
 |---|---|---|
-| `JARVIS_NEW_PASSWORD` | `scripts.manage_users` | New password, for unattended use. |
-| `JARVIS_RELEASE_KEY` | `scripts/build_release.py` | Path of the private key that signs a release. |
-| `JARVIS_TEST_POSTGRES_URL` | tests | PostgreSQL server for the database tests. |
-| `JARVIS_REQUIRE_BROWSER` | tests | `1` fails the run instead of skipping the browser tests. |
+| `APEX_NEW_PASSWORD` | `scripts.manage_users` | New password, for unattended use. |
+| `APEX_RELEASE_KEY` | `scripts/build_release.py` | Path of the private key that signs a release. |
+| `APEX_TEST_POSTGRES_URL` | tests | PostgreSQL server for the database tests. |
+| `APEX_REQUIRE_BROWSER` | tests | `1` fails the run instead of skipping the browser tests. |

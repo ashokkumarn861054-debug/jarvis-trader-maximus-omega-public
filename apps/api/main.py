@@ -1,4 +1,4 @@
-"""The JARVIS TRADER web application.
+"""The APEX-QUANTUM web application.
 
 ``uvicorn apps.api.main:app`` starts it. The application object is built when it is first asked for, so
 importing this module never opens a database.
@@ -95,7 +95,7 @@ def create_app(settings: Settings | None = None, *, container: AppContainer | No
     def workstation() -> Response:
         page = WEB_ROOT / "index.html"
         if not page.exists():
-            return HTMLResponse("<h1>JARVIS TRADER is running. The page files are missing.</h1>")
+            return HTMLResponse("<h1>APEX-QUANTUM is running. The page files are missing.</h1>")
         return FileResponse(page, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/docs", include_in_schema=False)

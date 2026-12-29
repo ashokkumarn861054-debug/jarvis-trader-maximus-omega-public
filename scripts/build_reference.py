@@ -138,7 +138,7 @@ def markets_page() -> str:
         caps = provider.capabilities
         needs = "an API key" if caps.requires_key else "nothing"
         if provider.id == "upstox":
-            needs = "`JARVIS_UPSTOX_PRIVATE_USE_ACK=true`"
+            needs = "`APEX_UPSTOX_PRIVATE_USE_ACK=true`"
         frames = ", ".join(t.value for t in caps.timeframes)
         source = (
             f"[{provider.title}]({caps.documentation})",

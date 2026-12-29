@@ -12,7 +12,7 @@ export async function page(root, _params, ctx) {
   const users = h("div");
   const symbol = input({ type: "text", maxlength: "40", value: ctx.prefs.default_instrument || "" });
   const frame = select([["M5", "5 minutes"], ["M15", "15 minutes"], ["H1", "1 hour"], ["D1", "Daily"], ["W1", "Weekly"]], ctx.prefs.default_timeframe);
-  const theme = select([["auto", "Same as the device"], ["light", "Light"], ["dark", "Dark"]], localStorage.getItem("theme") || "auto");
+  const theme = select([["dark", "Dark"], ["light", "Light"], ["system", "Same as the device"]], localStorage.getItem("theme") || "dark");
   theme.addEventListener("change", () => { localStorage.setItem("theme", theme.value); ctx.applyTheme(); });
   const old = input({ type: "password", autocomplete: "current-password", required: true });
   const fresh = input({ type: "password", autocomplete: "new-password", minlength: "12", required: true });
@@ -25,16 +25,16 @@ export async function page(root, _params, ctx) {
     card("Use it from the Claude app", { note: "If a double-click does not open Claude, choose Extensions in Claude's settings, then Advanced settings, then Install Extension. What Claude reads here becomes part of your conversation with it." }, claudeSteps()),
     ctx.can("admin") ? card("People", { note: "Viewers can look. Traders can also analyse and paper-trade. Administrators can also manage people." }, users) : null,
     card("Your data", {}, h("div", { class: "row" }, button("Download my data", async () => {
-      save(new Blob([JSON.stringify(await api.get("/history/export"), null, 2)], { type: "application/json" }), "jarvis-export.json");
+      save(new Blob([JSON.stringify(await api.get("/history/export"), null, 2)], { type: "application/json" }), "apex-quantum-export.json");
     }), button("Delete my account", () => removeAccount(), "danger")))));
 
   function claudeSteps() {
     const about = h("p", null, "Ask Claude about your markets and it uses this application: prices, the agents, back-tests, and your paper account. It cannot place an order.");
-    if (!["127.0.0.1", "localhost", "[::1]"].includes(location.hostname)) return h("div", { class: "stack" }, about, h("p", { class: "muted" }, "Open this page on the computer where JARVIS TRADER runs to set it up."));
+    if (!["127.0.0.1", "localhost", "[::1]"].includes(location.hostname)) return h("div", { class: "stack" }, about, h("p", { class: "muted" }, "Open this page on the computer where APEX-QUANTUM runs to set it up."));
     return h("div", { class: "stack" }, about, h("ol", { class: "plain" },
       h("li", null, "Get the connection file."), h("li", null, "Create its key and copy it."), h("li", null, "Double-click the file. Claude opens and asks for the key.")),
     h("div", { class: "row" },
-      button("Get the connection file", async () => save(await api.file("/mcp/bundle"), "jarvis-trader.mcpb"), "primary"),
+      button("Get the connection file", async () => save(await api.file("/mcp/bundle"), "apex-quantum.mcpb"), "primary"),
       button("Create its key", async () => {
         const allowed = (await api.get("/permissions")).api_key_scopes;
         await showNewKey(await api.post("/keys", { name: "Claude app", scopes: ["read", "analyze"].filter((s) => allowed.includes(s)), expires_in_days: 365 }));
@@ -43,9 +43,9 @@ export async function page(root, _params, ctx) {
 
   const showKeys = () => load(keys, () => api.get("/keys"), (rows) => table([
     { title: "Name", cell: (k) => [k.name, h("span", { class: "sub" }, `${k.prefix}…`)] }, { title: "Can", cell: (k) => String(k.scopes).split(/[ ,]+/).map((s) => chip(words(s), s === "demo" ? "warn" : "plain")) },
-    { title: "Last used", cell: (k) => (k.last_used_at ? when(k.last_used_at) : "Never") }, { title: "Ends", cell: (k) => (k.expires_at ? when(k.expires_at) : "Never") },
+    { title: "Last used", tight: true, cell: (k) => (k.last_used_at ? when(k.last_used_at) : "Never") }, { title: "Ends", tight: true, cell: (k) => (k.expires_at ? when(k.expires_at) : "Never") },
     { title: "", cell: (k) => (k.revoked ? chip("Revoked", "bad") : button("Revoke", async () => { await api.remove(`/keys/${k.key_id}`); await showKeys(); }, "small")) },
-  ], rows, { empty: "No API keys.", caption: "API keys" }), { keep: true });
+  ], rows, { empty: "No API keys.", caption: "API keys", cards: true }), { keep: true });
 
   async function createKey() {
     const allowed = (await api.get("/permissions")).api_key_scopes;
@@ -71,9 +71,9 @@ export async function page(root, _params, ctx) {
   }
   const showUsers = () => load(users, () => api.get("/admin/users"), (rows) => table([
     { title: "Person", cell: (u) => u.email }, { title: "Role", cell: (u) => (u.user_id === ctx.user.user_id ? words(u.role) : (() => { const s = select(["viewer", "trader", "admin"], u.role, { "aria-label": `Role of ${u.email}` }); s.addEventListener("change", async () => { try { await api.put(`/admin/users/${u.user_id}`, { role: s.value }); toast("Role changed. They need to sign in again."); } catch (error) { toast(error.message, "bad"); await showUsers(); } }); return s; })()) },
-    { title: "Last sign-in", cell: (u) => (u.last_login_at ? when(u.last_login_at) : "Never") },
+    { title: "Last sign-in", tight: true, cell: (u) => (u.last_login_at ? when(u.last_login_at) : "Never") },
     { title: "", cell: (u) => (u.user_id === ctx.user.user_id ? null : button(u.active ? "Switch off" : "Switch on", async () => { if (u.active && !(await confirm("Switch this account off?", "They are signed out at once.", "Switch off", "danger"))) return; await api.put(`/admin/users/${u.user_id}`, { active: !u.active }); await showUsers(); }, "small")) },
-  ], rows, { caption: "People" }), { keep: true });
+  ], rows, { caption: "People", cards: true }), { keep: true });
   await Promise.all([showKeys(), ctx.can("admin") ? showUsers() : null]);
   void facts;
 }

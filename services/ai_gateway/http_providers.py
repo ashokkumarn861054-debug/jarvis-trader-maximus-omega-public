@@ -100,7 +100,7 @@ class OpenAIProvider(_HttpProvider):
 
     id = "openai"
     title = "OpenAI"
-    key_variable = "JARVIS_OPENAI_API_KEY"
+    key_variable = "APEX_OPENAI_API_KEY"
 
     def __init__(self, api_key: str | None, timeout: float, client: httpx.Client | None = None) -> None:
         super().__init__("https://api.openai.com/v1", timeout, client)
@@ -155,7 +155,7 @@ class GeminiProvider(_HttpProvider):
 
     id = "gemini"
     title = "Google Gemini"
-    key_variable = "JARVIS_GEMINI_API_KEY"
+    key_variable = "APEX_GEMINI_API_KEY"
 
     def __init__(self, api_key: str | None, timeout: float, client: httpx.Client | None = None) -> None:
         super().__init__("https://generativelanguage.googleapis.com/v1beta", timeout, client)
@@ -216,7 +216,7 @@ class OllamaProvider(_HttpProvider):
         return self._enabled
 
     def not_configured_reason(self) -> str:
-        return "Install Ollama and set JARVIS_AI_PRIMARY_PROVIDER=ollama to use a model on this computer."
+        return "Install Ollama and set APEX_AI_PRIMARY_PROVIDER=ollama to use a model on this computer."
 
     def complete(self, request: AIRequest, model: ModelSpec, effort: str) -> RawReply:
         message: dict[str, Any] = {"role": "user", "content": request.prompt}

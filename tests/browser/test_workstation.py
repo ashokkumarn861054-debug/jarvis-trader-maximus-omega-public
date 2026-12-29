@@ -16,7 +16,11 @@ import pytest
 import uvicorn
 
 from core.contracts.market import OrderBookSnapshot
+from core.contracts.vocabulary import Timeframe
 from tests.support.server import SHARE, make_server
+
+#: More instruments with prices, so that several can be shown beside each other: the newest close and the volume.
+OTHERS = {"TCS.NS": (3500.0, 900_000.0), "NIFTY50": (24_000.0, 0.0), "BANKNIFTY": (52_000.0, 0.0)}
 
 SCRIPT = Path(__file__).with_name("workstation.cjs")
 
@@ -32,13 +36,18 @@ def _browser_problem() -> str | None:
 @pytest.fixture
 def address(tmp_path: Path) -> Iterator[str]:
     server = make_server(tmp_path)
-    server.provider.books[SHARE] = OrderBookSnapshot(
-        symbol=SHARE,
-        bids=tuple((999.9 - i * 0.05, 100.0 + 40 * i) for i in range(10)),
-        asks=tuple((1000.1 + i * 0.05, 80.0 + 30 * i) for i in range(10)),
-        source="scripted",
-        retrieved_at=server.clock(),
-    )
+    for symbol, (price, volume) in OTHERS.items():
+        server.provider.set_price(symbol, price * 0.9999, price * 1.0001)
+        closes = [price * (0.95 + 0.05 * i / 399) for i in range(400)]
+        server.provider.set_closes(symbol, Timeframe.D1, closes, volume=volume)
+    for symbol, middle in ((SHARE, 1000.0), ("TCS.NS", 3500.0)):
+        server.provider.books[symbol] = OrderBookSnapshot(
+            symbol=symbol,
+            bids=tuple((middle - 0.1 - i * 0.05, 100.0 + 40 * i) for i in range(10)),
+            asks=tuple((middle + 0.1 + i * 0.05, 80.0 + 30 * i) for i in range(10)),
+            source="scripted",
+            retrieved_at=server.clock(),
+        )
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -60,9 +69,9 @@ def test_the_workstation_works_in_a_browser(address: str, tmp_path: Path) -> Non
     problem = _browser_problem()
     if problem is not None:
         # Continuous integration sets this, so a missing browser there is a failure and not a silent skip.
-        assert not os.environ.get("JARVIS_REQUIRE_BROWSER"), problem
+        assert not os.environ.get("APEX_REQUIRE_BROWSER"), problem
         pytest.skip(problem)
-    shots = Path(os.environ.get("JARVIS_BROWSER_SHOTS", str(tmp_path / "shots")))
+    shots = Path(os.environ.get("APEX_BROWSER_SHOTS", str(tmp_path / "shots")))
     shots.mkdir(parents=True, exist_ok=True)
     done = subprocess.run(
         ["node", str(SCRIPT), address, str(shots)], capture_output=True, text=True, timeout=420, check=False

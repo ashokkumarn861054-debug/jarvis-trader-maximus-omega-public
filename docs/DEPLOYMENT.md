@@ -3,7 +3,7 @@
 Deploying costs money and puts your data on someone else's computer, so decide that yourself. Nothing in this
 repository deploys anything on its own.
 
-The simplest and safest way to use JARVIS TRADER is on your own computer ([INSTALLATION.md](INSTALLATION.md)). If you
+The simplest and safest way to use APEX-QUANTUM is on your own computer ([INSTALLATION.md](INSTALLATION.md)). If you
 put it on a server, note that Upstox prices are for your private use only, so keep it to yourself.
 
 ## Secrets first
@@ -11,17 +11,17 @@ put it on a server, note that Upstox prices are for your private use only, so ke
 Staging and production refuse to start without these. Keep a copy somewhere safe.
 
 ```bash
-python -c "import secrets; print(secrets.token_hex(32))"                          # JARVIS_SECRET_KEY
-python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"    # JARVIS_ENCRYPTION_KEY_B64
+python -c "import secrets; print(secrets.token_hex(32))"                          # APEX_SECRET_KEY
+python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"    # APEX_ENCRYPTION_KEY_B64
 ```
 
 ## One container
 
 ```bash
-docker build -f infrastructure/docker/Dockerfile -t jarvis-trader .
-docker run -d --name jarvis -p 127.0.0.1:8000:8000 -v jarvis_data:/app/data \
-  -e JARVIS_SECRET_KEY=... -e JARVIS_ENCRYPTION_KEY_B64=... jarvis-trader
-docker exec -it jarvis python -m scripts.manage_users create you@example.com
+docker build -f infrastructure/docker/Dockerfile -t apex-quantum .
+docker run -d --name apex -p 127.0.0.1:8000:8000 -v apex_data:/app/data \
+  -e APEX_SECRET_KEY=... -e APEX_ENCRYPTION_KEY_B64=... apex-quantum
+docker exec -it apex python -m scripts.manage_users create you@example.com
 ```
 
 The image runs as an unprivileged user, upgrades the database before starting, and has a health check. Registration
@@ -30,7 +30,7 @@ is closed in production, so the last line makes the first account (the administr
 ## With PostgreSQL
 
 `infrastructure/docker/docker-compose.yml` runs the web server, the background worker, and PostgreSQL. Put
-`JARVIS_SECRET_KEY`, `JARVIS_ENCRYPTION_KEY_B64`, and `POSTGRES_PASSWORD` in a `.env` file next to it, then:
+`APEX_SECRET_KEY`, `APEX_ENCRYPTION_KEY_B64`, and `POSTGRES_PASSWORD` in a `.env` file next to it, then:
 
 ```bash
 cd infrastructure/docker
@@ -41,15 +41,15 @@ docker compose exec api python -m scripts.manage_users create you@example.com
 ## HTTPS
 
 The server speaks plain HTTP and listens on this computer only in the Compose file. Put a reverse proxy in front (for
-example Caddy or nginx) that holds the certificate, then set `JARVIS_TRUSTED_PROXIES` to its address and
-`JARVIS_ALLOWED_HOSTS` to your host name. Over HTTPS the page can be installed on a phone or computer as an app; it
+example Caddy or nginx) that holds the certificate, then set `APEX_TRUSTED_PROXIES` to its address and
+`APEX_ALLOWED_HOSTS` to your host name. Over HTTPS the page can be installed on a phone or computer as an app; it
 keeps the page files for a quick start and never stores prices or other answers.
 
 ## Render
 
 `infrastructure/cloud/render.yaml` describes a web service with a 1 GB disk and a PostgreSQL database, both on paid
 plans. Check [Render's pricing](https://render.com/pricing) before you create it: applying the blueprint starts
-charges. Point Render at that path when you create the blueprint and enter `JARVIS_ENCRYPTION_KEY_B64` once. A service
+charges. Point Render at that path when you create the blueprint and enter `APEX_ENCRYPTION_KEY_B64` once. A service
 with a disk cannot run more than one instance and pauses briefly during each deploy.
 
 ## Health and monitoring
@@ -65,7 +65,7 @@ workers, since jobs take a lease; rate limits are then per process. SQLite is fo
 ## Cost
 
 The software has no licence fee of its own here. What can cost money: a server or hosting plan, a paid data plan, and
-paid AI models (capped by `JARVIS_AI_DAILY_BUDGET_USD`). Free data tiers have daily limits and are for personal use.
+paid AI models (capped by `APEX_AI_DAILY_BUDGET_USD`). Free data tiers have daily limits and are for personal use.
 
 ## Checked so far
 

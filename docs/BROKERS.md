@@ -12,7 +12,7 @@ which fills orders from the prices the application has, with modelled spread, sl
 - A failed send is never repeated, because the first may have filled. `find_order` looks it up by our own id.
 
 It is **not wired into any route or screen**, and it has only been tested against recorded message shapes, never a
-real practice account, because the project has no OANDA account or token. `JARVIS_BROKER_*` settings only change what
+real practice account, because the project has no OANDA account or token. `APEX_BROKER_*` settings only change what
 the system page reports.
 
 To finish it you would need: an OANDA practice account and token (where OANDA is allowed for you; Indian residents

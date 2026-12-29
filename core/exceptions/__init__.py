@@ -1,6 +1,6 @@
 """Domain exception hierarchy.
 
-Every error raised on purpose by the platform derives from :class:`JarvisError` and carries a stable
+Every error raised on purpose by the platform derives from :class:`ApexError` and carries a stable
 machine-readable ``code``. The API layer maps codes to HTTP statuses in one place (``apps/api/errors.py``),
 so services never need to know about HTTP.
 """
@@ -8,23 +8,23 @@ so services never need to know about HTTP.
 from __future__ import annotations
 
 
-class JarvisError(Exception):
+class ApexError(Exception):
     """Base exception for all domain errors."""
 
-    def __init__(self, message: str, code: str = "JARVIS_ERROR") -> None:
+    def __init__(self, message: str, code: str = "APEX_ERROR") -> None:
         super().__init__(message)
         self.message = message
         self.code = code
 
 
-class ConfigurationError(JarvisError):
+class ConfigurationError(ApexError):
     """Invalid or unsafe runtime configuration."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, code="CONFIGURATION_ERROR")
 
 
-class SecurityError(JarvisError):
+class SecurityError(ApexError):
     """Authentication, authorization, or input security violation."""
 
     def __init__(self, message: str, code: str = "SECURITY_ERROR") -> None:
@@ -46,56 +46,56 @@ class RateLimitExceededError(SecurityError):
         self.retry_after_seconds = retry_after_seconds
 
 
-class ImageValidationError(JarvisError):
+class ImageValidationError(ApexError):
     """Uploaded image failed safety, type, size, or integrity validation."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, code="IMAGE_VALIDATION_ERROR")
 
 
-class NotFoundError(JarvisError):
+class NotFoundError(ApexError):
     """A requested record does not exist or is not visible to the caller."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, code="NOT_FOUND")
 
 
-class ConflictError(JarvisError):
+class ConflictError(ApexError):
     """The request conflicts with the current state of a record."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, code="CONFLICT")
 
 
-class InvalidRequestError(JarvisError):
+class InvalidRequestError(ApexError):
     """The request is well-formed but asks for something the platform cannot do."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, code="INVALID_REQUEST")
 
 
-class InsufficientDataError(JarvisError):
+class InsufficientDataError(ApexError):
     """Not enough valid historical candles or data to compute reliable metrics."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, code="INSUFFICIENT_DATA")
 
 
-class DataQualityError(JarvisError):
+class DataQualityError(ApexError):
     """Market data failed validation (impossible prices, duplicates, disorder, or corruption)."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, code="DATA_QUALITY_ERROR")
 
 
-class StaleMarketDataError(JarvisError):
+class StaleMarketDataError(ApexError):
     """Market data exceeded configured freshness threshold."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message, code="STALE_MARKET_DATA")
 
 
-class RiskRejectionError(JarvisError):
+class RiskRejectionError(ApexError):
     """Independent Risk Authority rejected a paper trade or action."""
 
     def __init__(self, message: str, reasons: list[str] | None = None, order_id: str | None = None) -> None:
@@ -109,12 +109,12 @@ class LiveTradingDisabledError(SecurityError):
 
     def __init__(self) -> None:
         super().__init__(
-            "Real-money trading is disabled in this build of JARVIS TRADER. Only paper trading is available.",
+            "Real-money trading is disabled in this build of APEX-QUANTUM. Only paper trading is available.",
             code="LIVE_TRADING_DISABLED",
         )
 
 
-class ProviderUnavailableError(JarvisError):
+class ProviderUnavailableError(ApexError):
     """An external AI or market-data provider is unavailable or unconfigured."""
 
     def __init__(self, message: str, code: str = "PROVIDER_UNAVAILABLE") -> None:
@@ -139,7 +139,7 @@ class MissingFxRateError(ProviderUnavailableError):
         super().__init__(message, code="MISSING_FX_RATE")
 
 
-class BudgetExceededError(JarvisError):
+class BudgetExceededError(ApexError):
     """A spend or resource budget would be exceeded."""
 
     def __init__(self, message: str) -> None:

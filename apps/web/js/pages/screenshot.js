@@ -61,7 +61,7 @@ export async function page(root, _params, ctx) {
     { title: "Instrument", cell: (r) => r.instrument || "Not found" },
     { title: "Picture", cell: (r) => h("a", { href: `/api/v1/screenshots/${r.screenshot_id}/image`, target: "_blank", rel: "noopener" }, "Open") },
     { title: "", cell: (r) => h("div", { class: "row" }, button("Details", () => put(output, card("What the picture shows", {}, report(r))), "small"), can ? button("Delete", async () => { await api.remove(`/screenshots/${r.screenshot_id}`); await showEarlier(); toast("Deleted."); }, "small") : null) },
-  ], rows, { empty: "No pictures yet.", caption: "Earlier pictures" }), { keep: true });
+  ], rows, { empty: "No pictures yet.", caption: "Earlier pictures", cards: true }), { keep: true });
 
   put(root, pageHead("Chart screenshot", "Upload a picture of a chart to find the instrument and bar size. It is stored encrypted and never used as price data, so it gives no buy or sell view."),
     h("div", { class: "stack" },

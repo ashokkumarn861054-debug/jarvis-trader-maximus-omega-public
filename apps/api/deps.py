@@ -15,9 +15,9 @@ from services.accounts.permissions import SCOPES, Principal
 if TYPE_CHECKING:
     from apps.api.container import AppContainer
 
-SESSION_COOKIE = "jarvis_session"
+SESSION_COOKIE = "apex_session"
 #: A cookie is sent by the browser on its own, so a change also needs this header. Another site cannot add it.
-CLIENT_HEADER = "x-jarvis-client"
+CLIENT_HEADER = "x-apex-client"
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -76,7 +76,7 @@ class Requires:
         principal = identify(request)
         if principal.method == "cookie" and request.method not in _SAFE_METHODS:
             if not request.headers.get(CLIENT_HEADER) or not same_origin(request):
-                raise PermissionDeniedError("This change did not come from the JARVIS TRADER page.")
+                raise PermissionDeniedError("This change did not come from the APEX-QUANTUM page.")
         principal.require(self.scope)
         return principal
 
@@ -84,7 +84,7 @@ class Requires:
 def identify_socket(websocket: WebSocket, scope: str) -> Principal:
     """The same checks for a WebSocket, which browsers open without asking the other site's permission."""
     if not same_origin(websocket):
-        raise PermissionDeniedError("This connection did not come from the JARVIS TRADER page.")
+        raise PermissionDeniedError("This connection did not come from the APEX-QUANTUM page.")
     principal = identify(websocket)
     principal.require(scope)
     return principal

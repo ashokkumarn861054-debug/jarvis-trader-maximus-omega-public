@@ -11,10 +11,10 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
 
 from core.exceptions import (
+    ApexError,
     DataQualityError,
     InsufficientDataError,
     InvalidRequestError,
-    JarvisError,
     MissingFxRateError,
     NotFoundError,
     PermissionDeniedError,
@@ -158,7 +158,7 @@ class AgentRunner:
             return self._result(spec, AgentStatus.NEEDS_INPUT, exc.message, elapsed())
         except AgentCancelled:
             return self._result(spec, AgentStatus.TIMEOUT, "It was stopped before it finished.", elapsed())
-        except JarvisError as exc:
+        except ApexError as exc:
             log.warning("agent_failed", extra={"agent": spec.id, "code": exc.code})
             return self._result(spec, AgentStatus.FAILED, exc.message, elapsed())
         except Exception as exc:  # one broken agent must not break the answer

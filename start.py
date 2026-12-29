@@ -1,4 +1,4 @@
-"""Sets up JARVIS TRADER on this computer, starts it, and opens it in the browser.
+"""Sets up APEX-QUANTUM on this computer, starts it, and opens it in the browser.
 
 Double-click ``start.bat`` on Windows, or run ``python3 start.py`` on macOS and Linux. The first run installs what the
 application needs into a folder of its own; later runs start at once. It uses only Python's standard library, because
@@ -19,15 +19,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 OLDEST = (3, 11)
-UPSTOX = "JARVIS_UPSTOX_PRIVATE_USE_ACK"
+UPSTOX = "APEX_UPSTOX_PRIVATE_USE_ACK"
 
 
 def own_folder(home: Path) -> Path:
     """Settings and data live here and not in the downloaded folder, so that a newer download finds them.
 
     The folder is not in AppData, because the Python from the Microsoft Store puts what it writes there elsewhere.
+    A folder from before version 5, when the application had another name, is used further as it is.
     """
-    return home / ".jarvis-trader"
+    present, earlier = home / ".apex-quantum", home / ".jarvis-trader"
+    return earlier if earlier.is_dir() and not present.is_dir() else present
 
 
 def environment_folder(home: Path, *, windows: bool) -> Path:
@@ -49,10 +51,10 @@ def install(folder: Path, *, windows: bool) -> bool:
     python = interpreter(folder, windows=windows)
     packages = ROOT / "requirements.txt"
     wanted = hashlib.sha256(packages.read_bytes() + sys.version.encode()).hexdigest()
-    mark = folder / "jarvis-installed.txt"
+    mark = folder / "apex-installed.txt"
     if python.is_file() and mark.is_file() and mark.read_text(encoding="utf-8") == wanted:
         return True
-    print("Installing JARVIS TRADER. This happens once and needs the internet and a few minutes.", flush=True)
+    print("Installing APEX-QUANTUM. This happens once and needs the internet and a few minutes.", flush=True)
     mark.unlink(missing_ok=True)
     # Built again from nothing, so a half-finished earlier attempt cannot get in the way.
     venv.EnvBuilder(with_pip=True, clear=True, symlinks=not windows).create(folder)
@@ -68,7 +70,7 @@ def first_settings(target: Path, ask: Callable[[str], str] | None) -> None:
     if target.exists():
         return
     text = (ROOT / ".env.example").read_text(encoding="utf-8")
-    text = text.replace("JARVIS_DATA_DIR=./data", f'JARVIS_DATA_DIR="{(target.parent / "data").as_posix()}"')
+    text = text.replace("APEX_DATA_DIR=./data", f'APEX_DATA_DIR="{(target.parent / "data").as_posix()}"')
     if ask is not None:
         print(
             "\nPrices of Indian shares come from Upstox. Upstox allows this only for your own private use,\n"
@@ -135,11 +137,11 @@ def refusal(python: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Set up and start JARVIS TRADER.")
+    parser = argparse.ArgumentParser(description="Set up and start APEX-QUANTUM.")
     parser.add_argument("--install-only", action="store_true", help="install, but do not start")
     args = parser.parse_args(argv)
     if sys.version_info < OLDEST:
-        print("JARVIS TRADER needs Python 3.11 or newer. Get it from https://www.python.org/downloads/")
+        print("APEX-QUANTUM needs Python 3.11 or newer. Get it from https://www.python.org/downloads/")
         return 2
     windows = os.name == "nt"
     folder = environment_folder(Path.home(), windows=windows)

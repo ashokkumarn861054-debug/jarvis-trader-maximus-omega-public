@@ -2,7 +2,7 @@
 
 Off by default. Upstox's API usage policy allows storing the data, back-testing, and paper trading for
 private use only, forbids showing it to other people, and expects the user to hold an Upstox account. Setting
-``JARVIS_UPSTOX_PRIVATE_USE_ACK=true`` confirms that, and the application then refuses new registrations once
+``APEX_UPSTOX_PRIVATE_USE_ACK=true`` confirms that, and the application then refuses new registrations once
 one account exists.
 """
 
@@ -90,7 +90,7 @@ class UpstoxProvider(MarketDataProvider):
     def not_configured_reason(self) -> str:
         return (
             "Upstox data is for private use by an Upstox account holder. "
-            "Set JARVIS_UPSTOX_PRIVATE_USE_ACK=true to confirm that and switch it on."
+            "Set APEX_UPSTOX_PRIVATE_USE_ACK=true to confirm that and switch it on."
         )
 
     def latency_ms(self) -> float | None:

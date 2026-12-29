@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { bars, meter } from "../charts.js";
+import { bars, gauge } from "../charts.js";
 import { button, card, chip, field, h, input, load, money, notice, num, pageHead, pct, put, share, signed, stat, stats, table, toast, words } from "../ui.js";
 
 const LIMITS = {
@@ -12,7 +12,7 @@ const LIMITS = {
 export async function page(root, _params, ctx) {
   const report = h("div");
   const limits = h("div");
-  put(root, pageHead("Risk", "A separate risk check decides on every order. No strategy, agent, or AI answer can skip it, and your own limits can only make it stricter."),
+  put(root, pageHead("Risk center", "A separate risk check decides on every order. No strategy, agent, or AI answer can skip it, and your own limits can only make it stricter."),
     h("div", { class: "stack" }, report, card("Your limits", { kind: "account", note: "Leave a box empty to use the server's limit. API keys cannot change these." }, limits)));
   const cash = (v) => money(v, ctx.currency || "INR", 0);
 
@@ -32,9 +32,9 @@ export async function page(root, _params, ctx) {
           stat("Average of the worst days", v.available ? cash(v.expected_shortfall.historical) : "–"),
           stat("Worst stress case", r.stress.available ? share(r.stress.worst_loss_share) : "–", r.stress.available ? words(r.stress.worst) : r.stress.reason)),
         h("div", { class: "grid" },
-          card("Limits in use", { wide: "w6", kind: "account" }, h("div", { class: "stack" },
-            meter("Loss today", use.daily_loss.used, use.daily_loss.limit, share), meter("Fall from the highest value", use.drawdown.used, use.drawdown.limit, share),
-            meter("Money at risk to stops", use.open_risk.used, use.open_risk.limit, share), meter("Open positions", use.open_positions.used, use.open_positions.limit, (n) => num(n, 0)))),
+          card("Limits in use", { wide: "w6 hud", kind: "account" }, h("div", { class: "gauges" },
+            gauge("Loss today", use.daily_loss.used, use.daily_loss.limit, share), gauge("Fall from the top", use.drawdown.used, use.drawdown.limit, share),
+            gauge("At risk to stops", use.open_risk.used, use.open_risk.limit, share), gauge("Open positions", use.open_positions.used, use.open_positions.limit, (n) => num(n, 0)))),
           card("Where the money is", { wide: "w6", kind: "calculated" }, r.exposure.available ? h("div", { class: "stack" }, bars(Object.entries({ ...r.exposure.by_sector }).map(([name, value]) => ({ name: name === "null" ? "No sector" : name, value })), { format: share }),
             h("p", { class: "small muted" }, `Largest position: ${r.concentration.largest.name}, ${share(r.concentration.largest.share_of_account)} of the account. It behaves like ${num(r.concentration.effective_names, 1)} equal positions.`)) : missing(r.exposure)),
           card("Stress cases", { wide: "w6", kind: "hypothesis", note: r.stress.note }, r.stress.available ? table([
