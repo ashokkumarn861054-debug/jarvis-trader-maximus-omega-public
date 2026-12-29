@@ -141,6 +141,18 @@ def test_normal_simulation_has_the_right_spread_and_no_drift():
     assert "strong assumption" in with_drift.assumptions[1]
 
 
+@pytest.mark.parametrize("method", ["block_bootstrap", "normal"])
+def test_a_price_without_a_trend_ends_where_it_began_on_average(method):
+    """A log return of zero is not enough: at 5% a day the average price would still gain 3.8% in thirty days."""
+    returns = np.random.default_rng(12).normal(0.004, 0.05, 3000)
+    ends = montecarlo.simulate_paths(returns, 30, paths=20_000, method=method, drift=0.0)[:, -1]
+    noise = ends.std() / math.sqrt(len(ends))
+    assert ends.mean() == pytest.approx(1.0, abs=4 * noise)
+    assert 4 * noise < 0.01
+    rising = montecarlo.simulate_paths(returns, 30, paths=20_000, method=method, drift=0.01)[:, -1]
+    assert rising.mean() == pytest.approx(math.exp(0.3), rel=0.02)
+
+
 def test_block_bootstrap_replays_real_runs():
     returns = np.arange(1, 101) * 1e-4
     growth = montecarlo.simulate_paths(returns, 20, paths=100, block=10)

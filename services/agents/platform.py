@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from core.configuration.envfile import environment
@@ -207,7 +208,12 @@ class PlatformData:
         for name in ("side", "order_type"):
             if name in fields:
                 fields[name] = str(fields[name]).upper()
-        request = DemoOrderRequest(**fields, idempotency_key=f"preview-{uuid.uuid4().hex}")
+        try:
+            request = DemoOrderRequest(**fields, idempotency_key=f"preview-{uuid.uuid4().hex}")
+        except ValidationError as exc:
+            first = exc.errors()[0]
+            place = str(first["loc"][0]).replace("_", " ") if first["loc"] else "order"
+            raise InvalidRequestError(f"This is not a valid order. {place.capitalize()}: {first['msg']}.") from exc
         self.account.portfolio()  # makes sure the account exists
         return self.platform.paper.preview_order(self.caller.user_id, request)
 

@@ -44,6 +44,27 @@ def test_autocorrelation_and_ljung_box_match_statsmodels():
     assert st.ljung_box(NOISE, 10)[1] > 0.05 > p
 
 
+def test_ljung_box_can_allow_for_calm_and_wild_times():
+    """Returns without any memory, whose size comes in clusters, must be called random about 19 times in 20."""
+    rng, plain, clustered, linked = np.random.default_rng(8), 0, 0, 0
+    for _ in range(200):
+        r, variance = np.empty(500), 1.0
+        shocks = rng.standard_normal(500)
+        for i in range(500):
+            r[i] = shocks[i] * np.sqrt(variance)
+            variance = 0.05 + 0.25 * r[i] ** 2 + 0.70 * variance
+        plain += st.ljung_box(r)[1] < 0.05
+        clustered += st.ljung_box(r, clustered=True)[1] < 0.05
+        echo = r + 0.4 * np.concatenate([[0.0], r[:-1]])
+        linked += st.ljung_box(echo, clustered=True)[1] < 0.05
+    assert plain > 40, "the classic test finds memory where there is none"
+    assert clustered <= 20
+    assert linked > 150, "a real link must still be found"
+    # With moves of one size both tests say the same.
+    even = rng.normal(size=20_000)
+    assert st.ljung_box(even, clustered=True)[0] == pytest.approx(st.ljung_box(even)[0], rel=0.05)
+
+
 def test_regression_matches_statsmodels_with_plain_and_robust_errors():
     x = np.random.default_rng(3).normal(size=(600, 2))
     y = 0.5 + x @ np.array([1.2, -0.7]) + AR * 20

@@ -146,6 +146,19 @@ def test_risk_limit_check_offers_a_reckless_order_and_expects_a_refusal() -> Non
     assert "accepted a reckless order" in run("risk_limit_enforcement", data).warnings[0]
 
 
+def test_the_reckless_order_is_one_that_the_application_can_take() -> None:
+    """A thousand accounts buy 225 million Dogecoin, and one order may hold 10 million."""
+    data = account()
+    data.add(prices("DOGEUSD", np.full(10, 0.047)))
+    out = run("risk_limit_enforcement", data, "DOGEUSD")
+    assert data.previewed[-1]["quantity_lots"] == 10_000_000
+    assert "A test order of 42 times the account was refused" in out.summary
+    data.add(prices("DOGEUSD", np.full(10, 0.0002)))
+    small = run("risk_limit_enforcement", data, "DOGEUSD")
+    assert small.data["reckless_order_refused"] is None, "an order below the account's size proves nothing"
+    assert small.warnings == []
+
+
 def test_safety_stops_report_your_switch_and_paused_sources() -> None:
     data = account(emergency_stop=True)
     data.add(prices("NIFTY50", [100.0, 92.0]))

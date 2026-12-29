@@ -55,11 +55,24 @@ def autocorrelation(x: FloatArray, lags: int = 10) -> FloatArray:
     return np.array([float(centred[k:] @ centred[:-k]) / denominator for k in range(1, lags + 1)])
 
 
-def ljung_box(x: FloatArray, lags: int = 10) -> tuple[float, float]:
-    """Whether a series has any autocorrelation up to ``lags``. Returns the statistic and p-value."""
+def ljung_box(x: FloatArray, lags: int = 10, *, clustered: bool = False) -> tuple[float, float]:
+    """Whether a series has any autocorrelation up to ``lags``. Returns the statistic and p-value.
+
+    Market returns have calm and wild times. On such series the classic test finds a link that is not there about one
+    time in three instead of one in twenty. ``clustered`` allows for it: each lag is judged against the noise that the
+    changing size of the moves really gives it (Diebold 1986).
+    """
     rho = autocorrelation(x, lags)
     n = len(x)
-    statistic = n * (n + 2) * float(np.sum(rho**2 / (n - np.arange(1, lags + 1))))
+    noise = np.ones(lags)
+    if clustered:
+        squares = (x - x.mean()) ** 2
+        level = float(squares.mean())
+        if level > 0:
+            off = squares - level
+            shared = np.array([float(off[k:] @ off[:-k]) / n for k in range(1, lags + 1)])
+            noise = 1.0 + np.maximum(shared, 0.0) / level**2
+    statistic = n * (n + 2) * float(np.sum(rho**2 / noise / (n - np.arange(1, lags + 1))))
     return statistic, float(stats.chi2.sf(statistic, lags))
 
 

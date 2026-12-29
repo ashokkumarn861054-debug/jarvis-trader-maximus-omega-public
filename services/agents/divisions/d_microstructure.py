@@ -14,12 +14,13 @@ from pydantic import Field
 from core.contracts.schemas import OrderSide
 from core.contracts.vocabulary import EvidenceLabel, Timeframe
 from core.exceptions import InsufficientDataError, JarvisError
+from core.money import plain
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need, NotApplicable
-from services.agents.tools import counted, log_returns, number, percent, squash
+from services.agents.tools import counted, has_range, log_returns, number, percent, squash
 from services.execution.costs import assumed_spread
 from services.execution.fills import estimate_slippage
 from services.quantitative import microstructure as micro
-from services.quantitative import volume
+from services.quantitative import portfolio, volume
 from services.quantitative.structure import liquidity_sweeps
 
 D = Division("D")
@@ -34,7 +35,7 @@ D = Division("D")
     evidence=EvidenceLabel.VERIFIED_FACT,
     outputs={
         "book": "Spread, depth, value, and imbalance of the best levels",
-        "walls": "Levels at least four times larger than the usual one",
+        "walls": "Up to five levels a side that hold at least four times the average of the others, largest first",
     },
     limits=(
         "Orders can be cancelled at any moment.",
@@ -46,13 +47,19 @@ def order_book(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     view = micro.book_summary(book)
     walls = []
     for side, levels in (("buyers", book.bids), ("sellers", book.asks)):
-        usual = float(np.median([q for _, q in levels])) if levels else 0.0
-        walls += [{"side": side, "price": p, "quantity": q} for p, q in levels if usual > 0 and q >= 4 * usual]
+        total = sum(q for _, q in levels)
+        # Against the average and not the median: most levels of a real book are tiny, and half would look like walls.
+        large = [(p, q) for p, q in levels if q >= 4 * (total - q) / max(1, len(levels) - 1) > 0]
+        walls += [{"side": side, "price": p, "quantity": q} for p, q in sorted(large, key=lambda x: -x[1])[:5]]
     lean = float(view["imbalance"])
     return AgentOutput(
-        f"The spread is {view['spread_bps']:.1f} hundredths of a percent, and "
-        f"{'buyers' if lean > 0 else 'sellers'} show {percent(abs(lean), 0)} more size near the price.",
-        {"book": view, "walls": walls[:10]},
+        f"The spread is {percent(view['spread_bps'] / 10_000, 3)} of the price, and "
+        + (
+            f"{'buyers' if lean > 0 else 'sellers'} hold {percent((1 + abs(lean)) / 2, 0)} of the size near it."
+            if abs(lean) >= 0.01
+            else "buyers and sellers hold the same size near it."
+        ),
+        {"book": view, "walls": walls},
         stance=squash(lean, 0.5),
         confidence=0.15,
     )
@@ -118,9 +125,9 @@ def order_flow_imbalance(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     total = float(np.sum(flow))
     relative = total / (usual * len(flow)) if usual > 0 else 0.0
     span = (books[-1].retrieved_at - books[0].retrieved_at).total_seconds()
-    side = "buying" if total > 0 else "selling" if total < 0 else "neither"
+    side = "the buying side" if total > 0 else "the selling side" if total < 0 else "neither side"
     return AgentOutput(
-        f"Over {span:.0f} seconds and {len(books)} order books the pressure was on the {side} side.",
+        f"Over {span:.0f} seconds and {len(books)} order books the pressure was on {side}.",
         {"imbalance": total, "relative": relative, "samples": len(books), "seconds": span},
         stance=squash(relative, 1.0),
         confidence=0.1,
@@ -149,7 +156,10 @@ def cumulative_volume_delta(ctx: AgentContext, params: AgentParams) -> AgentOutp
     delta = volume.cumulative_delta(s)
     share = float(delta.delta[-20:].sum() / s.volumes[-20:].sum())
     clash = volume.price_flow_divergence(s.closes, delta.cumulative)
-    text = f"Net buying was {percent(share)} of volume over 20 bars ({'measured' if delta.measured else 'estimated'})."
+    text = (
+        f"Net {'buying' if share >= 0 else 'selling'} was {percent(abs(share))} of the volume over 20 bars "
+        f"({'measured' if delta.measured else 'estimated'})."
+    )
     if clash is not None:
         text += f" {clash.detail}"
     return AgentOutput(
@@ -189,11 +199,12 @@ def trade_flow(ctx: AgentContext, params: AgentParams) -> AgentOutput:
             impact = micro.kyle_lambda(prints)
         except JarvisError as exc:
             ctx.warn(exc.message)
-    lean = float(flow["imbalance"])
+    lean, pace = float(flow["imbalance"]), len(prints) / minutes
     return AgentOutput(
-        f"{len(prints)} trades, {len(prints) / minutes:.0f} per minute, with {percent(abs(lean), 0)} more "
-        f"{'buying' if lean > 0 else 'selling'}. The largest 5% make up {percent(large, 0)} of the volume.",
-        {"flow": flow, "per_minute": len(prints) / minutes, "large_share": large, "price_impact": impact},
+        f"{counted(len(prints), 'trade')}, {number(pace, 0 if pace >= 10 else 1)} per minute. "
+        f"{'Buyers' if lean > 0 else 'Sellers'} started {percent((1 + abs(lean)) / 2, 0)} of the volume, and the "
+        f"largest 5% of trades make up {percent(large, 0)} of it.",
+        {"flow": flow, "per_minute": pace, "large_share": large, "price_impact": impact},
         stance=squash(lean, 0.4),
         confidence=0.15,
     )
@@ -225,18 +236,24 @@ def market_impact(ctx: AgentContext, params: QuantityParams) -> AgentOutput:
     if not s.has_volume or s.volumes[-20:].sum() <= 0:
         raise NotApplicable("This source has no volume for the instrument.")
     daily, wild = float(s.volumes[-20:].mean()), float(log_returns(s)[-60:].std(ddof=1))
-    quantity = params.quantity or daily * 0.01
+    item = ctx.instrument
+    quantity = params.quantity or max(item.min_quantity, portfolio.round_down(daily * 0.01, item.lot_step))
     curve = {f"{m:g}x": micro.square_root_impact(quantity * m, daily, wild) for m in (0.5, 1, 2, 5)}
     push, price = curve["1x"], float(s.closes[-1])
     return AgentOutput(
-        f"{quantity:,.0f} {ctx.instrument.quantity_unit} is {percent(quantity / daily, 2)} of a usual day and would "
-        "push "
-        f"the price by about {percent(push, 2)}.",
+        f"{plain(quantity)} {item.quantity_unit} is {percent(quantity / daily, 2)} of a usual day and would push the "
+        f"price by about {percent(push, 2)}.",
         {
             "quantity": quantity, "share_of_day": quantity / daily, "impact": push,
-            "cost": ctx.instrument.notional(quantity, price) * push, "curve": curve,
+            "cost": item.notional(quantity, price) * push, "curve": curve,
         },
     )  # fmt: skip
+
+
+class SlippageParams(AgentParams):
+    quantity: float = Field(
+        default=0, ge=0, le=1e12, description="Quantity to buy; 0 means about 10,000 in the currency of the price"
+    )
 
 
 @D.agent(
@@ -245,7 +262,7 @@ def market_impact(ctx: AgentContext, params: QuantityParams) -> AgentOutput:
     purpose="Estimates the difference between the price you see and the price you would get.",
     method="Walks the real order book when there is one; otherwise a quarter of the spread plus market impact",
     needs=(Need.BARS, Need.QUOTE, Need.ORDER_BOOK),
-    params=QuantityParams,
+    params=SlippageParams,
     minimum_bars=40,
     evidence=EvidenceLabel.MODEL_OUTPUT,
     outputs={
@@ -257,26 +274,33 @@ def market_impact(ctx: AgentContext, params: QuantityParams) -> AgentOutput:
     },
     limits=("Fast markets can slip far more than any estimate.",),
 )
-def slippage_estimation(ctx: AgentContext, params: QuantityParams) -> AgentOutput:
+def slippage_estimation(ctx: AgentContext, params: SlippageParams) -> AgentOutput:
     quote = ctx.quote()
     s = ctx.daily(120, minimum=40)
     daily = float(s.volumes[-20:].mean()) if s.has_volume else 0.0
-    quantity = params.quantity or max(ctx.instrument.min_quantity, ctx.instrument.lot_step)
+    item = ctx.instrument
+    usual = portfolio.round_down(10_000 / (quote.mid * item.contract_size), item.lot_step)
+    quantity = params.quantity or max(item.min_quantity, usual)
+    middle, depth, short = quote.mid, None, ""
     try:
-        walked = micro.walk_book(ctx.order_books()[-1], OrderSide.BUY, quantity)
-        method, per_unit = "order_book", float(walked["average_price"]) - quote.mid
-        depth: bool | None = bool(walked["enough_depth"])
+        book = ctx.order_books()[-1]
+        walked = micro.walk_book(book, OrderSide.BUY, quantity)
+        # The book's own middle: the quote was asked for a moment earlier, and the price moves in between.
+        middle = book.mid
+        method, per_unit = "order_book", float(walked["average_price"]) - middle
+        depth = bool(walked["enough_depth"])
+        if not depth:
+            short = f" The visible book holds only {plain(float(walked['filled']))} of it."
     except JarvisError:
         slip = estimate_slippage(
-            quote.mid, quote.spread or assumed_spread(ctx.instrument, quote.mid), quantity,
+            quote.mid, quote.spread or assumed_spread(item, quote.mid), quantity,
             average_daily_quantity=daily or None, daily_volatility=float(log_returns(s)[-60:].std(ddof=1)),
         )  # fmt: skip
-        method, per_unit, depth = "model", slip.total, None
-    share = per_unit / quote.mid
+        method, per_unit = "model", slip.total
+    share = per_unit / middle
     return AgentOutput(
-        f"Buying {quantity:,.0f} {ctx.instrument.quantity_unit} would cost about {percent(share, 3)} more than the "
-        "middle "
-        f"price ({'from the order book' if method == 'order_book' else 'estimated'}).",
+        f"Buying {plain(quantity)} {item.quantity_unit} would cost about {percent(share, 3)} more than the "
+        f"middle price ({'from the order book' if method == 'order_book' else 'estimated'}).{short}",
         {"method": method, "quantity": quantity, "per_unit": per_unit, "fraction": share, "enough_depth": depth},
     )
 
@@ -290,8 +314,8 @@ def slippage_estimation(ctx: AgentContext, params: QuantityParams) -> AgentOutpu
     minimum_bars=60,
     outputs={
         "quoted": "Spread from the source, as a fraction of the price, if it has both prices",
-        "from_highs_lows": "Corwin-Schultz estimate from daily highs and lows",
-        "from_closes": "Roll estimate from closes, when it exists",
+        "from_highs_lows": "Corwin-Schultz estimate from daily highs and lows, as a fraction of the price",
+        "from_closes": "Roll estimate from closes, as a fraction of the price, when it exists",
         "assumed": "Spread that the paper account assumes",
         "best": "The most reliable of these",
         "best_source": "Where it comes from",
@@ -308,14 +332,13 @@ def spread_analysis(ctx: AgentContext, params: AgentParams) -> AgentOutput:
             quoted = quote.spread / quote.mid
     except JarvisError as exc:
         ctx.warn(exc.message)
-    ranges, closes = micro.corwin_schultz_spread(s), micro.roll_spread(s)
-    closes_share = closes / price if closes is not None else None
+    ranges, closes = micro.corwin_schultz_spread(s) if has_range(s) else None, micro.roll_spread(s)
     assumed = assumed_spread(ctx.instrument, price) / price
     best, source = (quoted, "quoted") if quoted is not None else (assumed, "assumed")
     return AgentOutput(
         f"The spread is {percent(best, 3)} of the price ({source}).",
         {
-            "quoted": quoted, "from_highs_lows": ranges, "from_closes": closes_share, "assumed": assumed, "best": best,
+            "quoted": quoted, "from_highs_lows": ranges, "from_closes": closes, "assumed": assumed, "best": best,
             "best_source": source,
         },
     )  # fmt: skip
@@ -339,7 +362,7 @@ def spread_analysis(ctx: AgentContext, params: AgentParams) -> AgentOutput:
 def auction_dynamics(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     if ctx.instrument.calendar.kind == "continuous":
         raise NotApplicable("This market never closes, so it has no opening or closing auction.")
-    s = ctx.daily(260, minimum=60)
+    s = ctx.ranged(ctx.daily(260, minimum=60))
     unit = np.mean(s.highs[-60:] - s.lows[-60:])
     gaps = s.opens[1:] - s.closes[:-1]
     filled = np.where(gaps > 0, s.lows[1:] <= s.closes[:-1], s.highs[1:] >= s.closes[:-1])
@@ -379,7 +402,7 @@ def auction_dynamics(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     limits=("Nobody can see from bars whether stop orders were really hit.",),
 )
 def liquidity_sweep(ctx: AgentContext, params: AgentParams) -> AgentOutput:
-    s = ctx.bars()
+    s = ctx.ranged(ctx.bars())
     sweeps = liquidity_sweeps(s)
     after = [math.log(s.closes[x.index + 5] / s.closes[x.index]) * x.direction for x in sweeps if x.index + 5 < len(s)]
     average = float(np.mean(after)) if after else None
@@ -390,13 +413,15 @@ def liquidity_sweep(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     newest = sweeps[-1] if sweeps and sweeps[-1].index >= len(s) - 5 else None
     works = chance is not None and chance < 0.05 and average is not None and average > 0
     text = (
-        f"The price crossed {number(newest.level)} for a moment and came back."
+        f"The price crossed {ctx.price(newest.level)} for a moment and came back."
         if newest
         else "There is no recent sweep."
     )
     if average is not None and len(after) >= 10:
-        text += f" After {len(after)} earlier sweeps the price moved {percent(average, 2)} the expected way" + (
-            "." if works else ", which can be chance."
+        text += (
+            f" After {len(after)} earlier sweeps the price moved {percent(abs(average), 2)} "
+            f"{'the expected way' if average >= 0 else 'against the expected way'}"
+            + ("." if works else ", which can be chance." if chance is None or chance >= 0.05 else ", so they misled.")
         )
     return AgentOutput(
         text,

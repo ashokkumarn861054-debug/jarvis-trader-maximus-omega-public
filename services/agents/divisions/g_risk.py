@@ -9,8 +9,10 @@ import numpy as np
 from pydantic import Field
 
 from core.contracts.market import FloatArray
+from core.contracts.schemas import MAX_ORDER_QUANTITY
 from core.contracts.vocabulary import EvidenceLabel, Timeframe
 from core.exceptions import InsufficientDataError
+from core.money import plain
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need, NeedsInput, NotApplicable
 from services.agents.tools import aligned_returns, last, log_returns, number, percent
 from services.markets.instruments import get_instrument
@@ -98,7 +100,7 @@ def position_sizing(ctx: AgentContext, params: SizeParams) -> AgentOutput:
     quantity = portfolio.round_down(min(wanted, most), item.lot_step)
     if quantity < item.min_quantity:
         return AgentOutput(
-            f"Even the smallest quantity ({item.min_quantity:g} {item.quantity_unit}) risks more than "
+            f"Even the smallest quantity ({plain(item.min_quantity)} {item.quantity_unit}) risks more than "
             f"{percent(share)} of the account, so this trade does not fit.",
             {
                 "quantity": 0.0, "entry": entry, "stop": stop, "loss_at_stop": 0.0, "value": 0.0,
@@ -107,9 +109,8 @@ def position_sizing(ctx: AgentContext, params: SizeParams) -> AgentOutput:
         )  # fmt: skip
     loss = quantity * abs(entry - stop) * unit
     return AgentOutput(
-        f"{quantity:,.10g} {item.quantity_unit} at {number(entry)} with a stop at {number(stop)} would lose "
-        f"{loss:,.0f} "
-        f"{currency} at the stop, {percent(loss / equity, 2)} of the account.",
+        f"{plain(quantity)} {item.quantity_unit} at {ctx.price(entry)} with a stop at {ctx.price(stop)} would lose "
+        f"{loss:,.0f} {currency} at the stop, {percent(loss / equity, 2)} of the account.",
         {
             "quantity": quantity, "entry": entry, "stop": stop, "loss_at_stop": loss, "value": quantity * entry * unit,
             "cut_by_limit": most < wanted,
@@ -234,7 +235,7 @@ def volatility_adjusted_risk(ctx: AgentContext, params: TargetParams) -> AgentOu
         if h.symbol == item.symbol:
             rows.append({"symbol": h.symbol, "volatility_brought": abs(h.value) / equity * expected})
     return AgentOutput(
-        f"{item.symbol} is expected to move {percent(expected, 0)} a year. {quantity:,.10g} {item.quantity_unit} "
+        f"{item.symbol} is expected to move {percent(expected, 0)} a year. {plain(quantity)} {item.quantity_unit} "
         f"({percent(share, 0)} of the account) would alone bring the accepted {percent(params.target, 0)}.",
         {
             "expected_volatility": expected, "quantity": quantity, "share_of_account": share,
@@ -558,7 +559,7 @@ def tail_risk(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     outputs={
         "limits": "Each limit, what is used, and the share",
         "exceeded": "Limits that are exceeded now",
-        "reckless_order_refused": "Whether an order of a thousand times the account was refused",
+        "reckless_order_refused": "Whether an order far larger than the account was refused; none when not tested",
         "refused_by": "Controls that refused it",
     },
     limits=("The test order is only checked, never placed.", _PAPER),
@@ -582,24 +583,34 @@ def risk_limit_enforcement(ctx: AgentContext, params: AgentParams) -> AgentOutpu
     price = float(ctx.daily(5, minimum=2).closes[-1])
     item = ctx.instrument
     rate = ctx.account.rate(item.quote_currency)
-    huge = portfolio.round_down(min(1000 * equity / (price * rate * item.contract_size), 1e12), item.lot_step)
-    answer = ctx.preview_order(
-        {"instrument": item.symbol, "side": "buy", "quantity_lots": max(huge, item.min_quantity),
-         "stop_loss": item.round_price(price * 0.9)}
-    )["decision"]  # fmt: skip
-    refused = not answer["approved"]
+    unit = price * rate * item.contract_size
+    # A thousand times the account, or as much as one order may hold, which is less for a coin worth a few rupees.
+    huge = portfolio.round_down(min(1000 * equity / unit, MAX_ORDER_QUANTITY), item.lot_step)
+    times = huge * unit / equity
+    refused, refused_by, tested = None, [], "No order can be large enough to test the risk layer with this instrument."
+    if times >= 5:
+        answer = ctx.preview_order(
+            {
+                "instrument": item.symbol,
+                "side": "buy",
+                "quantity_lots": huge,
+                "stop_loss": item.round_price(price * 0.9),
+            }
+        )["decision"]
+        refused, refused_by = not answer["approved"], [c["control"] for c in answer["checks"] if not c["passed"]]
+        tested = (
+            f"A test order of {times:,.0f} times the account was {'refused, as it must be' if refused else 'accepted'}."
+        )
     exceeded = [str(r["limit"]) for r in rows if float(str(r["share"])) > 1]
     top = max(rows, key=lambda r: float(str(r["share"])))
-    warnings = [] if refused else ["The risk layer accepted a reckless order. Stop trading and report this."]
+    warnings = ["The risk layer accepted a reckless order. Stop trading and report this."] if refused is False else []
     if exceeded:
         warnings.append(f"Exceeded: {', '.join(e.replace('_', ' ') for e in exceeded)}.")
     return AgentOutput(
-        f"The most used limit is {str(top['limit']).replace('_', ' ')} ({percent(float(str(top['share'])), 0)}). A "
-        "test "
-        f"order of a thousand times the account was {'refused, as it must be' if refused else 'accepted'}.",
+        f"The most used limit is {str(top['limit']).replace('_', ' ')} ({percent(float(str(top['share'])), 0)}). "
+        f"{tested}",
         {
-            "limits": rows, "exceeded": exceeded, "reckless_order_refused": refused,
-            "refused_by": [c["control"] for c in answer["checks"] if not c["passed"]],
+            "limits": rows, "exceeded": exceeded, "reckless_order_refused": refused, "refused_by": refused_by,
         },
         warnings=warnings,
     )  # fmt: skip

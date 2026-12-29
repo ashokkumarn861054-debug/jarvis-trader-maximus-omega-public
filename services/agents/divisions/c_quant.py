@@ -21,7 +21,8 @@ _GROUP = (Need.BARS, Need.GROUP)
     "statistical_analysis",
     "Statistical analysis",
     purpose="Describes how returns are distributed and whether past returns say anything about the next one.",
-    method="Moments, a normality test, and a joint test of the first ten autocorrelations",
+    method="Moments, a normality test, and a joint test of the first ten autocorrelations that allows for calm and "
+    "wild times",
     minimum_bars=100,
     outputs={
         "distribution": "Average, spread, skew, tails, and extremes of returns",
@@ -34,12 +35,16 @@ _GROUP = (Need.BARS, Need.GROUP)
 def statistical_analysis(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     r = log_returns(ctx.bars())
     facts = statistics.describe(r)
-    _, p_value = statistics.ljung_box(r)
+    _, p_value = statistics.ljung_box(r, clustered=True)
     _, size_p = statistics.ljung_box(np.abs(r))
-    tails = "fatter" if facts["excess_kurtosis"] > 0.5 else "about the same"
+    tails = "fatter than" if facts["excess_kurtosis"] > 0.5 else "about as fat as"
     return AgentOutput(
-        f"The usual bar moves {percent(facts['std'], 2)}, with tails {tails} as in a normal distribution. Past returns "
-        f"{'do' if p_value < 0.05 else 'do not'} help to predict the next one.",
+        f"The usual bar moves {percent(facts['std'], 2)}, with tails {tails} in a normal distribution. "
+        + (
+            "The next return depends a little on earlier ones, which costs can easily eat."
+            if p_value < 0.05
+            else "Past returns say nothing about the next one."
+        ),
         {
             "distribution": facts, "memory_p_value": p_value, "has_memory": p_value < 0.05,
             "size_has_memory": size_p < 0.05,
@@ -165,7 +170,7 @@ def hypothesis_testing(ctx: AgentContext, params: AgentParams) -> AgentOutput:
         row["corrected_p_value"] = p
     survivors = [str(x["claim"]) for x in rows if float(str(x["corrected_p_value"])) < 0.05]
     return AgentOutput(
-        f"Of {len(rows)} calendar claims, {len(survivors)} survive the test"
+        f"Of {len(rows)} calendar claims, {len(survivors)} {'survives' if len(survivors) == 1 else 'survive'} the test"
         + (f": {', '.join(survivors)}." if survivors else ". What looks like a pattern is most likely chance."),
         {"average_return": statistics.mean_test(r), "effects": rows, "survivors": survivors},
     )
@@ -256,7 +261,7 @@ def cointegration(ctx: AgentContext, params: AgentParams) -> AgentOutput:
         text = f"{symbol} stays in a stable relation with {partner['symbol']}."
         whole, current = float(str(partner["hedge_ratio"])), float(str(partner["hedge_ratio_recent"]))
         if abs(current - whole) > 0.25 * abs(whole):
-            text += f" The ratio between them has drifted from {number(whole)} to {number(current)}."
+            text += f" The ratio between them has drifted from {whole:.3g} to {current:.3g}."
     return AgentOutput(text, {"tests": rows, "partner": partner, "limit": 0.01 if strict else 0.05})
 
 
@@ -323,7 +328,7 @@ def time_series(ctx: AgentContext, params: HorizonParams) -> AgentOutput:
     found = forecasting.best_forecast(log_returns(s), float(s.closes[-1]), params.bars_ahead)
     low, high = found["range_80"]
     chance = float(found["probability_up"])
-    text = f"In {params.bars_ahead} bars the price is likely (80%) between {number(low)} and {number(high)}."
+    text = f"In {params.bars_ahead} bars the price is likely (80%) between {ctx.price(low)} and {ctx.price(high)}."
     text += (
         f" The {str(found['model']).replace('_', ' ')} model gives a rise a {percent(chance, 0)} chance."
         if found["has_edge"]
@@ -363,11 +368,11 @@ def mean_reversion_research(ctx: AgentContext, params: AgentParams) -> AgentOutp
     verdict = "yes" if sum(votes) >= 2 else "trends instead" if all(trending) else "no clear answer"
     return AgentOutput(
         {
-            "yes": "The price tends to return to its average.",
-            "trends instead": "The price tends to keep going, so buying dips blindly fits it badly.",
-            "no clear answer": "The price behaves much like a random walk, with no clear pull to an average.",
+            "yes": "The price tends to return to its average",
+            "trends instead": "The price tends to keep going, so buying dips blindly fits it badly",
+            "no clear answer": "The price behaves much like a random walk, with no clear pull to an average",
         }[verdict]
-        + f" (Hurst {hurst:.2f}, variance ratio {ratio:.2f})",
+        + f" (Hurst exponent {hurst:.2f}, variance ratio {ratio:.2f}).",
         {
             "returns_to_average": verdict, "unit_root_test": root, "hurst": hurst, "variance_ratio": ratio,
             "half_life_bars": statistics.half_life(prices) if votes[0] else None,
@@ -614,14 +619,14 @@ def regime_detection(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     change = regimes.cusum_change(s)
     wild = regimes.Regime.HIGH_VOLATILITY in reading.active
     agree = calmness == "single" or wild == (calmness == "wild")
+    name, reasons = reading.primary.value.replace("_", " "), " ".join(reading.reasons[:2])
+    text = reasons if reading.primary is regimes.Regime.UNCLASSIFIED else f"Market condition: {name}. {reasons}".strip()
+    if model.states > 1:
+        text += f" The size of the newest moves fits its {calmness} times ({percent(float(chances[state]), 0)} sure)."
+        if not agree:
+            text += " The two readings disagree, which is common when conditions are changing."
     return AgentOutput(
-        f"The market is {reading.primary.value.replace('_', ' ')}"
-        + (
-            f" and in its {calmness} state with probability {percent(float(chances[state]), 0)}."
-            if model.states > 1
-            else "."
-        )
-        + (f" {' '.join(reading.reasons[:2])}" if reading.reasons else ""),
+        text,
         {
             "regime": reading,
             "hidden_state": {"state": calmness, "probability": float(chances[state]), "usual_length_bars": lasting},

@@ -13,6 +13,7 @@ from pydantic import Field
 from services.agents.framework import AGENTS, AgentContext, AgentOutput, AgentParams, Division, Need
 from services.agents.planner import agents_for, classify, find_instrument, task
 from services.agents.tools import counted, log_returns, percent
+from services.markets.calendars import target_holidays
 from services.markets.instruments import get_instrument
 
 I = Division("I")  # noqa: E741 - the catalogue names its divisions A to J
@@ -110,14 +111,18 @@ class QualityParams(AgentParams):
 def data_quality_monitoring(ctx: AgentContext, params: QualityParams) -> AgentOutput:
     s = ctx.daily(500, minimum=30)
     calendar = get_instrument(s.symbol).calendar
-    dates = [c.timestamp.astimezone(calendar.tz).date() for c in s.candles]
+    # Daily bars carry their trading date at midnight UTC. In New York time that would be the day before.
+    dates = [c.timestamp.date() for c in s.candles]
     have = set(dates)
-    expected = [x.day for x in calendar.sessions_between(dates[0], dates[-1])]
+    closed = {
+        day for year in range(dates[0].year, ctx.now.year + 1) for day in target_holidays(year) if s.source == "ecb"
+    }
+    expected = [x.day for x in calendar.sessions_between(dates[0], dates[-1]) if x.day not in closed]
     missing = [d.isoformat() for d in expected if d not in have]
     previous = None
     for back in range(1, 15):
         session = calendar.session((ctx.now - timedelta(days=back)).date())
-        if session is not None:
+        if session is not None and session.day not in closed:
             previous = session.day
             break
     stale = previous is not None and dates[-1] < previous
@@ -136,13 +141,13 @@ def data_quality_monitoring(ctx: AgentContext, params: QualityParams) -> AgentOu
     quality = "poor" if splits or share > 0.05 else "check" if missing or stale or big or zero else "good"
     problems = []
     if missing:
-        problems.append(f"{len(missing)} trading days are missing")
+        problems.append(counted(len(missing), "trading day is missing", "trading days are missing"))
     if stale:
         problems.append("the newest bar is old")
     if splits:
-        problems.append(f"{len(splits)} moves look like share splits")
+        problems.append(counted(len(splits), "move looks like a share split", "moves look like share splits"))
     elif big:
-        problems.append(f"{len(big)} moves are unusually large")
+        problems.append(counted(len(big), "move is unusually large", "moves are unusually large"))
     return AgentOutput(
         f"{s.symbol}: {len(s)} daily bars, quality {quality}"
         + (f" ({', '.join(problems)})." if problems else "."),

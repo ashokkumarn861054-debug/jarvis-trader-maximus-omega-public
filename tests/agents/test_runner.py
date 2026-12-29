@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
+from core.exceptions import InvalidRequestError
 from infrastructure.database.models import AgentRunRecord
 from services.agents.framework import AGENTS, AgentOutput, AgentRequest, AgentStatus, Division, Need
 from services.agents.platform import Caller
@@ -104,3 +105,5 @@ def test_order_words_in_any_case_reach_the_risk_layer(server: Server) -> None:
     )
     assert preview["decision"]["approved"] is True
     assert data.account.orders() == []  # a preview places nothing
+    with pytest.raises(InvalidRequestError, match="Quantity lots: Input should be less than or equal to 10000000"):
+        data.preview_order({"instrument": SHARE, "side": "buy", "quantity_lots": 1e9})

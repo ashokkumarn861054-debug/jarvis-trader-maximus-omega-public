@@ -42,15 +42,20 @@ def simulate_paths(
     """Matrix of cumulative growth factors, one row per path.
 
     ``block_bootstrap`` replays runs of real returns, so fat tails and short-term clustering are kept. ``normal`` draws
-    independent normal returns.
+    independent normal returns. ``drift`` replaces the average growth of the price for each bar; with 0 the average
+    outcome is the present price, so no position in it has an edge.
     """
     if len(returns) < 60:
         raise InsufficientDataError("A simulation needs at least 60 past returns.")
     if not 1 <= horizon <= 2_600 or not 100 <= paths <= 20_000:
         raise InvalidRequestError("The horizon must be 1 to 2,600 bars and the number of paths 100 to 20,000.")
     rng = np.random.default_rng(seed)
+    # Growth and not the average log return: a price whose log return is zero still gains half its variance.
+    growth = float(np.log(np.mean(np.exp(returns))))
     if method == "normal":
-        drawn = rng.normal(float(np.mean(returns)), float(np.std(returns, ddof=1)), size=(paths, horizon))
+        average, spread = float(np.mean(returns)), float(np.std(returns, ddof=1))
+        growth = average + spread**2 / 2
+        drawn = rng.normal(average, spread, size=(paths, horizon))
     elif method == "block_bootstrap":
         size = min(block, len(returns) // 4)
         pieces = math.ceil(horizon / size)
@@ -60,7 +65,7 @@ def simulate_paths(
     else:
         raise InvalidRequestError("The method must be 'block_bootstrap' or 'normal'.")
     if drift is not None:
-        drawn = drawn - float(np.mean(returns)) + drift
+        drawn = drawn - growth + drift
     return np.asarray(np.exp(np.cumsum(drawn, axis=1)), dtype=np.float64)
 
 
@@ -93,7 +98,7 @@ def simulate_summary(
         "Past returns are replayed in blocks."
         if method == "block_bootstrap"
         else "Returns are independent and normally distributed.",
-        "The average return is set to zero."
+        "The price has no trend: it is the same on average at the end."
         if zero_drift
         else "The average past return continues, which is a strong assumption.",
         "The future is drawn from the same conditions as the sample.",

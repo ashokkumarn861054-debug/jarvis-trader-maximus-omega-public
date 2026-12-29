@@ -9,10 +9,11 @@ from typing import Any, Literal
 import numpy as np
 from pydantic import Field
 
-from core.contracts.vocabulary import EvidenceLabel, Timeframe
+from core.contracts.vocabulary import DataClass, EvidenceLabel, Timeframe
 from core.exceptions import InsufficientDataError, JarvisError
+from core.money import plain
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need, NeedsInput, NotApplicable
-from services.agents.tools import counted, last, log_returns, number, percent
+from services.agents.tools import counted, last, log_returns, percent
 from services.markets.compliance import assess
 from services.quantitative.indicators import atr
 from services.quantitative.microstructure import square_root_impact
@@ -77,10 +78,15 @@ def order_validation(ctx: AgentContext, params: CheckedOrder) -> AgentOutput:
     answer = ctx.preview_order({k: v for k, v in order.items() if v is not None})
     decision = answer["decision"]
     passed = sum(bool(c["passed"]) for c in decision["checks"])
+    waits = params.order_type == "market" and answer.get("would_fill_now") is False
+    what = f"this order to {params.side} {plain(float(order['quantity_lots']))} {item.quantity_unit}"
+    accepted = f"The risk layer would accept {what}." + (
+        " It would then wait, because there is no live price to fill it at now." if waits else ""
+    )
     return AgentOutput(
-        "The risk layer would accept this order."
+        accepted
         if decision["approved"]
-        else f"The risk layer would refuse this order: {' '.join(decision['reasons'][:3])}",
+        else f"The risk layer would refuse {what}: {' '.join(decision['reasons'][:3])}",
         {
             "allowed": decision["approved"], "problems": decision["reasons"], "controls_passed": passed,
             "controls_total": len(decision["checks"]), "expected_price": answer.get("estimated_fill_price"),
@@ -162,13 +168,25 @@ def execution_planning(ctx: AgentContext, params: PlanParams) -> AgentOutput:
     else:
         style, why = "market", "the order is small and the spread is narrow"
     return AgentOutput(
-        f"Best way: {style.replace('_', ' ')}, because {why}. Doing it at once would cost about {percent(cost, 3)}.",
+        f"Best way for {plain(quantity)} {ctx.instrument.quantity_unit}: {style.replace('_', ' ')}, because {why}. "
+        f"Doing it at once would cost about {percent(cost, 3)}.",
         {"style": style, "why": why, "share_of_day": share, "expected_cost": cost, "days": days},
     )
 
 
 class SliceParams(OrderParams):
+    quantity: float | None = Field(
+        default=None, gt=0, le=1e12, description="Quantity; empty for a hundred times the smallest one"
+    )
     slices: int = Field(default=6, ge=2, le=50, description="Number of parts")
+
+
+def _whole_order(ctx: AgentContext, params: SliceParams) -> float:
+    """The smallest quantity cannot be split, so the example without a quantity is a larger one."""
+    if params.quantity is None:
+        smallest = max(ctx.instrument.min_quantity, ctx.instrument.lot_step)
+        params = params.model_copy(update={"quantity": round(100 * smallest, 10)})
+    return _quantity(ctx, params)
 
 
 def _split(ctx: AgentContext, quantity: float, weights: np.ndarray) -> list[float]:
@@ -211,7 +229,7 @@ def _today(ctx: AgentContext) -> tuple[datetime, datetime]:
     limits=("The volume of today can differ a lot from the average.", _PLAN),
 )
 def vwap_execution(ctx: AgentContext, params: SliceParams) -> AgentOutput:
-    quantity = _quantity(ctx, params)
+    quantity = _whole_order(ctx, params)
     s = ctx.bars(1000, Timeframe.M15, minimum=80)
     if not s.has_volume or s.volumes.sum() <= 0:
         raise NotApplicable("A VWAP plan needs volume, and this source has none for the instrument.")
@@ -232,9 +250,9 @@ def vwap_execution(ctx: AgentContext, params: SliceParams) -> AgentOutput:
     schedule = [{"start": t, "quantity": q} for t, q in zip(times, parts, strict=True) if q > 0]
     share = max(parts) / quantity
     return AgentOutput(
-        f"{counted(len(schedule), 'part')} between {start.astimezone(zone):%H:%M} and {end.astimezone(zone):%H:%M}; "
-        "the largest is "
-        f"{percent(share, 0)} of the order, when most volume usually trades.",
+        f"{counted(len(schedule), 'part')} between {start.astimezone(zone):%H:%M} and "
+        f"{end.astimezone(zone):%H:%M %Z}; the largest is {percent(share, 0)} of the order, when most volume usually "
+        "trades.",
         {
             "schedule": schedule, "largest_part": share,
             "sessions_used": len(set(session_ids(s, ctx.instrument.calendar).tolist())),
@@ -261,7 +279,7 @@ class TimeParams(SliceParams):
     limits=("Ignores how volume changes during the day.", _PLAN),
 )
 def twap_execution(ctx: AgentContext, params: TimeParams) -> AgentOutput:
-    quantity = _quantity(ctx, params)
+    quantity = _whole_order(ctx, params)
     start, end = _today(ctx)
     gap = params.minutes * 60 / params.slices
     # The same order always gets the same plan, so that it can be checked again.
@@ -327,9 +345,12 @@ def limit_order_logic(ctx: AgentContext, params: LimitParams) -> AgentOutput:
         )  # fmt: skip
     best = max(rows, key=lambda r: r["gain"])
     return AgentOutput(
-        f"A limit at {number(best['price'])} was reached within {n} days in {percent(best['chance_of_fill'], 0)} of "
-        "past "
-        f"cases and was {percent(best['gain'], 2)} better on average than trading at once.",
+        f"A limit at {ctx.price(best['price'])} was reached within {counted(n, 'day')} in "
+        f"{percent(best['chance_of_fill'], 0)} of past cases and was {percent(best['gain'], 2)} better on average than "
+        "trading at once."
+        if best["ranges_away"]
+        else f"Waiting up to {counted(n, 'day')} for a better price did not pay on average: missed trades cost more "
+        "than the better fills saved.",
         {
             "choices": rows, "suggested_price": best["price"], "chance_of_fill": best["chance_of_fill"],
             "gain": best["gain"],
@@ -362,6 +383,8 @@ def market_order_safeguards(ctx: AgentContext, params: OrderParams) -> AgentOutp
     size = move / usual if usual > 0 else 0.0
     normal = ctx.instrument.typical_spread / quote.mid
     problems = []
+    if quote.data_class is DataClass.END_OF_DAY:
+        problems.append("There is no live price: this source gives one price a day, so the order would wait.")
     if quote.is_stale:
         problems.append("The price is too old.")
     if quote.session_open is False:
@@ -376,7 +399,7 @@ def market_order_safeguards(ctx: AgentContext, params: OrderParams) -> AgentOutp
     edge = quote.ask if sign > 0 else quote.bid
     worst = ctx.instrument.round_price(edge * (1 + sign * max(0.002, 0.25 * usual)))
     return AgentOutput(
-        f"A market order looks safe. Do not accept a price {'above' if sign > 0 else 'below'} {number(worst)}."
+        f"A market order looks safe. Do not accept a price {'above' if sign > 0 else 'below'} {ctx.price(worst)}."
         if not problems
         else f"Do not use a market order now. {' '.join(problems)}",
         {

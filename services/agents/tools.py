@@ -25,17 +25,35 @@ def move(series: CandleSeries, bars: int) -> float:
     return float(series.closes[-1] / series.closes[-1 - bars] - 1.0)
 
 
+def move_since(series: CandleSeries, start: float) -> float:
+    """Change from the last close at or before the moment ``start`` (epoch seconds) to the newest one, as a fraction."""
+    at = int(np.searchsorted(series.epochs, start, side="right")) - 1
+    return float(series.closes[-1] / series.closes[at] - 1.0) if at >= 0 else math.nan
+
+
 def squash(value: float, scale: float = 1.0) -> float:
     """Any number as a stance between -1 and 1. ``nan`` becomes 0, which is no view."""
     return math.tanh(value / scale) if math.isfinite(value) else 0.0
 
 
 def percent(value: float | None, digits: int = 1) -> str:
-    return "unknown" if value is None or not math.isfinite(value) else f"{value * 100:.{digits}f}%"
+    """A fraction as a percentage. A small one keeps its first digit, because "0.0%" would say it is nothing."""
+    if value is None or not math.isfinite(value):
+        return "unknown"
+    share = value * 100
+    if 1e-9 < abs(share) <= 0.5 * 10.0**-digits:
+        share = float(f"{share:.0e}")
+        digits = -math.floor(math.log10(abs(share)))
+    return f"{round(share, digits) + 0.0:.{digits}f}%"  # adding zero turns -0.0 into 0.0
 
 
 def number(value: float | None, digits: int = 2) -> str:
-    return "unknown" if value is None or not math.isfinite(value) else f"{value:,.{digits}f}"
+    return "unknown" if value is None or not math.isfinite(value) else f"{round(value, digits) + 0.0:,.{digits}f}"
+
+
+def has_range(series: CandleSeries) -> bool:
+    """False when every bar is one price, as with a central bank's daily rate: it has no open, high, or low."""
+    return bool(np.any(series.highs > series.lows))
 
 
 def side_word(value: float, margin: float = 0.15) -> str:

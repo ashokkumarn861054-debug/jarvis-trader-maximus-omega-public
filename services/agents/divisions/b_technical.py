@@ -79,10 +79,12 @@ def support_resistance(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     parts = []
     if below:
         parts.append(
-            f"support at {number(below.price)} ({below.touches} touches, {number(down, 1)} average ranges away)"
+            f"support at {ctx.price(below.price)} ({below.touches} touches, {number(down, 1)} average ranges away)"
         )
     if above:
-        parts.append(f"resistance at {number(above.price)} ({above.touches} touches, {number(up, 1)} ranges away)")
+        parts.append(
+            f"resistance at {ctx.price(above.price)} ({above.touches} touches, {number(up, 1)} average ranges away)"
+        )
     return AgentOutput(
         f"The nearest levels are {' and '.join(parts)}." if parts else "No price was tested twice in these bars.",
         {
@@ -118,7 +120,7 @@ def market_structure(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     text = f"The turning points form {shape}."
     if newest is not None and fresh:
         kind = "a change of character" if newest.event is structure.StructureEvent.CHANGE_OF_CHARACTER else "a break"
-        text += f" There was {kind} {'above' if newest.direction > 0 else 'below'} {number(newest.level)} recently."
+        text += f" There was {kind} {'above' if newest.direction > 0 else 'below'} {ctx.price(newest.level)} recently."
     stance = 0.6 * found.trend + (0.4 * newest.direction if fresh and newest is not None else 0.0)
     return AgentOutput(
         text,
@@ -148,7 +150,7 @@ def market_structure(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     limits=("A few bars say little on their own; other agents add the wider view.",),
 )
 def price_action(ctx: AgentContext, params: AgentParams) -> AgentOutput:
-    s = ctx.bars()
+    s = ctx.ranged(ctx.bars())
     ranges = s.highs - s.lows
     safe = np.where(ranges > 0, ranges, np.nan)
     position = (s.closes - s.lows) / safe
@@ -169,8 +171,9 @@ def price_action(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     ][-5:]
     where = last(position)
     note = " Its range is the narrowest of seven, which often comes before a larger move." if narrow else ""
+    closed = f"that closed {percent(where, 0)} of the way up its range" if ranges[-1] > 0 else "with a single price"
     return AgentOutput(
-        f"The last bar is an {kind} bar that closed {percent(where, 0)} of the way up its range.{note}",
+        f"The last bar is an {kind} bar {closed}.{note}",
         {
             "close_position": where, "bar_kind": kind, "narrowest_of_seven": narrow, "open_gaps": gaps,
             "order_blocks": blocks, "five_bar_push": push,
@@ -193,7 +196,7 @@ def price_action(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     limits=("Rare patterns have too few past cases to judge. The success rate then says nothing.",),
 )
 def candlestick(ctx: AgentContext, params: AgentParams) -> AgentOutput:
-    s = ctx.bars()
+    s = ctx.ranged(ctx.bars())
     everything = structure.candle_patterns(s, lookback=len(s) - 5)
     recent = [p for p in everything if p.index >= len(s) - 3]
     ahead = np.full(len(s), np.nan)
@@ -373,7 +376,9 @@ def volatility_agent(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     ahead = _volatility_ahead(log_returns(s), volatility.annualisation(s, ctx.instrument.calendar))
     text = f"Yearly volatility is {percent(yearly, 0)}, higher than in {percent(rank, 0)} of past periods."
     if ahead:
-        text += f" The next bar is expected to move at a yearly rate of {percent(ahead['yearly'], 0)}."
+        change = ahead["yearly"] / yearly if yearly > 0 else 1.0
+        way = "lower" if change < 0.8 else "higher" if change > 1.25 else "about the same"
+        text += f" The forecast for the next bar is {way}: {percent(ahead['yearly'], 0)} a year."
     if squeeze:
         text += " The bands are squeezed, so a larger move may follow, in either direction."
     return AgentOutput(
@@ -452,7 +457,7 @@ def vwap(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     width = (last(bands.upper) - level) / 2
     distance = (price - level) / width if width > 0 else 0.0
     return AgentOutput(
-        f"The price is {'above' if price > level else 'below'} the {kind} VWAP of {number(level)}, "
+        f"The price is {'above' if price > level else 'below'} the {kind} VWAP of {ctx.price(level)}, "
         f"{abs(distance):.1f} deviations away.",
         {
             "vwap": level, "kind": kind, "anchor": s.candles[anchor].timestamp, "distance": distance,
@@ -486,8 +491,8 @@ def volume_profile(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     price = float(s.closes[-1])
     place = "above" if price > found.value_area_high else "below" if price < found.value_area_low else "inside"
     return AgentOutput(
-        f"Most volume traded at {number(found.point_of_control)}. The price is {place} the main zone from "
-        f"{number(found.value_area_low)} to {number(found.value_area_high)}.",
+        f"Most volume traded at {ctx.price(found.point_of_control)}. The price is {place} the main zone from "
+        f"{ctx.price(found.value_area_low)} to {ctx.price(found.value_area_high)}.",
         {
             "busiest_price": found.point_of_control, "zone_low": found.value_area_low,
             "zone_high": found.value_area_high, "position": place, "thin_zones": found.low_volume_nodes,
@@ -533,8 +538,8 @@ def market_profile(ctx: AgentContext, params: AgentParams) -> AgentOutput:
                 )
     found = volume.market_profile(used, bins=min(40, max(10, len(used))))
     text = (
-        f"Most time was spent at {number(found.point_of_control)}, mainly between {number(found.value_area_low)} and "
-        f"{number(found.value_area_high)}."
+        f"Most time was spent at {ctx.price(found.point_of_control)}, mainly between "
+        f"{ctx.price(found.value_area_low)} and {ctx.price(found.value_area_high)}."
     )
     if kind:
         text += f" After the first hour's range the day {kind}."
@@ -567,7 +572,7 @@ def breakout_detection(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     high, low = float(s.highs[-21:-1].max()), float(s.lows[-21:-1].min())
     if found is None:
         return AgentOutput(
-            f"No breakout: the price is inside its 20-bar range of {number(low)} to {number(high)}.",
+            f"No breakout: the price is inside its 20-bar range of {ctx.price(low)} to {ctx.price(high)}.",
             {"breakout": None, "convincing": False, "range_high": high, "range_low": low},
             stance=0.0,
             confidence=0.2,
@@ -576,7 +581,7 @@ def breakout_detection(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     convincing = found.held and (busy or found.margin_atr >= 0.5)
     way = "above" if found.direction > 0 else "below"
     return AgentOutput(
-        f"The price broke {way} {number(found.level)} by {found.margin_atr:.1f} average ranges and "
+        f"The price broke {way} {ctx.price(found.level)} by {found.margin_atr:.1f} average ranges and "
         f"{'held' if found.held else 'came back'}{', with strong volume' if busy else ''}.",
         {"breakout": found, "convincing": convincing, "range_high": high, "range_low": low},
         stance=found.direction * (0.7 if convincing else 0.25 if found.held else -0.2),
@@ -605,7 +610,7 @@ def reversal_detection(ctx: AgentContext, params: AgentParams) -> AgentOutput:
         signs[clash[0]].append("RSI contradicts the last extreme")
     recent = [x for x in structure.liquidity_sweeps(s) if x.index >= len(s) - 5]
     if recent:
-        signs[recent[-1].direction].append(f"the price briefly crossed {number(recent[-1].level)} and came back")
+        signs[recent[-1].direction].append(f"the price briefly crossed {ctx.price(recent[-1].level)} and came back")
     stretch = last(ind.zscore(s.closes, 20))
     if abs(stretch) >= 2:
         signs[-1 if stretch > 0 else 1].append(f"the price is {abs(stretch):.1f} deviations from its average")
@@ -648,9 +653,9 @@ def chart_pattern(ctx: AgentContext, params: AgentParams) -> AgentOutput:
             "There is no chart pattern near the present price.", {"patterns": found[:6], "active": None}, stance=0.0,
             confidence=0.1,
         )  # fmt: skip
-    state = "confirmed" if active.confirmed else f"not confirmed before a close beyond {number(active.trigger)}"
+    state = "confirmed" if active.confirmed else f"not confirmed before a close beyond {ctx.price(active.trigger)}"
     return AgentOutput(
-        f"A {active.name.replace('_', ' ')} is {state}. It fails at {number(active.invalidation)}.",
+        f"A {active.name.replace('_', ' ')} is {state}. It fails at {ctx.price(active.invalidation)}.",
         {"patterns": found[:6], "active": active},
         stance=active.direction * (0.6 if active.confirmed else 0.2),
         confidence=0.35 if active.confirmed else 0.15,
@@ -694,9 +699,14 @@ def indicator_confluence(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     independent = float(np.exp(-(share * np.log(share)).sum()))
     average = float(np.mean(list(votes.values())))
     agreement = float(np.mean([np.sign(v) == np.sign(average) for v in votes.values()]))
+    way = side_word(average)
     return AgentOutput(
-        f"{percent(agreement, 0)} of {len(votes)} families point {side_word(average)}. After removing overlap they are "
-        f"worth {independent:.1f} separate votes.",
+        (
+            f"The {len(votes)} families do not agree on a direction."
+            if way == "neither way"
+            else f"{percent(agreement, 0)} of {len(votes)} families point {way}."
+        )
+        + f" After removing overlap they are worth {independent:.1f} separate votes.",
         {"votes": votes, "agreement": agreement, "independent_votes": independent},
         stance=average,
         confidence=min(1.0, agreement * independent / 5),

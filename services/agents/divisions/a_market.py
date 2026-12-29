@@ -17,8 +17,9 @@ from services.agents.framework import (
     Need,
     NeedsInput,
     NotApplicable,
+    same_asset,
 )
-from services.agents.tools import aligned_returns, log_returns, move, number, percent, squash
+from services.agents.tools import aligned_returns, log_returns, move, move_since, number, percent, squash
 from services.markets.instruments import MarketCategory, all_instruments, get_instrument
 from services.quantitative import derivatives, statistics, volatility
 from services.quantitative.regimes import risk_appetite
@@ -47,12 +48,12 @@ _SAFE = ("US bonds", "Gold")
     "global_market_monitoring",
     "Global market monitoring",
     purpose="Shows how the main kinds of assets moved and whether the moves point to risk being taken or avoided.",
-    method="Compares 1-day, 5-day, and 21-day changes of one liquid stand-in for each asset kind, and the 20-day "
-    "return of risky stand-ins with safe ones, each in its own volatility",
+    method="Compares the changes of one liquid stand-in for each asset kind over a day, a week, and 30 calendar days, "
+    "and the 20-day return of risky stand-ins with safe ones, each in its own volatility",
     needs=(Need.GROUP,),
     outputs={
-        "moves": "Change of each asset over 1, 5, and 21 days",
-        "rising_share": "Share of the assets that rose over 21 days",
+        "moves": "Change of each asset on its last trading day, over a week, and over 30 calendar days",
+        "rising_share": "Share of the assets that rose over 30 days",
         "risk_appetite": "Risky minus safe 20-day return in units of volatility, or none",
         "mood": "risk_on, risk_off, mixed, or none when either side has too few prices",
         "open_now": "Which of these markets are open at this moment",
@@ -64,10 +65,13 @@ _SAFE = ("US bonds", "Gold")
     ),
 )
 def global_market_monitoring(ctx: AgentContext, params: AgentParams) -> AgentOutput:
-    found = ctx.group(_WORLD.values(), minimum_bars=25)
+    found = ctx.group(_WORLD.values(), minimum_bars=35)
     names = {symbol: name for name, symbol in _WORLD.items()}
+    # The same calendar days for all: 21 bars are three weeks for Bitcoin, which trades every day, and four for a share.
+    newest = max(float(b.epochs[-1]) for b in found.values())
+    week, month = newest - 7 * 86_400, newest - 30 * 86_400
     moves = [
-        {"asset": names[s], "symbol": s, "day": move(b, 1), "week": move(b, 5), "month": move(b, 21)}
+        {"asset": names[s], "symbol": s, "day": move(b, 1), "week": move_since(b, week), "month": move_since(b, month)}
         for s, b in found.items()
     ]
     rising = float(np.mean([m["month"] > 0 for m in moves]))  # type: ignore[operator]
@@ -79,7 +83,7 @@ def global_market_monitoring(ctx: AgentContext, params: AgentParams) -> AgentOut
     mood = None if appetite is None else "risk_on" if appetite >= 1.0 else "risk_off" if appetite <= -1.0 else "mixed"
     leaning = {"risk_on": " Risky assets are beating safe ones.", "risk_off": " Safe assets are beating risky ones."}
     return AgentOutput(
-        f"Over 21 trading days {best['asset']} did best ({percent(best['month'])}) and {worst['asset']} worst "  # type: ignore[arg-type]
+        f"Over 30 days {best['asset']} did best ({percent(best['month'])}) and {worst['asset']} worst "  # type: ignore[arg-type]
         f"({percent(worst['month'])}); {percent(rising, 0)} of {len(moves)} asset kinds rose."  # type: ignore[arg-type]
         + leaning.get(mood or "", ""),
         {
@@ -138,7 +142,7 @@ def equity_market(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     method="Least squares: finds the one strength per currency that best explains the moves of all pairs together",
     needs=(Need.GROUP,),
     outputs={
-        "strength": "Change of each currency against the average of the others over 21 days",
+        "strength": "Change of each currency against the average of the others over 21 trading days",
         "strongest": "Strongest currency",
         "weakest": "Weakest currency",
         "misfit": "How badly the strengths explain the pairs; near zero is good",
@@ -166,7 +170,7 @@ def forex_market(ctx: AgentContext, params: AgentParams) -> AgentOutput:
         gap = strength[str(ctx.instrument.base_currency)] - strength[ctx.instrument.quote_currency]
         stance = squash(gap, 0.04)
     return AgentOutput(
-        f"{first} is the strongest currency over 21 days ({percent(strength[first])}) and {final} the weakest "
+        f"{first} is the strongest currency over 21 trading days ({percent(strength[first])}) and {final} the weakest "
         f"({percent(strength[final])}).",
         {"strength": strength, "strongest": first, "weakest": final, "misfit": misfit},
         stance=stance,
@@ -524,7 +528,8 @@ def sector_analysis(ctx: AgentContext, params: AgentParams) -> AgentOutput:
 )
 def intermarket_relationships(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     symbol = ctx.instrument.symbol
-    found = ctx.group([symbol, *(s for s in _WORLD.values() if s != symbol)], minimum=2, minimum_bars=80)
+    others = [s for s in _WORLD.values() if s != symbol and not same_asset(ctx.instrument, get_instrument(s))]
+    found = ctx.group([symbol, *others], minimum=2, minimum_bars=80)
     if symbol not in found:
         raise InsufficientDataError(ctx.missing.get(symbol, "This instrument has no daily prices."))
     names = {s: n for n, s in _WORLD.items()}

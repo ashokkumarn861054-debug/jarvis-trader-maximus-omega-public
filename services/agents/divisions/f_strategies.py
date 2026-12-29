@@ -9,10 +9,11 @@ from typing import Any
 import numpy as np
 from pydantic import Field
 
+from core.contracts.market import FloatArray
 from core.contracts.vocabulary import EvidenceLabel, Timeframe
 from core.exceptions import InsufficientDataError, InvalidRequestError, JarvisError
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need, NeedsInput, NotApplicable
-from services.agents.tools import aligned_returns, log_returns, number, percent
+from services.agents.tools import aligned_returns, counted, has_range, log_returns, number, percent
 from services.execution.costs import round_trip_cost_fraction
 from services.markets.instruments import get_instrument
 from services.quantitative import derivatives, montecarlo, statistics, volatility
@@ -67,8 +68,8 @@ def _test(
 def _sentence(summary: dict[str, Any]) -> str:
     unseen = summary["unseen"]
     return (
-        f"{str(summary['strategy']['id']).replace('_', ' ')} made {number(unseen['return_pct'], 1)}% on unseen bars in "
-        f"{unseen['total_trades']} trades (evidence: {summary['evidence']})"
+        f"{get_template(summary['strategy']['id']).name} made {number(unseen['return_pct'], 1)}% on unseen bars in "
+        f"{counted(unseen['total_trades'], 'trade')} (evidence: {summary['evidence']})"
     )
 
 
@@ -306,7 +307,7 @@ def intraday_strategy(ctx: AgentContext, params: AgentParams) -> AgentOutput:
         **_REPORT,
         "after_entry": "Average result after holding for 1, 3, 5, 10, and 15 bars from each entry",
         "best_holding": "Holding time with the best average, which is in-sample and only a hint",
-        "overnight_share": "Share of the movement that happens between close and open",
+        "overnight_share": "Share of the movement between close and open; none for a market that never closes",
     },
     limits=("Stops do not protect against a gap at the open.", _ONE_HISTORY),
 )
@@ -323,10 +324,13 @@ def swing_strategy(ctx: AgentContext, params: AgentParams) -> AgentOutput:
         if len(path) >= 5:
             after[n] = float(np.mean(path))
     best = max(after, key=lambda k: after[k]) if after else None
-    night, day = np.log(s.opens[1:] / s.closes[:-1]), np.log(s.closes[1:] / s.opens[1:])
-    share = float(night.var() / (night.var() + day.var()))
+    share = None
+    if ctx.instrument.calendar.kind != "continuous" and has_range(s):
+        night, day = np.log(s.opens[1:] / s.closes[:-1]), np.log(s.closes[1:] / s.opens[1:])
+        share = float(night.var() / (night.var() + day.var()))
     return AgentOutput(
-        f"{_sentence(summary)}. {percent(share, 0)} of the movement happens while the market is closed.",
+        f"{_sentence(summary)}."
+        + ("" if share is None else f" {percent(share, 0)} of the movement happens while the market is closed."),
         {**summary, "after_entry": after, "best_holding": best, "overnight_share": share},
     )
 
@@ -376,7 +380,8 @@ class OptionParams(AgentParams):
     "options_strategy",
     "Option strategies",
     purpose="Compares four classic option positions: cost, largest loss, break-even, and chance of profit.",
-    method="Black-Scholes prices; outcomes from 5,000 replays of past returns without drift",
+    method="Black-Scholes prices; results in today's money from 5,000 replays of past returns without a trend. If you "
+    "enter no market volatility, the replays have the same volatility as the prices",
     params=OptionParams,
     minimum_bars=250,
     evidence=EvidenceLabel.MODEL_OUTPUT,
@@ -393,8 +398,12 @@ class OptionParams(AgentParams):
 def options_strategy(ctx: AgentContext, params: OptionParams) -> AgentOutput:
     s = ctx.daily(500, minimum=250)
     spot, years = float(s.closes[-1]), params.days / 365.0
-    past = volatility.yang_zhang(s.tail(60)) * volatility.annualisation(s, ctx.instrument.calendar)
-    sigma = params.implied_volatility or past
+    yearly = volatility.annualisation(s, ctx.instrument.calendar)
+    past = volatility.yang_zhang(s.tail(60)) * yearly
+    sigma, moves = params.implied_volatility or past, log_returns(s)
+    if not params.implied_volatility:
+        # Prices and outcomes with one volatility. Otherwise a wild month alone would make selling options look good.
+        moves = moves * (past / (float(moves.std(ddof=1)) * yearly))
     step = 10 ** max(-2, math.floor(math.log10(spot)) - 2) * 5
     at, above, below = (round(spot * m / step) * step for m in (1.0, 1.05, 0.95))
 
@@ -404,7 +413,16 @@ def options_strategy(ctx: AgentContext, params: OptionParams) -> AgentOutput:
     call, put, high, low = premium(at, True), premium(at, False), premium(above, True), premium(below, False)
     leg = derivatives.OptionLeg
     bars = max(1, round(params.days * ctx.instrument.calendar.periods_per_year(Timeframe.D1) / 365))
-    ends = spot * montecarlo.simulate_paths(log_returns(s), bars, paths=5_000, drift=0.0)[:, -1]
+    # The replays grow at the interest rate, as option prices assume, and results are counted in today's money.
+    interest = math.exp(params.interest_rate * years)
+    ends = montecarlo.simulate_paths(moves, bars, paths=5_000, drift=0.0)[:, -1]
+    ends *= spot * interest / float(ends.mean())
+
+    def outcome(legs: list[derivatives.OptionLeg], shares: float, prices: FloatArray, growth: float) -> FloatArray:
+        paid = sum(x.quantity * x.premium for x in legs)
+        worth = np.array(derivatives.option_payoff(legs, prices.tolist())) + paid + shares * prices
+        return np.asarray(worth / growth - paid - shares * spot, dtype=np.float64)
+
     built: dict[str, tuple[list[derivatives.OptionLeg], float]] = {
         "covered_call": ([leg(True, above, -1, high)], 1.0),
         "protective_put": ([leg(False, below, 1, low)], 1.0),
@@ -414,8 +432,7 @@ def options_strategy(ctx: AgentContext, params: OptionParams) -> AgentOutput:
     rows = []
     grid = np.linspace(0.0, spot * 3, 3001)
     for name, (legs, shares) in built.items():
-        result = np.array(derivatives.option_payoff(legs, ends.tolist())) + shares * (ends - spot)
-        shape = np.array(derivatives.option_payoff(legs, grid.tolist())) + shares * (grid - spot)
+        result, shape = outcome(legs, shares, ends, interest), outcome(legs, shares, grid, 1.0)
         crossing = np.flatnonzero(np.sign(shape[1:]) * np.sign(shape[:-1]) < 0)
         rows.append(
             {
@@ -426,10 +443,26 @@ def options_strategy(ctx: AgentContext, params: OptionParams) -> AgentOutput:
             }
         )  # fmt: skip
     best = max(rows, key=lambda r: float(str(r["average_result"])))
+    likely = max(rows, key=lambda r: float(str(r["chance_of_profit"])))
     source = "entered by you" if params.implied_volatility else "past 60 days"
+    item = ctx.instrument
+    unit = "share" if item.quantity_unit == "shares" else item.base_currency or "unit"
+    if params.implied_volatility:
+        text = (
+            f"With {percent(sigma, 0)} volatility ({source}), the {str(best['position']).replace('_', ' ')} has the "
+            f"best average result over {params.days} days ({ctx.price(float(str(best['average_result'])))} "
+            f"{item.quote_currency} for each {unit})."
+        )
+    else:
+        text = (
+            f"With prices from the {percent(sigma, 0)} volatility of the {source}, no position has an edge. The "
+            f"{str(likely['position']).replace('_', ' ')} makes money most often "
+            f"({percent(float(str(likely['chance_of_profit'])), 0)} of replays) but can lose "
+            f"{ctx.price(float(str(likely['largest_loss'])))} {item.quote_currency} for each {unit}. Enter the "
+            "volatility of the option market to compare its prices."
+        )
     return AgentOutput(
-        f"With {percent(sigma, 0)} volatility ({source}), the {str(best['position']).replace('_', ' ')} has the best "
-        f"average result over {params.days} days ({number(float(str(best['average_result'])))} for each share).",
+        text,
         {"volatility_used": {"value": sigma, "source": source}, "positions": rows, "best_average": best["position"]},
     )
 
@@ -542,7 +575,7 @@ def pairs_trading_strategy(ctx: AgentContext, params: PairParams) -> AgentOutput
         result = {k: metrics[k] for k in ("return_pct", "sharpe_ratio", "max_drawdown_pct", "total_trades")}
         return AgentOutput(
             f"Trading {symbol} against {name} made {number(result['return_pct'], 1)}% after costs in "
-            f"{result['total_trades']} trades"
+            f"{counted(result['total_trades'], 'trade')}"
             + ("." if report["related_in_training"] else ", although the two were not in a proven stable relation."),
             {
                 "partner": name, "related": report["related_in_training"], "result": result,
@@ -569,7 +602,7 @@ def pairs_trading_strategy(ctx: AgentContext, params: PairParams) -> AgentOutput
         "instruments": "What the portfolio held",
     },
     limits=(
-        "The group is made of companies that are large today, which flatters every method.",
+        "The group is made of instruments that are large today, which flatters every method.",
         "The best method of the past is often not the best one later.",
     ),
 )
@@ -590,9 +623,14 @@ def portfolio_strategy(ctx: AgentContext, params: AgentParams) -> AgentOutput:
         )  # fmt: skip
     calm = min(rows, key=lambda r: r["max_drawdown_pct"])
     best = max(rows, key=lambda r: r["sharpe_ratio"] if r["sharpe_ratio"] is not None else -9)
+    calmest, strongest = (str(r["method"]).replace("_", " ") for r in (calm, best))
+    fall = f"the smallest fall ({number(calm['max_drawdown_pct'], 1)}%)"
     return AgentOutput(
-        f"Of four ways to hold {len(found)} instruments, {str(calm['method']).replace('_', ' ')} had the smallest fall "
-        f"({number(calm['max_drawdown_pct'], 1)}%) and {str(best['method']).replace('_', ' ')} the best return for its "
-        "risk.",
+        f"Of four ways to hold {len(found)} instruments, "
+        + (
+            f"{calmest} had both {fall} and the best return for its risk."
+            if calm is best
+            else f"{calmest} had {fall} and {strongest} the best return for its risk."
+        ),
         {"methods": rows, "calmest": calm["method"], "best_sharpe": best["method"], "instruments": list(found)},
     )

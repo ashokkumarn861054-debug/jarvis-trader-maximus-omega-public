@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import InvalidRequestError, JarvisError, ProviderUnavailableError
+from core.money import plain
 from infrastructure.database.models import AnalysisRecord
 from services.agents.framework import AGENTS, AgentRequest, AgentResult, AgentStatus
 from services.agents.planner import TASKS, agents_for, classify, find_instrument, task
@@ -387,8 +388,8 @@ def _rules_answer(
                 else f"would refuse it: {' '.join(proposal['risk_reasons'][:2])}"
             )
             lines.append(
-                f"A paper order you could consider: {order['side'].lower()} {order['quantity_lots']:,.10g} "
-                f"{order['instrument']} with a stop at {order['stop_loss']:,.10g}. The risk layer {allowed}"
+                f"A paper order you could consider: {order['side'].lower()} {plain(order['quantity_lots'])} "
+                f"{order['instrument']} with a stop at {plain(order['stop_loss'])}. The risk layer {allowed}"
                 f"{'' if allowed.endswith('.') else '.'} Nothing has been placed."
             )
     warnings = list(dict.fromkeys(w for r in done for w in r.warnings))

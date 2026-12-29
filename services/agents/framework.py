@@ -23,6 +23,7 @@ from core.contracts.market import CandleSeries, OrderBookSnapshot, TradePrint
 from core.contracts.schemas import MarketQuote
 from core.contracts.vocabulary import EvidenceLabel, Timeframe
 from core.exceptions import InsufficientDataError, InvalidRequestError, JarvisError, PermissionDeniedError
+from services.agents.tools import has_range, number
 from services.markets.instruments import Instrument, MarketCategory, SupportState, all_instruments, get_instrument
 
 if TYPE_CHECKING:
@@ -266,6 +267,12 @@ BENCHMARKS = {
 _NOT_PEERS = frozenset({"RELIANCE.BO", "HDFCBANK.BO", "TCS.BO", "USDTUSD", "SPY", "QQQ", "TLT", "GLD", "USO", "KRBN"})
 
 
+def same_asset(a: Instrument, b: Instrument) -> bool:
+    """Whether two instruments are one coin priced in two currencies, such as Bitcoin in dollars and in Tether."""
+    crypto = MarketCategory.CRYPTOCURRENCIES
+    return a.category is crypto and b.category is crypto and a.base_currency == b.base_currency
+
+
 def peers_of(instrument: Instrument, limit: int = 30) -> list[str]:
     """Other instruments of the same market that have prices, the same currency first."""
     same = [
@@ -338,12 +345,16 @@ class AgentContext:
     def benchmark(self) -> str:
         """The market index for this instrument, or a refusal when it is the index itself."""
         symbol = BENCHMARKS.get(self.instrument.category)
-        if symbol is None or symbol == self.instrument.symbol:
+        if symbol is None or symbol == self.instrument.symbol or same_asset(self.instrument, get_instrument(symbol)):
             raise NotApplicable("There is no separate market index to compare this instrument with.")
         return symbol
 
     def peers(self, limit: int = 30) -> list[str]:
         return peers_of(self.instrument, limit)
+
+    def price(self, value: float | None) -> str:
+        """A price with as many decimals as the instrument has. Two decimals would turn 0.04739 into 0.05."""
+        return number(value, self.instrument.precision)
 
     # Market data ----------------------------------------------------------------------------------------------
 
@@ -381,6 +392,14 @@ class AgentContext:
     def daily(self, count: int = 500, *, symbol: str | None = None, minimum: int | None = None) -> CandleSeries:
         return self.bars(count, Timeframe.D1, symbol=symbol, minimum=minimum)
 
+    def ranged(self, series: CandleSeries) -> CandleSeries:
+        """The same bars, or a refusal when they are single prices and the agent reads their highs, lows, or opens."""
+        if not has_range(series):
+            raise NotApplicable(
+                "This source gives one price for each day, so the bars have no open, high, or low to read."
+            )
+        return series
+
     def group(
         self,
         symbols: Iterable[str],
@@ -407,7 +426,7 @@ class AgentContext:
         if len(found) < minimum:
             reasons = "; ".join(f"{k}: {v}" for k, v in list(self.missing.items())[:2])
             raise InsufficientDataError(
-                f"This compares at least {minimum} instruments, and only {len(found)} have prices. {reasons}"
+                f"This compares at least {minimum} instruments, and only {len(found)} have prices. {reasons}".strip()
             )
         return found
 

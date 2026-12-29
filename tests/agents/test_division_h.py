@@ -27,6 +27,10 @@ def test_order_check_passes_on_the_risk_layers_answer_and_assumes_a_stop() -> No
     assert data.previewed[-1]["quantity_lots"] == 5
     with pytest.raises(NeedsInput):
         run("order_validation", data, quantity=0.5)
+    data.preview = {"decision": {"approved": True, "reasons": [], "checks": []}, "would_fill_now": False}
+    assert "It would then wait" in run("order_validation", data, quantity=5).summary
+    data.preview["would_fill_now"] = True
+    assert "wait" not in run("order_validation", data, quantity=5).summary
 
 
 def test_order_routing_sends_to_paper_and_never_to_real_money() -> None:

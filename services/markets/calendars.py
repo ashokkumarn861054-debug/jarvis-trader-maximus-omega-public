@@ -149,6 +149,20 @@ def nyse_early_closes(year: int) -> dict[date, time]:
     return {d: time(13, 0) for d in candidates if d.weekday() < 5 and d not in holidays}
 
 
+@lru_cache(maxsize=256)
+def target_holidays(year: int) -> dict[date, str]:
+    """Days on which the European Central Bank publishes no exchange rates, although currencies are traded."""
+    easter = easter_sunday(year)
+    return {
+        date(year, 1, 1): "New Year's Day",
+        easter - timedelta(days=2): "Good Friday",
+        easter + timedelta(days=1): "Easter Monday",
+        date(year, 5, 1): "Labour Day",
+        date(year, 12, 25): "Christmas Day",
+        date(year, 12, 26): "Boxing Day",
+    }
+
+
 @dataclass(frozen=True)
 class TradingCalendar:
     """Weekly session pattern plus holidays for one venue."""
