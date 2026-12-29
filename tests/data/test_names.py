@@ -2,7 +2,7 @@
 
 import pytest
 
-from services.markets.names import instrument_in, instruments_in
+from services.markets.names import instrument_in, instruments_in, quantity_in
 
 
 @pytest.mark.parametrize(
@@ -46,3 +46,15 @@ def test_an_amount_of_money_is_not_the_instrument() -> None:
 def test_several_instruments_come_in_the_order_of_the_text() -> None:
     assert instruments_in("Is ICICI Bank better than HDFC Bank, or gold?") == ["ICICIBANK.NS", "HDFCBANK.NS", "XAUUSD"]
     assert instruments_in("Which news event moved Bitcoin and the Nasdaq?") == ["BTCUSD", "NDX"]
+
+
+@pytest.mark.parametrize(
+    ("text", "quantity"),
+    [
+        ("How should I buy 2 bitcoin?", 2.0), ("buy 1,500 shares of Reliance", 1500.0),
+        ("Sell INFY, 20 shares", 20.0), ("place an order for 0.5 BTC", 0.5), ("How should I buy Nifty 50?", None),
+        ("I have 50,000 rupees. How should I buy HDFC Bank?", None), ("How should I buy 0 shares of TCS?", None),
+    ],
+)  # fmt: skip
+def test_the_number_of_shares_or_coins_in_a_question(text: str, quantity: float | None) -> None:
+    assert quantity_in(text) == quantity

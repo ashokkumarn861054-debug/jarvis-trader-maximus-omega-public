@@ -238,6 +238,12 @@ def classify(question: str) -> str:
     return "market_analysis"
 
 
+def side_in(question: str) -> str:
+    """Whether a question about an order means selling. Everything else is taken as buying."""
+    first = re.search(r"\b(?:(buy|enter|add)|(sell|exit|close|short|get out|reduce))\b", question.lower())
+    return "sell" if first is not None and first.group(2) else "buy"
+
+
 def agents_for(kind: str, instrument: str | None) -> list[str]:
     """The agents that answer this kind of task, with the ones that know this kind of market first."""
     chosen = task(kind)

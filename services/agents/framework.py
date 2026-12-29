@@ -424,7 +424,7 @@ class AgentContext:
                 continue
             found[symbol] = self._seen(series)
         if len(found) < minimum:
-            reasons = "; ".join(f"{k}: {v}" for k, v in list(self.missing.items())[:2])
+            reasons = " ".join(f"{k}: {v.rstrip('.')}." for k, v in list(self.missing.items())[:2])
             raise InsufficientDataError(
                 f"This needs prices of at least {counted(minimum, 'instrument')}, and has {len(found) or 'none'}. "
                 f"{reasons}".strip()

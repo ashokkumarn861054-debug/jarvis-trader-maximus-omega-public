@@ -57,6 +57,12 @@ _COINS_AND_METALS = {"BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "USDT", "XAU", "
 #: "Rupees" and "dollars" are nearly always an amount or the other side of a price, so they choose nothing alone.
 _NEVER_ALONE = {"rupees", "inr", "dollar", "dollars", "usd"}
 _AMOUNT = re.compile(r"\d[\d,.]*\s*(?:k|m|lakhs?|crores?|thousand|million)?\s*$")
+_NUMBER = r"(?<![\d.,])(\d[\d,]*(?:\.\d+)?)"
+_PIECES = r"(?:shares?|coins?|units?|lots?)"
+#: "buy 2 bitcoin" and "buy 100 shares of Reliance".
+_BEFORE = re.compile(rf"{_NUMBER}\s*(?:{_PIECES}\s+(?:of\s+)?(?:the\s+)?)?$")
+#: "Reliance, 100 shares".
+_ANYWHERE = re.compile(rf"{_NUMBER}\s*{_PIECES}\b")
 #: A symbol that is also an ordinary word.
 _PLAIN_WORDS = {"event"}
 
@@ -120,8 +126,8 @@ def _from_money(mentions: list[_Mention], *, amounts: bool) -> Iterator[tuple[in
                     yield first.start, symbol
 
 
-def instruments_in(text: str) -> list[str]:
-    """Symbols of the instruments that a text names, in the order it names them."""
+def _found(text: str) -> list[tuple[int, str]]:
+    """Where each instrument is named, and its symbol."""
     lower = text.lower()
     found: list[tuple[int, str]] = []
     money: list[_Mention] = []
@@ -142,9 +148,23 @@ def instruments_in(text: str) -> list[str]:
     found += _from_money(money, amounts=False)
     if not found:
         found += _from_money(money, amounts=True)
-    return list(dict.fromkeys(symbol for _, symbol in sorted(found)))
+    return sorted(found)
+
+
+def instruments_in(text: str) -> list[str]:
+    """Symbols of the instruments that a text names, in the order it names them."""
+    return list(dict.fromkeys(symbol for _, symbol in _found(text)))
 
 
 def instrument_in(text: str) -> str | None:
     """The first instrument that a text names."""
     return next(iter(instruments_in(text)), None)
+
+
+def quantity_in(text: str) -> float | None:
+    """The number of shares, coins, or units that a text asks for. An amount of money is not one."""
+    lower = text.lower()
+    places = _found(text)
+    number = (_BEFORE.search(lower[: places[0][0]]) if places else None) or _ANYWHERE.search(lower)
+    value = float(number.group(1).replace(",", "")) if number else 0.0
+    return value if value > 0 else None

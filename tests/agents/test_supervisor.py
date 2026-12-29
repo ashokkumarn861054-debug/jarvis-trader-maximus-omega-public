@@ -97,6 +97,33 @@ def test_an_answer_says_whether_any_signal_was_ever_proven() -> None:
     assert f"1 of 2 tests found some support for predicting the next move: {strategy.title}." in _proof_sentence(proof)
 
 
+def test_an_execution_question_plans_the_order_it_names(server: Server) -> None:
+    named = ask(server, f"How should I buy 40 shares of {SHARE}?")
+    assert named["order"] == {"instrument": SHARE, "side": "buy", "quantity": 40.0, "from": "question"}
+    assert named["answer"].startswith(f"Plan to buy 40 shares of {SHARE}.")
+    plan = next(a for a in named["agents"] if a["agent_id"] == "execution_planning")
+    assert "Best way for 40 shares" in plan["summary"]
+
+    unnamed = ask(server, f"How should I buy {SHARE}?")
+    size = next(a for a in unnamed["agents"] if a["agent_id"] == "position_sizing")["data"]["quantity"]
+    assert unnamed["order"]["quantity"] == size > 1
+    assert "You gave no number" in unnamed["answer"].splitlines()[0]
+
+    selling = ask(server, f"How should I sell 40 shares of {SHARE}?")
+    assert (selling["order"]["side"], selling["order"]["quantity"]) == ("sell", 40.0)
+    guard = next(a for a in selling["agents"] if a["agent_id"] == "market_order_safeguards")
+    assert "a price below" in guard["summary"] or not guard["data"]["safe"]
+
+
+def test_an_answer_without_prices_says_what_to_do_about_it(server: Server) -> None:
+    answer = ask(server, "Should I buy silver?")
+    assert answer["instrument"] == "XAGUSD"
+    assert answer["answer"].startswith(
+        "I could not answer this, because no connected source has prices for XAGUSD (Silver"
+    )
+    assert "No D1 bars" not in answer["answer"]
+
+
 def test_a_trade_question_ends_in_a_proposal_at_most(server: Server) -> None:
     answer = ask(server, f"Should I buy {SHARE}?")
     assert (answer["task"], answer["status"], answer["answer_by"]) == ("trade_idea", "ok", "rules")

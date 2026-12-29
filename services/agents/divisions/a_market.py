@@ -19,7 +19,7 @@ from services.agents.framework import (
     NotApplicable,
     same_asset,
 )
-from services.agents.tools import aligned_returns, log_returns, move, move_since, number, percent, squash
+from services.agents.tools import aligned_returns, counted, log_returns, move, move_since, number, percent, squash
 from services.markets.instruments import MarketCategory, all_instruments, get_instrument
 from services.quantitative import derivatives, statistics, volatility
 from services.quantitative.regimes import risk_appetite
@@ -200,12 +200,17 @@ def cryptocurrency_market(ctx: AgentContext, params: AgentParams) -> AgentOutput
     btc = returns[:, names.index("BTCUSD")]
     betas = {n: float(np.cov(returns[:, i], btc)[0, 1] / btc.var(ddof=1)) for i, n in enumerate(names) if n != "BTCUSD"}
     base = move(found["BTCUSD"], 30)
-    beating = float(np.mean([move(found[n], 30) > base for n in betas]))
+    better = sum(move(found[n], 30) > base for n in betas)
     wild = float(btc[-30:].std(ddof=1) * math.sqrt(365))
     return AgentOutput(
-        f"Bitcoin moved {percent(base)} in 30 days and {percent(beating, 0)} of the other coins beat it. Its yearly "
-        f"volatility is {percent(wild, 0)}.",
-        {"bitcoin_month": base, "beating_bitcoin": beating, "betas": betas, "yearly_volatility": wild},
+        f"Bitcoin moved {percent(base)} in 30 days, with a yearly volatility of {percent(wild, 0)}. "
+        f"{better} of {counted(len(betas), 'other coin')} did better.",
+        {
+            "bitcoin_month": base,
+            "beating_bitcoin": better / len(betas),
+            "betas": betas,
+            "yearly_volatility": wild,
+        },
         stance=squash(base, 0.2),
         confidence=0.25,
     )

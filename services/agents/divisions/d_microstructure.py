@@ -7,6 +7,7 @@ estimate the same thing from bars say so in their evidence label and in their li
 from __future__ import annotations
 
 import math
+from typing import Literal
 
 import numpy as np
 from pydantic import Field
@@ -252,8 +253,9 @@ def market_impact(ctx: AgentContext, params: QuantityParams) -> AgentOutput:
 
 class SlippageParams(AgentParams):
     quantity: float = Field(
-        default=0, ge=0, le=1e12, description="Quantity to buy; 0 means about 10,000 in the currency of the price"
+        default=0, ge=0, le=1e12, description="Quantity; 0 means about 10,000 in the currency of the price"
     )
+    side: Literal["buy", "sell"] = Field(default="buy", description="buy or sell")
 
 
 @D.agent(
@@ -284,10 +286,10 @@ def slippage_estimation(ctx: AgentContext, params: SlippageParams) -> AgentOutpu
     middle, depth, short = quote.mid, None, ""
     try:
         book = ctx.order_books()[-1]
-        walked = micro.walk_book(book, OrderSide.BUY, quantity)
+        walked = micro.walk_book(book, OrderSide.BUY if params.side == "buy" else OrderSide.SELL, quantity)
         # The book's own middle: the quote was asked for a moment earlier, and the price moves in between.
         middle = book.mid
-        method, per_unit = "order_book", float(walked["average_price"]) - middle
+        method, per_unit = "order_book", abs(float(walked["average_price"]) - middle)
         depth = bool(walked["enough_depth"])
         if not depth:
             short = f" The visible book holds only {plain(float(walked['filled']))} of it."
@@ -299,8 +301,10 @@ def slippage_estimation(ctx: AgentContext, params: SlippageParams) -> AgentOutpu
         method, per_unit = "model", slip.total
     share = per_unit / middle
     return AgentOutput(
-        f"Buying {plain(quantity)} {item.quantity_unit} would cost about {percent(share, 3)} more than the "
-        f"middle price ({'from the order book' if method == 'order_book' else 'estimated'}).{short}",
+        f"{'Buying' if params.side == 'buy' else 'Selling'} {plain(quantity)} {item.quantity_unit} would "
+        f"{'cost' if params.side == 'buy' else 'bring'} about {percent(share, 3)} "
+        f"{'more' if params.side == 'buy' else 'less'} than the middle price "
+        f"({'from the order book' if method == 'order_book' else 'estimated'}).{short}",
         {"method": method, "quantity": quantity, "per_unit": per_unit, "fraction": share, "enough_depth": depth},
     )
 

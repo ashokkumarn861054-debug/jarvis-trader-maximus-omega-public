@@ -63,6 +63,7 @@ class ScriptedProvider(MarketDataProvider):
         features: frozenset[Feature] = frozenset({Feature.CANDLES, Feature.QUOTE, Feature.ORDER_BOOK, Feature.TRADES}),
         max_bars: int = 5000,
         may_store: bool = True,
+        pages_back: bool = False,
     ) -> None:
         self.id = provider_id
         self.clock = clock
@@ -73,6 +74,7 @@ class ScriptedProvider(MarketDataProvider):
             data_class=data_class,
             has_bid_ask=True,
             may_store=may_store,
+            pages_back=pages_back,
         )
         self.prices: dict[str, tuple[float, float]] = {}
         self.quote_age = timedelta(0)

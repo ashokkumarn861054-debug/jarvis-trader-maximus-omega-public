@@ -61,6 +61,8 @@ class Capabilities:
     licence: str = ""
     documentation: str = ""
     may_store: bool = True
+    #: Whether a request can end in the past, so that older bars can be fetched page by page.
+    pages_back: bool = False
 
 
 class CircuitBreaker:

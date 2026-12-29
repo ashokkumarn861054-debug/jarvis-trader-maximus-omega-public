@@ -300,6 +300,59 @@ class TestBars:
         assert md.stored_coverage("BTCUSD")[0]["bars"] == 180
         assert [c.close for c in md.get_candles("BTCUSD", "D1", 180).candles] == list(range(1, 181))
 
+    @pytest.mark.parametrize("stored", [True, False])
+    def test_a_long_history_is_fetched_in_pages(self, stored: bool) -> None:
+        clock = Clock()
+        source = ScriptedProvider(clock, max_bars=50, pages_back=True)
+        source.set_closes("BTCUSD", "D1", list(range(1, 181)))
+        md = service(clock, source, db=memory_database() if stored else None)
+        series = md.get_candles("BTCUSD", "D1", 170)
+        assert [c.close for c in series.candles] == list(range(11, 181))
+        assert len(source.calls) == 4
+        assert len(md.get_candles("BTCUSD", "D1", 600)) == 180, "the history begins there"
+
+    def test_only_the_newest_page_is_fetched_when_the_rest_is_stored(self) -> None:
+        clock = Clock()
+        source = ScriptedProvider(clock, max_bars=50, pages_back=True)
+        source.set_closes("BTCUSD", "D1", list(range(1, 201)))
+        md = service(clock, source, db=memory_database())
+        md.get_candles("BTCUSD", "D1", 200)
+        source.calls.clear()
+        clock.advance(days=2)
+        source.set_closes("BTCUSD", "D1", list(range(3, 203)))
+        assert [c.close for c in md.get_candles("BTCUSD", "D1", 200).candles] == list(range(3, 203))
+        assert len(source.calls) == 1
+
+    def test_a_hole_between_stored_and_new_bars_is_filled(self) -> None:
+        clock = Clock()
+        source = ScriptedProvider(clock, max_bars=50, pages_back=True)
+        source.set_closes("BTCUSD", "D1", list(range(1, 101)))
+        md = service(clock, source, db=memory_database())
+        md.get_candles("BTCUSD", "D1", 100)
+        clock.advance(days=120)
+        source.set_closes("BTCUSD", "D1", list(range(1, 221)))
+        assert [c.close for c in md.get_candles("BTCUSD", "D1", 200).candles] == list(range(21, 221))
+
+    def test_the_source_with_more_history_is_used(self) -> None:
+        clock = Clock()
+        short = ScriptedProvider(clock, provider_id="short", max_bars=50)
+        long = ScriptedProvider(clock, provider_id="long")
+        for source in (short, long):
+            source.set_closes("BTCUSD", "D1", list(range(1, 181)))
+        md = service(clock, short, long)
+        assert (md.get_candles("BTCUSD", "D1", 40).source, long.calls) == ("short", [])
+        series = md.get_candles("BTCUSD", "D1", 120)
+        assert (series.source, len(series)) == ("long", 120)
+
+    def test_an_up_to_date_source_beats_a_longer_one_that_is_behind(self) -> None:
+        clock = Clock()
+        behind = ScriptedProvider(clock, provider_id="behind")
+        behind.set_closes("BTCUSD", "D1", list(range(1, 181)))
+        clock.advance(days=30)
+        fresh = ScriptedProvider(clock, provider_id="fresh", max_bars=50)
+        fresh.set_closes("BTCUSD", "D1", list(range(1, 181)))
+        assert service(clock, behind, fresh).get_candles("BTCUSD", "D1", 200).source == "fresh"
+
     @pytest.mark.parametrize("count", [0, -1, 20_001])
     def test_bar_count_is_bounded(self, count: int) -> None:
         with pytest.raises(InvalidRequestError):

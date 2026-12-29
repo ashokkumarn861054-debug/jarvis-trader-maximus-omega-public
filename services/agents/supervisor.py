@@ -22,7 +22,7 @@ from core.exceptions import InvalidRequestError, JarvisError, ProviderUnavailabl
 from core.money import plain
 from infrastructure.database.models import AnalysisRecord
 from services.agents.framework import AGENTS, AgentRequest, AgentResult, AgentStatus
-from services.agents.planner import TASKS, agents_for, classify, task
+from services.agents.planner import TASKS, agents_for, classify, side_in, task
 from services.agents.platform import Caller, PlatformData
 from services.agents.runner import AgentRunner
 from services.agents.tools import counted
@@ -30,7 +30,7 @@ from services.ai_gateway.contracts import AIRequest, AITask
 from services.ai_gateway.gateway import AIGateway
 from services.ai_gateway.verification import problems_in
 from services.markets.instruments import get_instrument
-from services.markets.names import instruments_in
+from services.markets.names import instruments_in, quantity_in
 
 log = logging.getLogger(__name__)
 
@@ -107,7 +107,14 @@ class Supervisor:
         request = AgentRequest(
             data.caller.user_id, chosen, timeframe, 600, data.simulated, {"task_planning": {"question": question}}
         )
-        results = self._runner.run_many(plan.agents, request, data, session_id=session_id)
+        if kind.id == "execution" and chosen is not None:
+            order, sizing = self._order(question, chosen, request, data, session_id)
+            answer["order"] = order
+            request = replace(request, params={**request.params, **_order_params(plan.agents, order)})
+            rest = [a for a in plan.agents if a != "position_sizing"]
+            results = self._runner.run_many(rest, request, data, session_id=session_id) + sizing
+        else:
+            results = self._runner.run_many(plan.agents, request, data, session_id=session_id)
         if chosen is None and kind.id == "review":
             # Some checks need prices of some instrument; use the one last tested, or the Indian index.
             tested = [r["instrument"] for r in data.experiments() if r["kind"] == "strategy"]
@@ -141,6 +148,8 @@ class Supervisor:
             proposal=proposal,
         )
         rules_text = _rules_answer(kind.id, chosen, results, view, proof, proposal, real)
+        if "order" in answer and any(r.status is AgentStatus.OK for r in results):
+            rules_text = f"{_order_sentence(answer['order'])}\n{rules_text}"
         if answer["also_named"]:
             rules_text += (
                 f"\nThis answer is only about {chosen}. Ask about {', '.join(answer['also_named'])} separately."
@@ -183,6 +192,22 @@ class Supervisor:
         if len(agents) < 3:
             agents = agents_for(found.task, symbol)[:MAX_AGENTS]
         return Plan(task=found.task, instrument=symbol, agents=agents), reply.model
+
+    def _order(
+        self, question: str, symbol: str, request: AgentRequest, data: PlatformData, session_id: str
+    ) -> tuple[dict[str, Any], list[AgentResult]]:
+        """The order that a question is about: its own number, or what is held, or what the account can risk."""
+        side, quantity = side_in(question), quantity_in(question)
+        order: dict[str, Any] = {"instrument": symbol, "side": side, "quantity": quantity, "from": "question"}
+        if quantity is None and side == "sell":
+            held = sum(h.quantity for h in data.account.holdings() if h.symbol == symbol and h.quantity > 0)
+            order.update({"quantity": held or None, "from": "holding"})
+        if order["quantity"] is not None:
+            return order, []
+        sizing = self._runner.run_many(["position_sizing"], request, data, session_id=session_id)
+        fits = float(sizing[0].data.get("quantity") or 0.0) if sizing[0].status is AgentStatus.OK else 0.0
+        order.update({"quantity": fits or None, "from": "risk"})
+        return order, sizing
 
     # Proposal ----------------------------------------------------------------------------------------------
 
@@ -302,6 +327,24 @@ class Supervisor:
             log.error("answer_not_recorded", extra={"error": type(exc).__name__})
 
 
+def _order_params(agents: list[str], order: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The side and the quantity, for the agents that take them."""
+    known = {k: order[k] for k in ("side", "quantity") if order[k] is not None}
+    return {a: {k: v for k, v in known.items() if k in AGENTS[a].params.model_fields} for a in agents}
+
+
+def _order_sentence(order: dict[str, Any]) -> str:
+    symbol, side = order["instrument"], order["side"]
+    if order["quantity"] is None:
+        return f"Plan to {side} {symbol}. No size fits the account's risk limit, so the plan uses a small example."
+    size = f"{plain(order['quantity'])} {get_instrument(symbol).quantity_unit}"
+    why = {
+        "question": "", "holding": ", which is all you hold",
+        "risk": ". You gave no number, so this size is the most that keeps the loss at its stop within your limit",
+    }[order["from"]]  # fmt: skip
+    return f"Plan to {side} {size} of {symbol}{why}."
+
+
 def _weigh(results: list[AgentResult]) -> dict[str, Any]:
     """Weighs the opinions by their confidence. Agreement matters as much as strength."""
     views = [
@@ -401,12 +444,14 @@ def _rules_answer(
     """The answer written by fixed rules, used when no model is set up."""
     done = [r for r in results if r.status is AgentStatus.OK]
     if not done:
-        reason = next((r.summary for r in results), "Nothing could be run.")
-        if symbol is not None and any(r.status is AgentStatus.NO_DATA for r in results):
-            return (
-                f"I could not answer this: there is no price history for {symbol} from the connected sources. {reason}"
-            )
-        return f"I could not answer this: {reason}"
+        unpriced = [r.summary for r in results if r.status is AgentStatus.NO_DATA]
+        if symbol is not None and unpriced:
+            # "No D1 bars for XAUUSD. Set JARVIS_... to use ...": the second part is what a person can act on.
+            own = next((m for m in unpriced if m.startswith("No ") and symbol in m), unpriced[0])
+            advice = own.split(f"for {symbol}. ", 1)[-1]
+            name = get_instrument(symbol).name
+            return f"I could not answer this, because no connected source has prices for {symbol} ({name}). {advice}"
+        return f"I could not answer this: {next((r.summary for r in results), 'Nothing could be run.')}"
     lines = []
     if real is False:
         lines.append("Warning: these results rest on simulated prices and say nothing about any real market.")
@@ -422,7 +467,10 @@ def _rules_answer(
         if regime is not None and regime not in ranked[:4]:
             lines.append(f"- {regime.title}: {regime.summary}")
     else:
-        lines += [f"- {r.title}: {r.summary}" for r in done[:8]]
+        idle = Counter(r.summary for r in results if r.status is AgentStatus.NOT_APPLICABLE).most_common(1)
+        if kind == "portfolio_risk" and idle and idle[0][1] >= 3:
+            lines.append(idle[0][0])
+        lines += [f"- {r.title}: {r.summary}" for r in done[:9]]
     if proposal is not None:
         if proposal["action"] == "no_trade":
             lines.append(f"No trade. {proposal['reason']}")

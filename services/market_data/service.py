@@ -60,6 +60,8 @@ log = get_logger(__name__)
 T = TypeVar("T")
 
 MAX_BARS = 20_000
+#: The most requests for one series, so that a very long one cannot use up a source's quota.
+_MAX_PAGES = 12
 
 
 class _TimedCache:
@@ -330,10 +332,17 @@ class MarketDataService:
             stored = self._stored(instrument, tf, count, end)
             if stored is not None and len(stored) >= count and not self._is_behind(stored, instrument):
                 return stored
+            best: CandleSeries | None = None
             for state in self._candidates(instrument, Feature.CANDLES, simulated=False):
                 series = self._from_provider(state, instrument, tf, count, end, attempts)
-                if series is not None:
-                    return series
+                if series is not None and (
+                    best is None or self._worth(series, instrument) > self._worth(best, instrument)
+                ):
+                    best = series
+                if best is not None and len(best) >= count:
+                    break
+            if best is not None:
+                return best
             if stored is not None:
                 return replace(
                     stored, notes=(*stored.notes, "No source could supply newer bars, so these may be out of date.")
@@ -344,6 +353,10 @@ class MarketDataService:
                 if series is not None:
                     return series
         raise self._no_data(instrument, f"{tf.value} bars", attempts)
+
+    def _worth(self, series: CandleSeries, instrument: Instrument) -> tuple[bool, int]:
+        """Up to date first, then long: one source may serve fewer old bars than another."""
+        return not self._is_behind(series, instrument), len(series)
 
     def _stored(self, instrument: Instrument, tf: Timeframe, count: int, end: datetime | None) -> CandleSeries | None:
         if self._db is None:
@@ -400,17 +413,55 @@ class MarketDataService:
         if not len(series):
             attempts.append({"source": provider.id, "outcome": f"{provider.title} returned no completed bars."})
             return None
-        if self._db is not None and provider.capabilities.may_store and series.is_real:
-            with self._db.session() as db:
-                storage.save_series(db, series)
-                if len(series) < needed:
-                    # Older bars fetched earlier from the same source extend what one call can return.
-                    longer = storage.load_series(db, instrument.symbol, source_tf, needed, source=provider.id, end=end)
-                    if longer is not None and len(longer) > len(series):
-                        series = replace(series, candles=longer.candles, taker_buy_volume=None)
+        self._keep(series, provider)
+        if len(series) < needed:
+            series = self._with_older_bars(series, state, instrument, needed, attempts)
         if source_tf is not tf:
             series = resample(series, tf, instrument, self._clock())
         return self._scored(series.tail(count), instrument, count, series.quality.get("dropped_rows", {}))
+
+    def _keep(self, series: CandleSeries, provider: MarketDataProvider) -> None:
+        if self._db is not None and provider.capabilities.may_store and series.is_real:
+            with self._db.session() as db:
+                storage.save_series(db, series)
+
+    def _with_older_bars(
+        self,
+        series: CandleSeries,
+        state: _ProviderState,
+        instrument: Instrument,
+        needed: int,
+        attempts: list[dict[str, str]],
+    ) -> CandleSeries:
+        """Extends one page to the length asked for: with bars stored earlier from the same source, or more pages."""
+        provider, tf = state.provider, series.timeframe
+        pages = provider.capabilities.pages_back
+        may_store = self._db is not None and provider.capabilities.may_store and series.is_real
+        for _ in range(_MAX_PAGES):
+            missing = needed - len(series)
+            if missing <= 0 or series.start is None:
+                break
+            start, older = series.start, None
+            before = start - timedelta(seconds=1)
+            if may_store and self._db is not None:
+                with self._db.read_session() as db:
+                    older = storage.load_series(db, instrument.symbol, tf, missing, source=provider.id, end=before)
+            if pages and older is not None and older.end is not None:
+                # Bars that were stored long ago leave a hole, which the next page fills.
+                older = older if start - older.end <= timedelta(seconds=3 * tf.seconds) else None
+            if pages and older is None:
+                size = min(missing + 1, provider.capabilities.max_bars_per_call)
+                raw = self._call(state, partial(provider.fetch_candles, instrument, tf, size, before), attempts)
+                older = self._series_from_raw(raw, instrument, tf, provider) if raw is not None else None
+                if older is not None:
+                    older = replace(older, candles=tuple(c for c in older.candles if c.timestamp < start))
+                    self._keep(older, provider)
+            if older is None or not len(older):
+                break
+            series = replace(series, candles=older.candles + series.candles, taker_buy_volume=None)
+            if not pages:
+                break
+        return series
 
     def _series_from_raw(
         self, raw: RawBars, instrument: Instrument, tf: Timeframe, provider: MarketDataProvider
