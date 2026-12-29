@@ -9,7 +9,6 @@ this machine, not a network or a price source.
 
 from __future__ import annotations
 
-import resource
 import statistics
 import sys
 import tempfile
@@ -32,6 +31,17 @@ PATHS = (
     "/demo/orders",
     "/risk/dashboard",
 )
+
+
+def peak_memory() -> str:
+    """The most memory this process has used. Python cannot say on Windows."""
+    if sys.platform == "win32":
+        return "unknown"
+    import resource
+
+    # Kilobytes on Linux, bytes on macOS.
+    unit = 1024.0**2 if sys.platform == "darwin" else 1024.0
+    return f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / unit:.0f}"
 
 
 def main(argv: list[str]) -> int:
@@ -62,12 +72,11 @@ def main(argv: list[str]) -> int:
     # A refused order (the risk limits are reached on purpose) is a correct answer; a server error is not.
     failures = sorted({status for status, _ in results if status >= 500})
     refused = sum(1 for status, _ in results if 400 <= status < 500)
-    peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
     print(
         f"requests={total} callers={callers} per_second={total / seconds:.0f} "
         f"median_ms={statistics.median(delays):.1f} p95_ms={delays[int(0.95 * len(delays)) - 1]:.1f} "
         f"p99_ms={delays[int(0.99 * len(delays)) - 1]:.1f} refused={refused} server_errors={failures or 'none'} "
-        f"peak_memory_mb={peak_mb:.0f} audit_chain_valid={audit['audit_chain_valid']}"
+        f"peak_memory_mb={peak_memory()} audit_chain_valid={audit['audit_chain_valid']}"
     )
     return 1 if failures or not audit["audit_chain_valid"] else 0
 

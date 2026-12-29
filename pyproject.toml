@@ -39,6 +39,8 @@ ml = [
     "xgboost-cpu>=3.0; sys_platform != 'darwin'",
     "xgboost>=3.0; sys_platform == 'darwin'",
 ]
+# Lets an AI application, such as Claude, use this one as a tool (python -m apps.mcp).
+mcp = ["mcp>=2.4"]
 dev = [
     "arch>=7.0",
     "bandit>=1.8",

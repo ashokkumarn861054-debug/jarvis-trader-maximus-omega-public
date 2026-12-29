@@ -20,6 +20,11 @@ coverage and verification in the entries below should not be relied on. They are
   selling more than you hold.
 - Coins have their full history, currency volatility is right, and cheap prices keep their decimals.
 
+### Added on 2026-12-29
+- `start.bat` and `start.py`: one step installs the application, starts it, and opens the browser. Packages go in a
+  short folder on Windows, where a long download folder name could make the installation fail.
+- An MCP connection with 11 tools, so that Claude and other AI apps can use the application. None can place an order.
+
 ### Removed
 - The old made-up price feed, the old workstation page, and the earlier status reports.
 

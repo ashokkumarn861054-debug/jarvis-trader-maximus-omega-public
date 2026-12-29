@@ -16,19 +16,26 @@ python -m apps.api
 
 Tesseract: `sudo apt-get install tesseract-ocr tesseract-ocr-eng` or `brew install tesseract`.
 
-## Windows (PowerShell)
+## Windows
+
+1. Install Python 3.11 or newer from <https://www.python.org/downloads/> and tick "Add python.exe to PATH".
+2. Unpack the downloaded zip. Do not start it from inside the zip.
+3. Double-click `start.bat`. If Windows warns about an unknown publisher, that is because the file is not signed.
+
+The first start takes a few minutes and asks whether you have an Upstox account. The browser opens by itself. Closing
+the black window stops the application; your data stays in the `data` folder.
+
+`start.bat` keeps the installed packages in `%LOCALAPPDATA%\JarvisTrader\venv`, because Windows refuses paths over 260
+characters and a long download folder name reaches that. To install by hand, use a short folder such as `C:\jarvis`:
 
 ```powershell
-git clone https://github.com/ashokkumarn861054-debug/jarvis-trader-maximus-omega-public.git
-cd jarvis-trader-maximus-omega-public
-py -3.11 -m venv .venv
+py -3 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env
 python -m apps.api
 ```
 
-These Windows and macOS steps are the standard ones. They were built and tested on Linux only.
+On macOS and Linux, `python3 start.py` does the same as `start.bat`, with the packages in `.venv`.
 
 ## First use
 

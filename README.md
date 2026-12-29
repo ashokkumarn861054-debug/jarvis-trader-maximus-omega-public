@@ -8,7 +8,9 @@ independent risk layer.
 
 ## Quick start
 
-Python 3.11 or newer.
+Install Python 3.11 or newer. Then **on Windows, double-click `start.bat`**; on macOS and Linux, run
+`python3 start.py`. The first start installs what is needed, asks one question about Indian prices, and opens the
+application in your browser. By hand it is:
 
 ```bash
 python -m venv .venv && . .venv/bin/activate      # Windows PowerShell: .venv\Scripts\Activate.ps1
@@ -33,6 +35,8 @@ RELIANCE and previews a paper order from the command line.
 - **Strategy lab**: 14 built-in strategies and your own rules, tested on data kept unseen, with costs.
 - **Paper trading** in rupees or dollars with a ledger, charges, stops, a journal, and an emergency stop.
 - **Alerts**, news you add yourself, chart screenshot reading, and a signed audit log.
+- **Use it from Claude**: an MCP connection gives the Claude app the prices, agents, back-tests, and your paper
+  account as tools, without an API key from Anthropic. It has no tool that places an order.
 - **AI models** are optional (Anthropic, OpenAI, Gemini, or Ollama). A model may plan and write; its numbers are
   checked against the evidence.
 
@@ -58,7 +62,7 @@ what is missing, and [PROJECT_COMPLETION_STATE.md](PROJECT_COMPLETION_STATE.md) 
 | [Installation](docs/INSTALLATION.md), [Configuration](docs/CONFIGURATION.md) | Running it and every setting |
 | [Architecture](docs/ARCHITECTURE.md), [Database](docs/DATABASE.md), [API](docs/API.md) | How it is built |
 | [Markets and sources](docs/MARKETS.md) | What prices exist and their terms |
-| [Agents](docs/AGENTS.md), [AI models](docs/AI_MODELS.md) | The 130 agents and optional models |
+| [Agents](docs/AGENTS.md), [AI models](docs/AI_MODELS.md), [Claude and other AI apps](docs/MCP.md) | The 130 agents, optional models, and the MCP connection |
 | [Strategies](docs/STRATEGIES.md), [Risk](docs/RISK.md), [Brokers](docs/BROKERS.md) | Back-testing, limits, execution |
 | [Security](docs/SECURITY.md), [Testing](docs/TESTING.md), [Development](docs/DEVELOPMENT.md) | Quality |
 | [Deployment](docs/DEPLOYMENT.md), [Operations](docs/OPERATIONS.md) | Servers, backups, upgrades, problems |

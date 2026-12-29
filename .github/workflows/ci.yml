@@ -99,3 +99,55 @@ jobs:
 
       - name: Build the container image
         run: docker build -f infrastructure/docker/Dockerfile -t jarvis-trader:ci .
+
+  # The same application on the computers people use at home, started the way they start it.
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+
+    steps:
+      - name: Checkout SHA-256 repository
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\r\n')"
+          git -c http.extraheader="$AUTH_HEADER" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install with the start file (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: start.bat --install-only
+
+      - name: Install with the start file (macOS)
+        if: runner.os == 'macOS'
+        run: python3 start.py --install-only
+
+      - name: Run the installed application and use it over the network
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = Windows ]; then PY="$LOCALAPPDATA/JarvisTrader/venv/Scripts/python.exe"; else PY=.venv/bin/python; fi
+          PYTHONPATH=. "$PY" scripts/live_smoke_test.py
+
+      - name: Tests
+        shell: bash
+        run: |
+          pip install -r requirements-dev.txt
+          pytest -q -p no:cacheprovider

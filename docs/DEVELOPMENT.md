@@ -41,8 +41,8 @@ alembic upgrade head && alembic downgrade base && alembic upgrade head
 `requirements-dev.txt`, made with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv pip compile pyproject.toml --extra ml --universal --python-version 3.11 -o requirements.txt
-uv pip compile pyproject.toml --extra ml --extra dev --universal --python-version 3.11 -c requirements.txt -o requirements-dev.txt
+uv pip compile pyproject.toml --extra ml --extra mcp --universal --python-version 3.11 -o requirements.txt
+uv pip compile pyproject.toml --extra ml --extra mcp --extra dev --universal --python-version 3.11 -c requirements.txt -o requirements-dev.txt
 ```
 
 ## Adding an agent

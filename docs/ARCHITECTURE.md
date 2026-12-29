@@ -29,6 +29,7 @@ One Python application, one database, and a web page it serves itself. It runs o
 | `apps/api` | The web server, the routes, and the container that wires the services together. |
 | `apps/web` | The workstation: plain HTML, CSS, and JavaScript modules, under a strict content security policy. |
 | `apps/worker` | The background jobs as their own process. |
+| `apps/mcp` | The connection for Claude and other AI apps. It is a client of the API with a key of its own ([MCP.md](MCP.md)). |
 | `core` | Settings, shared types, money arithmetic, cryptography, guards, logging, and metrics. |
 | `services` | One folder per area: market data, markets and calendars, quantitative methods, research, risk, execution, agents, AI gateway, news, OCR, vision, monitoring, accounts, jobs. |
 | `adapters` | The OANDA practice adapter. |
