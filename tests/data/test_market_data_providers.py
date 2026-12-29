@@ -392,7 +392,7 @@ class TestHttpClient:
             done.append(1)
             return httpx.Response(200, content=b"{}")
 
-        gate = RateGate(((2, 0.2),))
+        gate = RateGate(((2, 0.05),))
         http = JsonHttpClient("Example", self.HOST, client=client(handler), gate=gate)
         with ThreadPoolExecutor(max_workers=8) as pool:
             list(pool.map(lambda _: http.get(f"https://{self.HOST}/x"), range(8)))
