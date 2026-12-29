@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
 
 from apps.api.main import create_app
 from scripts.security_scan import scan_repository
@@ -106,3 +109,18 @@ def test_the_unfixed_pillow_advisory_stays_out_of_reach() -> None:
     ]
     assert sources
     assert [str(p.relative_to(ROOT)) for p in sources if "ImageMath" in p.read_text(encoding="utf-8")] == []
+
+
+def test_the_page_can_be_installed_on_a_phone(tmp_path: Path) -> None:
+    web = ROOT / "apps" / "web"
+    manifest = json.loads((web / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert (manifest["start_url"], manifest["display"]) == ("/", "standalone")
+    for icon in manifest["icons"]:
+        with Image.open(web / icon["src"].removeprefix("/web/")) as picture:
+            assert f"{picture.width}x{picture.height}" == icon["sizes"], icon["src"]
+    worker = (web / "sw.js").read_text(encoding="utf-8")
+    kept = json.loads(re.search(r"const SHELL = (\[.*?\]);", worker).group(1))  # type: ignore[union-attr]
+    with TestClient(create_app(test_settings(tmp_path))) as client:
+        for path in [*kept, "/sw.js"]:
+            assert client.get(path).status_code == 200, path
+    assert not [p for p in kept if p.startswith("/api/")], "answers of the API must never be kept for offline use"

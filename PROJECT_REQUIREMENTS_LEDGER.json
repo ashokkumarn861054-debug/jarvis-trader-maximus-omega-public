@@ -1,0 +1,1871 @@
+{
+ "state": {
+  "classification": "B. Locally complete, external activation required",
+  "critical_defects": "None known.",
+  "current_priority": "Review of the pull request.",
+  "last_verification": "29 December 2026: 1,581 tests pass with PostgreSQL and a browser; lint, type, and security checks have no findings.",
+  "next_task": "Turn on the sources you want and run the connection tests (see the blocked entries).",
+  "continuity": [
+   "Branch: `claude/project-thread-dtl88x`, started from `58c9559`. The latest commit is at the top of `git log`.",
+   "Unresolved test failures: none known.",
+   "Read this page and the ledger first, check `git status`, then take the first blocked or unverified entry you can act on."
+  ],
+  "commands": [
+   "pip install -r requirements-dev.txt",
+   "ruff format --check . && ruff check .",
+   "mypy core services adapters infrastructure apps scripts",
+   "bandit -q -r apps core services adapters infrastructure scripts",
+   "PYTHONPATH=. python scripts/security_scan.py",
+   "pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps",
+   "PYTHONPATH=. python scripts/live_smoke_test.py"
+  ]
+ },
+ "requirements": [
+  {
+   "id": "AUD-01",
+   "area": "Discovery, audit, and control",
+   "description": "Record the starting repository, tools, tests, and CI.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "FINAL_PROJECT_COMPLETION_REPORT.md"
+   ],
+   "acceptance": "Branch, commit, tree state, and baseline results are recorded.",
+   "evidence": [
+    "file:FINAL_PROJECT_COMPLETION_REPORT.md",
+    "file:tests/MIGRATION.md"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AUD-02",
+   "area": "Discovery, audit, and control",
+   "description": "Audit the earlier code and fix what was wrong, most serious first.",
+   "priority": "P0",
+   "depends_on": [
+    "AUD-01"
+   ],
+   "implementation": [],
+   "acceptance": "Made-up prices, unchecked risk limits, and over-powered API keys are gone and guarded by tests.",
+   "evidence": [
+    "tests/api/test_trading_api.py::test_a_missing_price_is_an_error_and_never_a_made_up_number",
+    "tests/risk/test_risk_authority.py::test_every_control_in_the_source_has_a_case",
+    "tests/api/test_permissions.py::test_a_read_only_key_cannot_trade_stop_trading_or_make_keys"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AUD-03",
+   "area": "Discovery, audit, and control",
+   "description": "Show which parts depend on which.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "docs/ARCHITECTURE.md"
+   ],
+   "acceptance": "The architecture page has a dependency diagram and the rules between layers.",
+   "evidence": [
+    "file:docs/ARCHITECTURE.md",
+    "tests/agents/test_architecture.py::test_division_imports_only_calculations"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "CTL-01",
+   "area": "Discovery, audit, and control",
+   "description": "Keep the five control files.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "State, ledger, decisions, changelog, and limitations exist.",
+   "evidence": [
+    "file:PROJECT_COMPLETION_STATE.md",
+    "file:ENGINEERING_DECISIONS.md",
+    "file:IMPLEMENTATION_CHANGELOG.md",
+    "file:KNOWN_LIMITATIONS.md"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "CTL-02",
+   "area": "Discovery, audit, and control",
+   "description": "Every requirement has the ten ledger fields and an allowed status; none is verified without evidence.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "A test checks the ledger and that the evidence exists.",
+   "evidence": [
+    "tests/release/test_completion_state.py::test_ledger_entries_are_complete_and_honest",
+    "tests/release/test_completion_state.py::test_the_evidence_named_in_the_ledger_exists"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "CTL-03",
+   "area": "Discovery, audit, and control",
+   "description": "The dashboard is computed from the ledger.",
+   "priority": "P2",
+   "depends_on": [
+    "CTL-02"
+   ],
+   "implementation": [
+    "scripts/build_completion_state.py"
+   ],
+   "acceptance": "The page is generated and a test checks it is current.",
+   "evidence": [
+    "tests/release/test_completion_state.py::test_the_dashboard_matches_the_ledger"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-01",
+   "area": "Architecture",
+   "description": "A modular application with separate layers for each domain.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps",
+    "core",
+    "services",
+    "adapters",
+    "infrastructure"
+   ],
+   "acceptance": "Layers are separate folders and agents import only calculations.",
+   "evidence": [
+    "tests/agents/test_architecture.py::test_division_imports_only_calculations",
+    "file:docs/ARCHITECTURE.md"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-02",
+   "area": "Architecture",
+   "description": "Strong typing and static checks.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "pyproject.toml"
+   ],
+   "acceptance": "mypy, ruff, and ruff format report nothing.",
+   "evidence": [
+    "run:mypy, ruff check, and ruff format --check in the final run (FINAL_PROJECT_COMPLETION_REPORT.md section 9)"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-03",
+   "area": "Architecture",
+   "description": "Structured logs and one place that turns errors into answers.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/errors.py",
+    "core/observability"
+   ],
+   "acceptance": "Errors are JSON with a code; a bug gives a reference and no details.",
+   "evidence": [
+    "tests/api/test_http_surface.py::test_errors_are_json_with_a_code",
+    "tests/api/test_http_surface.py::test_a_bug_gives_a_reference_and_no_details"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-04",
+   "area": "Architecture",
+   "description": "Explicit time zones and trading calendars.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/markets/calendars.py"
+   ],
+   "acceptance": "Sessions and daily restarts follow the exchange's local time.",
+   "evidence": [
+    "tests/data/test_calendars.py::test_opening_hours",
+    "tests/quant/test_volume_structure.py::test_session_vwap_in_mumbai_restarts_at_the_local_open"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-05",
+   "area": "Architecture",
+   "description": "Configuration drives behaviour and a bad one stops the start.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "core/configuration",
+    "docs/CONFIGURATION.md"
+   ],
+   "acceptance": "Every variable is documented; unsafe production settings are refused.",
+   "evidence": [
+    "tests/security/test_settings.py::test_a_bad_configuration_stops_the_start",
+    "tests/release/test_generated_pages.py::test_every_environment_variable_the_application_reads_is_documented"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-06",
+   "area": "Architecture",
+   "description": "Reliable storage with migrations and idempotent orders.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "infrastructure/database",
+    "infrastructure/migrations"
+   ],
+   "acceptance": "An old database upgrades without loss; a repeated order is placed once.",
+   "evidence": [
+    "tests/data/test_database.py::test_an_old_database_is_upgraded_without_losing_anything",
+    "tests/execution/test_paper_account.py::test_sending_the_same_order_twice_places_it_once"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-07",
+   "area": "Architecture",
+   "description": "Bounded resources and graceful failure.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/middleware.py"
+   ],
+   "acceptance": "Large requests are refused; wrong input never crashes a route; no model is required.",
+   "evidence": [
+    "tests/api/test_http_surface.py::test_a_large_request_is_refused_before_it_is_read",
+    "tests/api/test_hostile_input.py::test_no_input_crashes_a_route",
+    "tests/security/test_guards.py::test_rate_limiter_memory_stays_bounded",
+    "tests/ai/test_ai_gateway.py::test_without_any_key_the_gateway_says_so"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-01",
+   "area": "AI orchestration",
+   "description": "Classify the task, plan which agents to run, and choose tools.",
+   "priority": "P1",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/planner.py",
+    "services/agents/supervisor.py"
+   ],
+   "acceptance": "Questions are classified with or without a model; unknown answers fall back to rules.",
+   "evidence": [
+    "tests/agents/test_supervisor.py::test_an_unknown_task_from_the_model_falls_back_to_the_rules",
+    "tests/agents/test_supervisor.py::test_a_model_may_only_choose_agents_that_exist",
+    "tests/agents/test_supervisor.py::test_a_question_without_an_instrument_asks_which"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-02",
+   "area": "AI orchestration",
+   "description": "One interface for local and cloud models with structured answers.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/ai_gateway"
+   ],
+   "acceptance": "Ollama, Anthropic, OpenAI, and Gemini requests and answers are checked against their documented shapes.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_claude_request_and_answer",
+    "tests/ai/test_ai_gateway.py::test_ollama_request_and_answer",
+    "tests/ai/test_ai_gateway.py::test_openai_request_and_answer",
+    "tests/ai/test_ai_gateway.py::test_gemini_request_and_answer",
+    "tests/ai/test_ai_gateway.py::test_strict_schemas_close_every_object_and_drop_unsupported_rules"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-03",
+   "area": "AI orchestration",
+   "description": "Choose the model by task, ability, size, and cost.",
+   "priority": "P2",
+   "depends_on": [
+    "AI-02"
+   ],
+   "implementation": [
+    "services/ai_gateway/catalog.py"
+   ],
+   "acceptance": "Simple work goes to a small model; a model that cannot see gets no picture.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_simple_work_goes_to_a_small_model_and_the_operators_choice_wins",
+    "tests/ai/test_ai_gateway.py::test_a_model_that_cannot_see_is_not_sent_a_picture"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-04",
+   "area": "AI orchestration",
+   "description": "Fall back and recover when a provider fails.",
+   "priority": "P1",
+   "depends_on": [
+    "AI-02"
+   ],
+   "implementation": [
+    "services/ai_gateway/gateway.py"
+   ],
+   "acceptance": "The next provider answers and a failing one is paused.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_the_next_provider_answers_when_the_first_fails",
+    "tests/ai/test_ai_gateway.py::test_a_failing_provider_is_paused_and_then_tried_again"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-05",
+   "area": "AI orchestration",
+   "description": "Count tokens, cost, and time, and keep to a daily budget.",
+   "priority": "P1",
+   "depends_on": [
+    "AI-02"
+   ],
+   "implementation": [
+    "services/ai_gateway/gateway.py"
+   ],
+   "acceptance": "Parallel calls cannot overspend the budget.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_the_daily_budget_stops_calls_and_starts_again_the_next_day",
+    "tests/ai/test_ai_gateway.py::test_calls_at_the_same_time_cannot_overspend_together"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-06",
+   "area": "AI orchestration",
+   "description": "Numbers come from calculations; model text is checked before it is shown.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/ai_gateway/verification.py"
+   ],
+   "acceptance": "Invented figures and promises are refused.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_invented_numbers_and_promises_are_found",
+    "tests/agents/test_supervisor.py::test_a_model_answer_with_made_up_numbers_or_promises_is_not_shown"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-07",
+   "area": "AI orchestration",
+   "description": "A supervisor coordinates agents, shows disagreement and doubt, and can only preview a trade.",
+   "priority": "P0",
+   "depends_on": [
+    "AGT-01",
+    "RSK-02"
+   ],
+   "implementation": [
+    "services/agents/supervisor.py"
+   ],
+   "acceptance": "Conflicts and confidence are reported; nothing is placed.",
+   "evidence": [
+    "tests/agents/test_supervisor.py::test_opinions_are_weighed_by_confidence_and_need_agreement",
+    "tests/agents/test_supervisor.py::test_a_trade_question_ends_in_a_proposal_at_most",
+    "tests/agents/test_supervisor.py::test_simulated_prices_never_lead_to_a_proposal",
+    "tests/agents/test_architecture.py::test_the_supervisor_and_runner_cannot_place_orders_either"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-08",
+   "area": "AI orchestration",
+   "description": "Live calls to a language model.",
+   "priority": "P2",
+   "depends_on": [
+    "AI-02"
+   ],
+   "implementation": [
+    "services/ai_gateway"
+   ],
+   "acceptance": "A real reply from at least one provider passes the same checks.",
+   "evidence": [],
+   "status": "BLOCKED_EXTERNAL",
+   "remaining": "Set a key or run Ollama, then use Test on the System page.",
+   "blocker": "An API key for Anthropic, OpenAI, or Gemini, or a local Ollama model."
+  },
+  {
+   "id": "AGT-01",
+   "area": "Specialist agents",
+   "description": "At least 100 distinct agents in ten divisions, each with inputs, outputs, and needs.",
+   "priority": "P1",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions",
+    "services/agents/framework.py"
+   ],
+   "acceptance": "The registry counts them and each does its own job.",
+   "evidence": [
+    "tests/agents/test_contracts.py::test_there_are_more_than_a_hundred_agents_in_ten_divisions",
+    "tests/agents/test_contracts.py::test_every_agent_does_its_own_job",
+    "tests/agents/test_contracts.py::test_contract"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-02",
+   "area": "Specialist agents",
+   "description": "Each agent has a test of its own behaviour.",
+   "priority": "P1",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [],
+   "acceptance": "A test fails if any agent lacks one.",
+   "evidence": [
+    "tests/agents/test_contracts.py::test_every_agent_has_a_test_of_its_own_behaviour"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-03",
+   "area": "Specialist agents",
+   "description": "Errors, time limits, and permissions are handled for every agent.",
+   "priority": "P1",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/runner.py"
+   ],
+   "acceptance": "A slow, broken, or forbidden agent is reported and does not spoil the others.",
+   "evidence": [
+    "tests/agents/test_runner.py::test_slow_broken_and_dishonest_agents_do_not_spoil_the_others",
+    "tests/agents/test_runner.py::test_an_agent_needs_the_persons_permission",
+    "tests/agents/test_contracts.py::test_without_any_prices_an_agent_says_why_instead_of_crashing"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-04",
+   "area": "Specialist agents",
+   "description": "A machine-readable registry with status and test evidence, and documented limits.",
+   "priority": "P1",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "scripts/build_agent_registry.py"
+   ],
+   "acceptance": "The registry lists exactly the agents that exist.",
+   "evidence": [
+    "tests/release/test_generated_pages.py::test_the_agent_registry_lists_exactly_the_agents_that_exist",
+    "file:agents_registry.json",
+    "file:docs/AGENTS.md"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-05",
+   "area": "Specialist agents",
+   "description": "Runs are recorded and visible to their owner only.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "apps/api/routers/assistant.py"
+   ],
+   "acceptance": "Each run stores its result and timing.",
+   "evidence": [
+    "tests/api/test_assistant_api.py::test_runs_are_listed_only_to_their_owner",
+    "tests/api/test_assistant_api.py::test_every_agent_works_against_a_real_paper_account_without_failing"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-A",
+   "area": "Specialist agents",
+   "description": "Division A: market intelligence agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behaviour test.",
+   "evidence": [
+    "file:tests/agents/test_division_a.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-B",
+   "area": "Specialist agents",
+   "description": "Division B: technical analysis agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behaviour test.",
+   "evidence": [
+    "file:tests/agents/test_division_b.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-C",
+   "area": "Specialist agents",
+   "description": "Division C: quantitative research agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behaviour test.",
+   "evidence": [
+    "file:tests/agents/test_division_c.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-D",
+   "area": "Specialist agents",
+   "description": "Division D: order flow and microstructure agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behaviour test.",
+   "evidence": [
+    "file:tests/agents/test_division_d.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-E",
+   "area": "Specialist agents",
+   "description": "Division E: machine learning agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behaviour test.",
+   "evidence": [
+    "file:tests/agents/test_division_e.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-F",
+   "area": "Specialist agents",
+   "description": "Division F: strategy research agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behaviour test.",
+   "evidence": [
+    "file:tests/agents/test_division_f.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-G",
+   "area": "Specialist agents",
+   "description": "Division G: risk and portfolio agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behaviour test.",
+   "evidence": [
+    "file:tests/agents/test_division_g.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-H",
+   "area": "Specialist agents",
+   "description": "Division H: execution agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behaviour test.",
+   "evidence": [
+    "file:tests/agents/test_division_h.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-I",
+   "area": "Specialist agents",
+   "description": "Division I: operations agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behaviour test.",
+   "evidence": [
+    "file:tests/agents/test_division_i.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-J",
+   "area": "Specialist agents",
+   "description": "Division J: governance and verification agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behaviour test.",
+   "evidence": [
+    "file:tests/agents/test_division_j.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-01",
+   "area": "Market intelligence",
+   "description": "Analysis across timeframes from seconds to months, with no invented tick data.",
+   "priority": "P2",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "core/contracts/vocabulary.py",
+    "services/intelligence"
+   ],
+   "acceptance": "Missing timeframes are reported, not filled in.",
+   "evidence": [
+    "tests/agents/test_division_b.py::test_multi_timeframe_agrees_when_all_climb_and_warns_when_one_is_missing",
+    "tests/api/test_trading_api.py::test_history_and_technical_analysis_share_the_same_bars"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-02",
+   "area": "Market intelligence",
+   "description": "VWAP, volume and market profile, order-flow imbalance, delta, and market structure.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/quantitative"
+   ],
+   "acceptance": "Each matches a hand calculation and never uses later bars.",
+   "evidence": [
+    "tests/quant/test_volume_structure.py::test_session_vwap_restarts_each_day_and_matches_a_direct_sum",
+    "tests/quant/test_volume_structure.py::test_volume_profile_keeps_all_volume_and_finds_the_busiest_price",
+    "tests/quant/test_volume_structure.py::test_order_flow_imbalance_rules",
+    "tests/quant/test_volume_structure.py::test_structure_never_changes_its_past"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-03",
+   "area": "Market intelligence",
+   "description": "GARCH, hidden Markov, Bayesian, Kalman, cointegration, extreme values, Monte Carlo, and ensembles.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/quantitative",
+    "services/agents/divisions"
+   ],
+   "acceptance": "Checked against reference libraries or known answers, and reachable through agents.",
+   "evidence": [
+    "tests/quant/test_volatility_regimes.py::test_garch_matches_the_arch_package",
+    "tests/quant/test_volatility_regimes.py::test_hidden_markov_model_recovers_known_states",
+    "tests/quant/test_statistics_library.py::test_cointegration_matches_statsmodels_and_recovers_the_hedge_ratio",
+    "tests/quant/test_tails_montecarlo.py::test_extreme_value_fit_recovers_the_tail_and_extends_it",
+    "tests/agents/test_division_b.py::test_volatility_forecast_uses_garch_only_when_it_wins_on_unseen_bars",
+    "tests/quant/test_statistics_library.py::test_kalman_trend_predicts_before_it_sees_and_its_errors_are_scaled"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-04",
+   "area": "Market intelligence",
+   "description": "Name market conditions, and pick strategies only where their own unseen trades worked.",
+   "priority": "P2",
+   "depends_on": [
+    "STR-03"
+   ],
+   "implementation": [
+    "services/quantitative/regimes.py",
+    "services/research/lab.py"
+   ],
+   "acceptance": "Trending, ranging, volatility, stress, risk-on and off, and unclassified are told apart.",
+   "evidence": [
+    "tests/quant/test_volatility_regimes.py::test_unclear_markets_are_left_unclassified",
+    "tests/agents/test_division_a.py::test_global_market_monitoring_names_the_mood",
+    "tests/strategy/test_lab.py::test_strategies_are_offered_only_where_their_trades_worked"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-05",
+   "area": "Market intelligence",
+   "description": "Forecasts carry ranges, are compared with simple baselines on unseen bars, and are scored later.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/quantitative/forecasting.py",
+    "services/research/forecasts.py"
+   ],
+   "acceptance": "No edge is claimed on random prices; leakage is caught.",
+   "evidence": [
+    "tests/quant/test_forecasting_ml.py::test_no_forecaster_claims_an_edge_on_a_random_walk",
+    "tests/quant/test_forecasting_ml.py::test_folds_never_let_a_label_see_the_test_period",
+    "tests/quant/test_forecasting_ml.py::test_calibration_separates_honest_from_overconfident",
+    "tests/agents/test_division_c.py::test_time_series_claims_no_edge_on_a_random_walk"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-06",
+   "area": "Market intelligence",
+   "description": "Watch for drift in features and performance.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/quantitative/ml.py"
+   ],
+   "acceptance": "Drift is found only when it happens.",
+   "evidence": [
+    "tests/quant/test_forecasting_ml.py::test_feature_drift_is_found_only_when_it_happens",
+    "tests/quant/test_forecasting_ml.py::test_performance_drift_is_found_when_a_signal_dies"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DAT-01",
+   "area": "Markets and data",
+   "description": "Prices come only from named sources or files, are checked, and say where they came from.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/market_data"
+   ],
+   "acceptance": "A missing price is an error; each value carries its source and age.",
+   "evidence": [
+    "tests/api/test_trading_api.py::test_a_price_says_where_it_came_from_and_how_old_it_is",
+    "tests/api/test_trading_api.py::test_a_missing_price_is_an_error_and_never_a_made_up_number",
+    "tests/api/test_trading_api.py::test_simulated_prices_are_always_labelled"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DAT-02",
+   "area": "Markets and data",
+   "description": "History import, normalisation, validation, duplicates, stale data, quality score, and storage.",
+   "priority": "P1",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/market_data"
+   ],
+   "acceptance": "Data tests cover each.",
+   "evidence": [
+    "file:tests/data/test_quality_import_streaming.py",
+    "file:tests/data/test_market_data_providers.py",
+    "file:tests/data/test_market_data_service.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DAT-03",
+   "area": "Markets and data",
+   "description": "A live price stream to the page.",
+   "priority": "P2",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/market_data/streaming.py"
+   ],
+   "acceptance": "The stream keeps sending and refuses other sites.",
+   "evidence": [
+    "tests/api/test_trading_api.py::test_the_price_stream_keeps_sending",
+    "tests/api/test_trading_api.py::test_the_price_stream_refuses_other_sites"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DAT-04",
+   "area": "Markets and data",
+   "description": "Real calls to Upstox, Twelve Data, and Alpha Vantage.",
+   "priority": "P1",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/market_data/providers"
+   ],
+   "acceptance": "Real replies were parsed; faults found were fixed.",
+   "evidence": [
+    "run:real calls on 28 December 2026, recorded in docs/MARKETS.md",
+    "file:docs/MARKETS.md"
+   ],
+   "status": "VERIFIED",
+   "remaining": "Twelve Data and Alpha Vantage were called with their public demo keys only.",
+   "blocker": ""
+  },
+  {
+   "id": "DAT-05",
+   "area": "Markets and data",
+   "description": "Real calls to Binance, Kraken, Coinbase, and Frankfurter, including the exchange stream and order books.",
+   "priority": "P2",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/market_data/providers"
+   ],
+   "acceptance": "A connection test succeeds against each.",
+   "evidence": [
+    "file:tests/data/test_market_data_providers.py"
+   ],
+   "status": "BLOCKED_EXTERNAL",
+   "remaining": "Allow the four hosts and run the connection test on the System page.",
+   "blocker": "This build environment's network policy refuses these hosts."
+  },
+  {
+   "id": "MKT-01",
+   "area": "Markets and data",
+   "description": "All thirteen market categories with their instruments, sources, limits, and a clear support state.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/markets"
+   ],
+   "acceptance": "Unsupported and research-only markets are labelled.",
+   "evidence": [
+    "tests/api/test_remaining_routes.py::test_the_instrument_catalogue_and_its_categories",
+    "tests/release/test_generated_pages.py::test_the_reference_page_is_current",
+    "file:docs/MARKETS.md"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "MKT-02",
+   "area": "Markets and data",
+   "description": "Data, account, and order connections are separate, and nothing is called connected without proof.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution",
+    "adapters/brokers"
+   ],
+   "acceptance": "A key alone is never reported as connected.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_a_key_alone_is_never_reported_as_connected",
+    "tests/data/test_market_data_service.py::test_connection_test_reports_success_and_failure",
+    "tests/execution/test_broker_boundary.py::test_only_the_practice_host_is_accepted"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "MKT-03",
+   "area": "Markets and data",
+   "description": "An OANDA practice-account adapter that cannot reach the live service.",
+   "priority": "P1",
+   "depends_on": [
+    "MKT-02"
+   ],
+   "implementation": [
+    "adapters/brokers/oanda_sandbox.py"
+   ],
+   "acceptance": "Its requests are checked against a stand-in.",
+   "evidence": [
+    "file:tests/execution/test_broker_boundary.py"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "MKT-04",
+   "area": "Markets and data",
+   "description": "Use the practice adapter with a real practice account.",
+   "priority": "P2",
+   "depends_on": [
+    "MKT-03"
+   ],
+   "implementation": [
+    "adapters/brokers/oanda_sandbox.py"
+   ],
+   "acceptance": "A practice order is sent and reconciled.",
+   "evidence": [],
+   "status": "BLOCKED_EXTERNAL",
+   "remaining": "Connect it to a route after you approve.",
+   "blocker": "An OANDA practice account and token, and your approval to send orders to it."
+  },
+  {
+   "id": "MKT-05",
+   "area": "Markets and data",
+   "description": "Jurisdiction rules for a person in India, with unavailable markets marked.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/markets/compliance.py"
+   ],
+   "acceptance": "Orders for instruments not allowed for paper trading are refused.",
+   "evidence": [
+    "tests/risk/test_risk_authority.py::test_instruments_that_are_not_for_paper_trading_are_refused",
+    "tests/agents/test_division_h.py::test_order_routing_sends_to_paper_and_never_to_real_money"
+   ],
+   "status": "VERIFIED",
+   "remaining": "The rules come from public pages and are not legal advice.",
+   "blocker": ""
+  },
+  {
+   "id": "STR-01",
+   "area": "Strategy lab",
+   "description": "Strategy templates and custom rules, event-driven back-tests with fees, slippage, impact, and volume limits.",
+   "priority": "P1",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/research"
+   ],
+   "acceptance": "Fills are pessimistic and costs are the published ones.",
+   "evidence": [
+    "tests/strategy/test_backtest_engine.py::test_costs_are_the_published_charges",
+    "tests/strategy/test_backtest_engine.py::test_when_stop_and_target_share_a_bar_the_stop_is_first",
+    "tests/strategy/test_backtest_engine.py::test_every_template_runs_on_its_own_kind_of_bars",
+    "tests/strategy/test_rules_language.py::test_everything_outside_the_language_is_refused",
+    "tests/strategy/test_backtest_engine.py::test_both_engines_agree_where_both_apply"
+   ],
+   "status": "VERIFIED",
+   "remaining": "The vectorised evaluator only cross-checks the event-driven one; no page uses it.",
+   "blocker": ""
+  },
+  {
+   "id": "STR-02",
+   "area": "Strategy lab",
+   "description": "Portfolio and pair back-tests.",
+   "priority": "P2",
+   "depends_on": [
+    "STR-01"
+   ],
+   "implementation": [
+    "services/research/portfolio_lab.py"
+   ],
+   "acceptance": "Past weights never change with later bars.",
+   "evidence": [
+    "tests/strategy/test_portfolio_lab.py::test_the_future_does_not_change_past_weights",
+    "tests/strategy/test_portfolio_lab.py::test_every_method_holds_a_full_portfolio_and_pays_for_changes"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "STR-03",
+   "area": "Strategy lab",
+   "description": "Walk-forward, unseen-data, sensitivity, random-timing, and overfitting checks.",
+   "priority": "P1",
+   "depends_on": [
+    "STR-01"
+   ],
+   "implementation": [
+    "services/research/validation.py"
+   ],
+   "acceptance": "A cheating or lucky strategy gets no credit.",
+   "evidence": [
+    "tests/strategy/test_validation.py::test_a_cheating_strategy_gets_no_credit",
+    "tests/strategy/test_validation.py::test_random_prices_are_never_called_an_edge",
+    "tests/strategy/test_validation.py::test_walk_forward_chooses_settings_before_seeing_the_test_period"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "STR-04",
+   "area": "Strategy lab",
+   "description": "Every back-test states its data, costs, execution rules, bias controls, and limits, with the listed measures.",
+   "priority": "P1",
+   "depends_on": [
+    "STR-01"
+   ],
+   "implementation": [
+    "services/research/lab.py"
+   ],
+   "acceptance": "The report contains each disclosure.",
+   "evidence": [
+    "tests/strategy/test_validation.py::test_the_report_discloses_what_the_brief_requires",
+    "tests/strategy/test_backtest_engine.py::test_trade_statistics_by_hand"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "STR-05",
+   "area": "Strategy lab",
+   "description": "Versioned strategies and experiments that can be repeated.",
+   "priority": "P2",
+   "depends_on": [
+    "STR-01"
+   ],
+   "implementation": [
+    "services/research/lab.py"
+   ],
+   "acceptance": "A repeat gives the same numbers and notices changed data.",
+   "evidence": [
+    "tests/strategy/test_lab.py::test_repeating_gives_the_same_numbers_and_notices_changed_data",
+    "tests/strategy/test_lab.py::test_versions_count_up_and_keep_their_settings"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "STR-06",
+   "area": "Strategy lab",
+   "description": "Back-test option and futures strategies on history.",
+   "priority": "P3",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "A back-test runs on real contract history.",
+   "evidence": [],
+   "status": "DEFERRED_WITH_REASON",
+   "remaining": "Needs a licensed source of option and futures history.",
+   "blocker": "No free source of option or futures price history is connected."
+  },
+  {
+   "id": "RSK-01",
+   "area": "Risk and execution safety",
+   "description": "An independent risk authority enforces every listed limit on each new position.",
+   "priority": "P0",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/risk/authority.py",
+    "services/risk/policy.py"
+   ],
+   "acceptance": "Each control refuses on its own, and every control has a test.",
+   "evidence": [
+    "tests/risk/test_risk_authority.py::test_each_control_refuses_on_its_own",
+    "tests/risk/test_risk_authority.py::test_every_control_in_the_source_has_a_case",
+    "tests/risk/test_risk_authority.py::test_whatever_is_approved_is_within_every_limit"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-02",
+   "area": "Risk and execution safety",
+   "description": "No agent, strategy, or edited request can get past the risk layer.",
+   "priority": "P0",
+   "depends_on": [
+    "RSK-01"
+   ],
+   "implementation": [
+    "services/execution/venue.py"
+   ],
+   "acceptance": "The venue refuses an order without the authority's signature.",
+   "evidence": [
+    "tests/execution/test_paper_account.py::test_the_venue_refuses_orders_without_the_authoritys_signature",
+    "tests/agents/test_contracts.py::test_no_agent_has_a_way_to_place_an_order",
+    "tests/risk/test_risk_authority.py::test_flipping_a_refusal_to_approved_does_not_help"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-03",
+   "area": "Risk and execution safety",
+   "description": "No duplicate execution, even with parallel requests.",
+   "priority": "P0",
+   "depends_on": [
+    "RSK-01"
+   ],
+   "implementation": [
+    "services/execution/paper"
+   ],
+   "acceptance": "Parallel copies place one order and cannot jointly break a limit.",
+   "evidence": [
+    "tests/execution/test_paper_account.py::test_parallel_copies_of_one_order_place_it_once",
+    "tests/execution/test_paper_account.py::test_parallel_orders_cannot_jointly_break_a_limit",
+    "tests/data/test_database.py::test_paper_trading_under_parallel_requests"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-04",
+   "area": "Risk and execution safety",
+   "description": "Stale or invalid prices are refused and do not set off stops.",
+   "priority": "P0",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/risk",
+    "services/execution/paper"
+   ],
+   "acceptance": "Unusable quotes and missing history are recorded refusals.",
+   "evidence": [
+    "tests/risk/test_risk_authority.py::test_unusable_quotes_are_refused",
+    "tests/execution/test_paper_account.py::test_a_stop_is_not_applied_to_an_outdated_price"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-05",
+   "area": "Risk and execution safety",
+   "description": "An emergency stop.",
+   "priority": "P0",
+   "depends_on": [
+    "RSK-01"
+   ],
+   "implementation": [
+    "services/execution/paper"
+   ],
+   "acceptance": "It blocks new positions, cancels waiting orders, and still allows closing.",
+   "evidence": [
+    "tests/execution/test_paper_account.py::test_emergency_stop_blocks_opening_but_not_closing",
+    "tests/api/test_trading_api.py::test_the_emergency_stop_blocks_new_trades_but_not_closing"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-06",
+   "area": "Risk and execution safety",
+   "description": "A tamper-evident audit log.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "infrastructure/database/session.py"
+   ],
+   "acceptance": "Changing or rebuilding entries is detected.",
+   "evidence": [
+    "tests/data/test_database.py::test_editing_an_audit_entry_is_detected",
+    "tests/data/test_database.py::test_rebuilding_the_chain_without_the_secret_is_detected"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-07",
+   "area": "Risk and execution safety",
+   "description": "Real-money trading is off and cannot be reached.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/live_boundary.py"
+   ],
+   "acceptance": "No route sends a real order and readiness is never granted.",
+   "evidence": [
+    "tests/execution/test_broker_boundary.py::test_live_trading_is_never_ready_even_when_everything_checkable_passes",
+    "tests/api/test_trading_api.py::test_real_money_trading_cannot_be_reached",
+    "tests/risk/test_risk_authority.py::test_real_money_orders_are_never_evaluated"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-08",
+   "area": "Risk and execution safety",
+   "description": "Portfolio risk figures: value at risk, shortfall, stress, drawdown, correlation, and time to exit.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/risk/analytics.py"
+   ],
+   "acceptance": "Figures match hand calculations.",
+   "evidence": [
+    "tests/risk/test_risk_analytics.py::test_value_at_risk_of_one_position_is_the_quantile_of_its_moves",
+    "tests/risk/test_risk_analytics.py::test_stress_scenarios_apply_the_listed_moves",
+    "tests/risk/test_risk_analytics.py::test_correlation_finds_one_bet_in_disguise",
+    "tests/quant/test_tails_montecarlo.py::test_shortfall_is_never_smaller_than_value_at_risk"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-09",
+   "area": "Risk and execution safety",
+   "description": "Paper accounting that books every rupee, with real charges.",
+   "priority": "P0",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/execution"
+   ],
+   "acceptance": "Balances add up and a tampered balance blocks trading.",
+   "evidence": [
+    "tests/execution/test_paper_account.py::test_buying_and_selling_books_every_rupee",
+    "tests/execution/test_paper_account.py::test_a_tampered_balance_is_found_and_blocks_trading",
+    "tests/execution/test_costs_and_fills.py::test_delivery_purchase_of_one_lakh_rupees"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-01",
+   "area": "Platform and deployment",
+   "description": "A central service with sign-in, stored data, background jobs, and health checks.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps",
+    "services/jobs"
+   ],
+   "acceptance": "Jobs run once across processes and health is honest.",
+   "evidence": [
+    "tests/api/test_http_surface.py::test_two_workers_never_run_the_same_job_at_once",
+    "tests/api/test_http_surface.py::test_health_is_cheap_public_and_honest",
+    "tests/release/test_operations.py::test_the_worker_runs_its_jobs_once"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-02",
+   "area": "Platform and deployment",
+   "description": "A container image, and a Compose setup with PostgreSQL.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "infrastructure"
+   ],
+   "acceptance": "The image builds in CI and the stack starts healthy.",
+   "evidence": [
+    "run:docker build of the full image succeeded in GitHub Actions; the Compose stack with PostgreSQL was healthy locally on 28 December 2026"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-03",
+   "area": "Platform and deployment",
+   "description": "Backup and restore.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "scripts/backup.py"
+   ],
+   "acceptance": "A restore brings back the database and pictures.",
+   "evidence": [
+    "tests/release/test_operations.py::test_backup_restores_the_database_and_pictures",
+    "tests/release/test_operations.py::test_a_foreign_archive_is_refused"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-04",
+   "area": "Platform and deployment",
+   "description": "Document hosting needs, resources, scaling, cost, secrets, recovery, and health checks.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "docs/DEPLOYMENT.md",
+    "docs/OPERATIONS.md"
+   ],
+   "acceptance": "The deployment and operations pages cover each.",
+   "evidence": [
+    "file:docs/DEPLOYMENT.md",
+    "file:docs/OPERATIONS.md"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-05",
+   "area": "Platform and deployment",
+   "description": "Run it on a hosted server so no laptop has to stay on.",
+   "priority": "P2",
+   "depends_on": [
+    "PLT-02"
+   ],
+   "implementation": [
+    "infrastructure/cloud/render.yaml"
+   ],
+   "acceptance": "A deployed address answers its health and ready checks.",
+   "evidence": [],
+   "status": "BLOCKED_EXTERNAL",
+   "remaining": "Deploy, then check /api/v1/health and /api/v1/ready on it.",
+   "blocker": "Your approval to deploy and a hosting account; the Render setup described costs money."
+  },
+  {
+   "id": "PLT-06",
+   "area": "Platform and deployment",
+   "description": "A page that works on phones and can be installed.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "apps/web"
+   ],
+   "acceptance": "No page scrolls sideways at phone width, and the install files are served.",
+   "evidence": [
+    "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser",
+    "tests/release/test_web_and_scanner.py::test_the_page_can_be_installed_on_a_phone"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-07",
+   "area": "Platform and deployment",
+   "description": "Try Windows, macOS, Android, and iOS devices.",
+   "priority": "P3",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "The application and page are used on each.",
+   "evidence": [],
+   "status": "IMPLEMENTED_UNVERIFIED",
+   "remaining": "Run the install steps on Windows and macOS, and open the page on a real phone and tablet.",
+   "blocker": ""
+  },
+  {
+   "id": "UX-01",
+   "area": "User interface",
+   "description": "One workstation for markets, instruments, charts, analysis, trading, risk, lab, agents, assistant, news, pictures, alerts, history, and settings.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/web"
+   ],
+   "acceptance": "Each page loads in a real browser and its main action works.",
+   "evidence": [
+    "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser",
+    "tests/release/test_web_and_scanner.py::test_every_call_the_pages_make_has_a_route"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "UX-02",
+   "area": "User interface",
+   "description": "Facts, calculations, model text, forecasts, warnings, and account states are told apart.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "apps/web/js/ui.js"
+   ],
+   "acceptance": "Cards carry their kind in the browser, and a picture gets no buy or sell view.",
+   "evidence": [
+    "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser",
+    "tests/api/test_intelligence_api.py::test_a_screenshot_is_described_but_never_given_a_direction"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "UX-03",
+   "area": "User interface",
+   "description": "Keyboard use and a table view of charts.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "apps/web/js/charts.js"
+   ],
+   "acceptance": "Search and charts work from the keyboard.",
+   "evidence": [
+    "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser"
+   ],
+   "status": "VERIFIED",
+   "remaining": "Not checked with a screen reader.",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-01",
+   "area": "Security",
+   "description": "Sign-in with strong password hashing, lockout, and session revocation.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/accounts"
+   ],
+   "acceptance": "Guessing is slowed and a password change ends other sessions.",
+   "evidence": [
+    "tests/api/test_accounts_api.py::test_guessing_passwords_is_slowed_down",
+    "tests/api/test_accounts_api.py::test_changing_the_password_ends_other_sessions_and_needs_the_old_one",
+    "tests/security/test_crypto_and_guards.py::test_argon2id_password_hashing"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-02",
+   "area": "Security",
+   "description": "Roles and key scopes checked on every route, and data kept per person.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/deps.py",
+    "services/accounts/permissions.py"
+   ],
+   "acceptance": "Every route declares a permission; one person cannot touch another's data.",
+   "evidence": [
+    "tests/api/test_permissions.py::test_every_route_declares_a_permission_or_is_listed_as_public",
+    "tests/api/test_permissions.py::test_one_person_cannot_touch_what_belongs_to_another"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-03",
+   "area": "Security",
+   "description": "Input is validated and bad input never crashes a route.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/routers"
+   ],
+   "acceptance": "Thousands of wrong inputs give no status 500, and jobs still run.",
+   "evidence": [
+    "tests/api/test_hostile_input.py::test_no_input_crashes_a_route",
+    "tests/api/test_trading_api.py::test_impossible_numbers_never_reach_the_risk_check"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-04",
+   "area": "Security",
+   "description": "Secrets are never logged, shown, or committed.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "scripts/security_scan.py"
+   ],
+   "acceptance": "The repository scan and error tests pass.",
+   "evidence": [
+    "tests/release/test_web_and_scanner.py::test_no_secret_is_committed",
+    "tests/security/test_settings.py::test_secrets_are_never_shown",
+    "tests/execution/test_broker_boundary.py::test_errors_never_reveal_the_token_or_account"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-05",
+   "area": "Security",
+   "description": "Stored pictures encrypted; secure cookies and strict browser headers; protection from forged requests.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/middleware.py",
+    "core/security"
+   ],
+   "acceptance": "Tests cover each. HTTPS is provided by the server in front.",
+   "evidence": [
+    "tests/security/test_screenshot_reading.py::test_stored_pictures_are_encrypted_and_bound_to_their_id",
+    "tests/api/test_accounts_api.py::test_the_cookie_is_secure_when_the_site_uses_https",
+    "tests/api/test_accounts_api.py::test_a_change_with_the_cookie_needs_the_page_header_and_the_same_site",
+    "tests/api/test_http_surface.py::test_every_answer_has_security_headers"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-06",
+   "area": "Security",
+   "description": "Dependency and static security checks.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "requirements.txt"
+   ],
+   "acceptance": "pip-audit and bandit report nothing beyond one explained advisory.",
+   "evidence": [
+    "run:pip-audit and bandit in the final run (FINAL_PROJECT_COMPLETION_REPORT.md section 9)",
+    "tests/release/test_web_and_scanner.py::test_the_unfixed_pillow_advisory_stays_out_of_reach"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-07",
+   "area": "Security",
+   "description": "No text from anyone is run as code; agents have no tools beyond reading and previewing.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/research/rules.py"
+   ],
+   "acceptance": "The rule language is parsed, and divisions cannot open files or evaluate text.",
+   "evidence": [
+    "tests/agents/test_architecture.py::test_division_never_evaluates_text_as_code_or_opens_files",
+    "tests/api/test_trading_api.py::test_a_custom_rule_is_read_by_a_parser_and_never_run_as_code"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-08",
+   "area": "Security",
+   "description": "A sandbox for running generated code.",
+   "priority": "P3",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "Code runs isolated with limits.",
+   "evidence": [],
+   "status": "DEFERRED_WITH_REASON",
+   "remaining": "Add only if the application ever runs code.",
+   "blocker": "The application never runs code from a person or a model, so there is nothing to sandbox."
+  },
+  {
+   "id": "SEC-09",
+   "area": "Security",
+   "description": "Email verification, two-factor sign-in, and password reset by email.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "A second factor and emailed links work.",
+   "evidence": [],
+   "status": "DEFERRED_WITH_REASON",
+   "remaining": "Choose a mail service, then add them.",
+   "blocker": "Needs a mail service; the owner can reset passwords from the command line meanwhile."
+  },
+  {
+   "id": "QA-01",
+   "area": "Quality and performance",
+   "description": "Unit, integration, API, data, agent, AI, quantitative, risk, security, and release tests all pass.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "tests"
+   ],
+   "acceptance": "The whole suite passes with PostgreSQL and a real browser.",
+   "evidence": [
+    "run:full pytest run with PostgreSQL, browser, and coverage (FINAL_PROJECT_COMPLETION_REPORT.md section 9)",
+    "file:docs/TESTING.md"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "QA-02",
+   "area": "Quality and performance",
+   "description": "An independent review pass over finished features, with failures repaired and covered by tests.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "Someone other than the builder reviews the work and faults are fixed and tested.",
+   "evidence": [
+    "tests/api/test_hostile_input.py::test_no_input_crashes_a_route"
+   ],
+   "status": "IMPLEMENTED_UNVERIFIED",
+   "remaining": "A second pass was made and its faults fixed, but by the same engineer. Have another person review the pull request.",
+   "blocker": ""
+  },
+  {
+   "id": "QA-03",
+   "area": "Quality and performance",
+   "description": "Automatic checks on every push.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    ".github/workflows/ci.yml"
+   ],
+   "acceptance": "The GitHub workflow passes on the branch.",
+   "evidence": [
+    "run:GitHub Actions on the branch (FINAL_PROJECT_COMPLETION_REPORT.md section 9)",
+    "file:.github/workflows/ci.yml"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PERF-01",
+   "area": "Quality and performance",
+   "description": "Measure speed, load, and memory, and state the machine.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "scripts/benchmark.py",
+    "scripts/stress_test.py"
+   ],
+   "acceptance": "Benchmark and stress figures are recorded with conditions.",
+   "evidence": [
+    "run:scripts/benchmark.py and scripts/stress_test.py (docs/READINESS.md)"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DOC-01",
+   "area": "Documentation and delivery",
+   "description": "Documentation for every listed topic, matching the code.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "docs",
+    "README.md"
+   ],
+   "acceptance": "Routes, variables, and reference pages are checked by tests.",
+   "evidence": [
+    "tests/release/test_generated_pages.py::test_every_route_named_in_the_documentation_exists",
+    "tests/release/test_generated_pages.py::test_the_reference_page_is_current"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DOC-02",
+   "area": "Documentation and delivery",
+   "description": "Examples that run.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "examples"
+   ],
+   "acceptance": "The example runs against a real server.",
+   "evidence": [
+    "tests/release/test_examples.py::test_the_first_analysis_example_runs_as_documented"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DOC-03",
+   "area": "Documentation and delivery",
+   "description": "Old or contradictory reports removed, keeping history.",
+   "priority": "P3",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "Old reports are gone from the tree and kept in Git.",
+   "evidence": [
+    "file:CHANGELOG.md",
+    "file:ENGINEERING_DECISIONS.md"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DOC-04",
+   "area": "Documentation and delivery",
+   "description": "An evidence-based readiness assessment without a valuation.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "docs/READINESS.md"
+   ],
+   "acceptance": "Covers what works, what was verified, costs, needs, and gaps.",
+   "evidence": [
+    "file:docs/READINESS.md"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DEL-01",
+   "area": "Documentation and delivery",
+   "description": "Record how to resume: branch, checks run, open failures, blockers, next task, and commands.",
+   "priority": "P1",
+   "depends_on": [
+    "CTL-03"
+   ],
+   "implementation": [],
+   "acceptance": "The completion page holds each.",
+   "evidence": [
+    "file:PROJECT_COMPLETION_STATE.md"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DEL-02",
+   "area": "Documentation and delivery",
+   "description": "Nothing live, paid, published, deployed, or rewritten without approval.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "Work is only on the named branch and a pull request; history is intact.",
+   "evidence": [
+    "run:only branch claude/project-thread-dtl88x was pushed; no tags, releases, deployments, or history changes"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DEL-03",
+   "area": "Documentation and delivery",
+   "description": "Every outside blocker is named with what it needs.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "Each blocked entry says what is missing.",
+   "evidence": [
+    "tests/release/test_completion_state.py::test_ledger_entries_are_complete_and_honest"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DEL-04",
+   "area": "Documentation and delivery",
+   "description": "A final report with the fourteen sections and an honest classification.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "FINAL_PROJECT_COMPLETION_REPORT.md"
+   ],
+   "acceptance": "The report has all sections.",
+   "evidence": [
+    "tests/release/test_completion_state.py::test_the_final_report_has_every_section_the_brief_asks_for"
+   ],
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  }
+ ]
+}

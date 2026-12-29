@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
@@ -117,7 +118,7 @@ def test_a_trading_key_can_trade_but_not_change_the_account(server: Server) -> N
     "scopes", ["admin", "manage", "read,manage", ["read", "admin"], "root", "", "READ ,, everything"]
 )
 def test_a_key_with_an_unknown_or_account_permission_is_refused(server: Server, scopes: Any) -> None:
-    owner = server.person(f"asker-{abs(hash(str(scopes))) % 10_000}")
+    owner = server.person(f"asker-{uuid4().hex}")
     answer = owner.post("/keys", {"name": "key", "scopes": scopes})
     assert answer.status_code in (400, 403), answer.text
     assert owner.get("/keys").json() == []

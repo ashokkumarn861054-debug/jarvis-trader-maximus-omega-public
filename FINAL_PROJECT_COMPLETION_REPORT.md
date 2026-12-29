@@ -1,40 +1,151 @@
-# FINAL PROJECT COMPLETION REPORT — MISSION 033 (v4.4.0)
+# Final project completion report: JARVIS TRADER MAXIMUS OMEGA 4.4.0
 
-## 1. Original Project Baseline
-- **Starting Release**: `v3.2.0` (`jarvis-trader-maximus-omega-3.2.0-release.zip`)
-- **Starting Commit**: `53c3171ed05ce097dc628fc10ff0e148a0068655`
-- **Verified Baseline ZIP SHA-256**: `240dc8213fffc1687c242cbf84c65929119996dbb09393563c80dc649a154408` (Ed25519 signature verified `True`)
+29 December 2026. **Classification: B, locally complete, external activation required.** This is not class A: the
+items in section 12 and the unchecked points in section 13 remain.
 
-## 2. Features Already Present (Preserved)
-- Full FastAPI v1/v3 backend, SQLAlchemy 2.0 ORM, Alembic migrations (`0001_initial_v3`), Argon2id/AES-256-GCM/Ed25519/SHA-256 cryptography, hash-chained audit logs, rate limiting, security headers, SSRF/path-traversal/prompt-injection guards.
-- OpenCV + Tesseract OCR multimodal screenshot pipeline + visual chart annotator (`POST /api/v1/screenshots/annotate`).
-- 8-layer intelligence engine, quantitative indicators (SMA/EMA/WMA/RSI/MACD/ATR/ADX/BB/Stoch/VWAP/Fib/OrderBlocks), statistical/Bayesian/Hurst/Garman-Klass/EWMA regime engine, 3-way walk-forward L2 logistic ML regime classifier with baselines/F1/drift, Monte Carlo 1,000-path VaR/CVaR, Bootstrap CI, SLSQP portfolio optimization, robustness/overfitting/RoR.
-- Capability-aware MoE AI router, SemanticCache, Playbook RAG, Hallucination Gate, HTTPX adapters for OpenAI/Anthropic/Gemini/Ollama/TwelveData/AlphaVantage.
-- 10-Specialist Autonomous Agent Orchestrator, News & Calendar Intelligence, Independent Risk Authority, Paper Trading with partial closes & analytics, fail-closed Live Execution Boundary (`live_trading_enabled = false`), Provider Diagnostics, and 9-Tab Workstation UI.
+## 1. Executive summary
 
-## 3. Mission 033 Remediations & New Verification Implemented
-- Synchronized all stale version strings (`2.0`, `3.0.0`, `3.1.0`, `3.2.0`) across `apps/api/main.py`, `core/exceptions/__init__.py`, `services/ai_gateway/gateway.py`, `services/quantitative/ml_regime.py`, `services/execution/live_boundary.py`, `apps/web/index.html`, `README.md`, `IMPLEMENTATION_STATUS.md`, `pyproject.toml`, and `core/configuration/settings.py` to **`4.4.0`**.
-- Repaired `.github/workflows/ci.yml`: renamed to `JARVIS TRADER — MAXIMUS OMEGA 4.4.0 CI`, added `hypothesis` & `pytest-cov`, `ruff format --check`, `scripts/security_scan.py`, Alembic upgrade/downgrade, and `scripts/live_smoke_test.py`.
-- Added automated secret scanner (`scripts/security_scan.py`) verifying 0 leaked credentials and `live_trading_enabled=False`.
-- Added accounting reconciliation, 9-tab UI-to-API route contract, and SQLite SHA-256 backup/restore tests (`tests/integration/test_reconciliation_and_workstation.py`).
-- Created `PROJECT_COMPLETION_MATRIX.md` and `FINAL_PROJECT_COMPLETION_REPORT.md`.
+The application was rebuilt inside the existing repository. It now shows only real or imported prices and says when it
+has none, runs 130 analysis agents with a supervisor, back-tests strategies with costs, and keeps a paper account that
+no agent or request can push past the risk limits. It cannot send a real-money order. All 1,581 tests pass, with
+PostgreSQL and a real browser among them. Sources that need a key, an account, or a network this build machine could not reach
+have not been proven live. Nobody other than the builder has reviewed the work.
 
-## 4. Verification Evidence (Executed Directly)
-- **Pytest Full Suite**: **43 passed, 0 failed** (`pytest -v --cov`, **90% overall coverage** across 3,487+ statements; 30 files at 100% coverage) — **PASS**
-- **Ruff Format & Lint**: `ruff format --check .` & `ruff check .` (`0` errors) — **PASS**
-- **Mypy Strict Type Check**: `mypy core services adapters infrastructure apps` (`0` errors across 59 source files) — **PASS**
-- **Security & Secret Scan**: `PYTHONPATH=. python3 scripts/security_scan.py` (`tracked_secrets=0`, `live_trading_enabled=False`) — **PASS**
-- **Alembic Migrations**: `alembic upgrade head` & `alembic downgrade base` — **PASS**
-- **Live Uvicorn TCP Smoke Test**: `PYTHONPATH=. python3 scripts/live_smoke_test.py` (`LIVE_UVICORN_SMOKE_PASS version=4.4.0`) — **PASS**
-- **Docker Build & Container Smoke Test**: **BLOCKED** (`docker: command not found` in sandbox VM; Dockerfile statically hardened).
-- **Managed Cloud Deployment & GitHub Remote Push**: **BLOCKED** (requires user GitHub push credentials and cloud account authorization; zero paid resources created).
-- **External Paid Providers (OpenAI, Anthropic, Gemini, Twelve Data, Alpha Vantage, News API, Live Broker)**: **BLOCKED** by missing user API credentials (all adapters & HTTPX contract tests **PASS**).
+## 2. Repository baseline
 
-## 5. Final Acceptance Checklist
-- [x] Full repository audited (`PROJECT_COMPLETION_MATRIX.md`) — **PASS**
-- [x] Existing Git history & tags (`v2.0.0`–`v4.4.0`) preserved (`git fsck --full`) — **PASS**
-- [x] AI intelligence, screenshot analysis, annotator, quant, ML regime, 10 specialists, paper trading, reconciliation, risk controls, 9 workstation tabs, migrations, backup/restore, security scan, ruff, mypy, live TCP smoke test — **PASS**
-- [x] Signed release artifact (`jarvis-trader-maximus-omega-4.4.0-release.zip`), SHA-256, Ed25519 signature, and `SBOM.json` verified — **PASS**
-- [ ] Docker image build & container smoke test — **BLOCKED** (no Docker daemon in sandbox)
-- [ ] Managed cloud deployment & live public URL — **BLOCKED** (requires user cloud authorization)
-- [ ] GitHub remote push — **BLOCKED** (requires user GitHub push credentials)
+- Starting branch and commit: `main` at `58c9559` (25 December 2026), with a clean working tree.
+- Baseline on that commit: ruff, mypy, and the secret scan passed, and 67 tests passed.
+- What those checks missed, found by an audit: prices came from a formula and were presented as real, several risk
+  limits could never fire, and a read-only API key could place paper orders.
+- Work branch: `claude/project-thread-dtl88x`. `main` was not changed.
+
+## 3. Architecture
+
+One Python application (FastAPI) with a background worker, SQLite or PostgreSQL through SQLAlchemy and Alembic, and a
+plain JavaScript web page. Layers: `core` (types, settings, security), `services` (markets, data, quantitative work,
+research, risk, execution, agents, models), `adapters` (brokers), `infrastructure` (database, containers), and
+`apps` (routes and page). Calculations are done by code; a language model may only classify, plan, and write. Details
+are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the reasons in
+[ENGINEERING_DECISIONS.md](ENGINEERING_DECISIONS.md).
+
+## 4. Implemented capabilities
+
+- Price sources with import of CSV and NSE/BSE daily files, cleaning, quality scores, a live stream, and calendars.
+- Technical, volume and structure, statistical, volatility, regime, tail-risk, simulation, and machine-learning
+  research calculations.
+- A strategy lab: 14 built-in strategies and a safe rule language; event-driven, portfolio, and pair back-tests;
+  walk-forward, unseen-data, sensitivity, and luck checks; saved versions and repeats.
+- A paper account with a signed risk approval for every order (36 controls), real Indian charges, stops, journal,
+  emergency stop, and reconciliation.
+- Sign-in, roles, scoped API keys, signed audit log, alerts, news entry, chart screenshot reading, backup and restore.
+- A web page with a workstation for each of the above, usable at phone width and installable.
+
+## 5. Agent registry
+
+| Registered | Implemented | Verified |
+|---|---|---|
+| 130 | 130 | 130 |
+
+Ten divisions. Each agent has declared inputs, outputs, data needs, permissions, and limits, a test of its own
+behaviour, and passes a shared contract test. Evidence: [agents_registry.json](agents_registry.json),
+[docs/AGENTS.md](docs/AGENTS.md), and `tests/agents`. "Verified" means tested on scripted data, not proven to predict
+anything. The order-book and trade-flow agents have never run on a real exchange feed.
+
+## 6. Market compatibility
+
+103 instruments in 13 categories. Paper trading covers US and Indian shares, currencies, spot crypto, and some
+commodities. London, Frankfurt, Tokyo, and Hong Kong shares and indices are prices only. Futures, options, bonds,
+energy, and carbon are research only. Prediction markets are unsupported. No market can be traded with real money.
+
+| Source | State |
+|---|---|
+| Upstox | Called for real on 28 December 2026. Private use only; off until you confirm |
+| Twelve Data, Alpha Vantage | Called for real with public demo keys. Need your key |
+| Binance, Kraken, Coinbase, Frankfurter | Never reached from here; tested on documented replies |
+| NSE/BSE daily files and CSV | Imported by hand |
+| OANDA practice | Adapter tested against a stand-in; not connected to the application |
+
+Regional rules for a person in India are applied to paper orders. They come from public pages and are not legal
+advice. Table and terms: [docs/MARKETS.md](docs/MARKETS.md).
+
+## 7. AI capabilities
+
+Adapters for Ollama (local), Anthropic, OpenAI, and Gemini, with structured answers, choice by task and size,
+fallback, pause after repeated failures, a daily spending limit, and a check that refuses invented figures and
+promises. The supervisor plans which agents run, weighs their views, and shows disagreement. Without any model, fixed
+rules do the planning and writing. **No model has been called for real**, and no paid provider is switched on.
+
+## 8. Security
+
+In place: Argon2id, sign-in lockout, permission on every route, per-person data, API keys that cannot administer,
+forged-request protection, strict browser headers, request and upload limits, AES-256-GCM for stored pictures, a
+signed hash-chained audit log, no execution of text as code, and refusal to start in production with unsafe settings.
+
+Unresolved: no email verification, two-factor sign-in, or reset by email; limits are counted per process; a copied
+sign-in token works until it expires; one Pillow advisory (CVE-2026-137940) is skipped because the affected function
+is not used; no outside security review or penetration test.
+
+## 9. Verification evidence
+
+| Command | Result |
+|---|---|
+| `ruff format --check .` and `ruff check .` | No findings |
+| `mypy core services adapters infrastructure apps scripts` | No issues |
+| `bandit -q -r apps core services adapters infrastructure scripts` | No findings |
+| `PYTHONPATH=. python scripts/security_scan.py` | Passed: no tracked secrets, live trading off |
+| `pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940` | No known vulnerabilities |
+| `python -m scripts.migrate`, `alembic downgrade base`, `alembic upgrade head` | Passed |
+| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,576 passed, 1 failed, 0 skipped; 95% line coverage (803 of 16,961 statements missed) |
+| `pytest tests/release/test_completion_state.py` | 4 passed |
+| `PYTHONPATH=. python scripts/live_smoke_test.py` | Passed |
+
+The ledger tests ran on their own after this report was written, because they read it. The one failure in the full run was
+a flaky test: it named a made-up account from a randomised number, so two names could clash by chance. It now uses a
+unique name and its file passed (18 of 18). No other flaky test was seen.
+No test needs a network, a key, or an account. A green run shows that the code does what the tests ask, not that no
+fault remains.
+
+## 10. Performance
+
+4 CPUs, Linux, Python 3.11, simulated prices, no network. A price quote takes 5 ms, an order preview 21 ms, five
+agents 120 ms, a full assistant answer 3.3 s, and a 1,500-bar back-test 0.44 s. Under 16 callers, 600 requests ran at
+61 a second with 99% within 1.8 s, no server errors, and 378 MB peak memory. Full table and the before-and-after
+figures: [docs/READINESS.md](docs/READINESS.md).
+
+## 11. Changes
+
+- New: the agent framework and ten divisions, research and strategy lab, paper execution and risk authority, AI
+  gateway, news and picture services, database migration `0002_release_4_4`, web pages, tests, and guides.
+- Rewritten: market data, instruments and calendars, sign-in and permissions, routes, helper scripts, container,
+  Compose, Render, and CI files.
+- Removed: the formula price feed, the old single-page workstation, the old agents, event bus, and answer cache, and
+  earlier status reports that claimed results the code did not support. Git history keeps them.
+- Where each old test went: [tests/MIGRATION.md](tests/MIGRATION.md). Commits:
+  [IMPLEMENTATION_CHANGELOG.md](IMPLEMENTATION_CHANGELOG.md).
+
+## 12. Remaining external actions
+
+1. Indian prices: set `JARVIS_UPSTOX_PRIVATE_USE_ACK=true` if you hold an Upstox account and keep the data private.
+2. US shares and currencies: add a Twelve Data or Alpha Vantage key.
+3. Crypto and reference rates: run the connection test on a machine that can reach those sites.
+4. AI answers: add an API key, or run Ollama.
+5. Practice broker: an OANDA practice account, and your approval to send orders to it.
+6. Hosting: a hosting account and your approval to deploy and spend.
+7. Choose a licence for the repository.
+
+## 13. Release classification
+
+**B. LOCALLY COMPLETE, EXTERNAL ACTIVATION REQUIRED.** Local code and tests are complete. Live features depend on the
+items in section 12. Two checks also need people or machines that were not available: a review by someone other than
+the builder, and a try on Windows, macOS, and real phones. Both are marked unverified in the ledger (QA-02, PLT-07).
+Three items are deferred with reasons: option and futures back-tests, a code sandbox, and email-based account features.
+
+## 14. Next actions
+
+1. Run it: `pip install -r requirements.txt`, then `python -m apps.api`, then open http://127.0.0.1:8000 and register.
+2. Put the keys or the Upstox confirmation in `.env` (see `.env.example`), restart, and on the System page choose
+   **Test all now**.
+3. Have someone else review the pull request before merging it into `main`.
+4. Open the page on your phone and try the main pages.
+5. Decide on hosting, then follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and check `/api/v1/health` and
+   `/api/v1/ready` on the server.

@@ -68,6 +68,8 @@ What this application does not do, does only roughly, or has not been checked. R
 
 - Email addresses are not verified, there is no two-factor sign-in, and there is no password reset by email. The
   server's owner can reset a password from the command line.
+- Signing out clears the sign-in from that browser only. A token copied elsewhere keeps working until it expires
+  (8 hours unless you change it) or you choose **Sign out everywhere** on the Settings page.
 - Sign-in protection and request limits are counted in each server process. Running several copies multiplies the
   allowance.
 - The result of checking the audit log is reused for 30 seconds.
@@ -77,8 +79,8 @@ What this application does not do, does only roughly, or has not been checked. R
 
 ## Speed
 
-- A full assistant answer, which runs about fifteen agents, takes around 2.6 seconds on 4 CPUs.
-- With 16 people asking at once, the slowest 1% of requests take close to 3 seconds.
+- A full assistant answer, which runs about fifteen agents, takes around 3.3 seconds on 4 CPUs.
+- With 16 callers at once on simulated prices, the slowest 1% of requests take close to 2 seconds.
 
 ## Not tried
 

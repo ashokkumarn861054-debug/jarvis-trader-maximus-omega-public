@@ -31,7 +31,7 @@ One Python application, one database, and a web page it serves itself. It runs o
 | `apps/worker` | The background jobs as their own process. |
 | `core` | Settings, shared types, money arithmetic, cryptography, guards, logging, and metrics. |
 | `services` | One folder per area: market data, markets and calendars, quantitative methods, research, risk, execution, agents, AI gateway, news, OCR, vision, monitoring, accounts, jobs. |
-| `adapters` | The OANDA practice adapter and a compatibility view of the instrument list. |
+| `adapters` | The OANDA practice adapter. |
 | `infrastructure` | Database models and migrations, the Dockerfile, the Compose file, and the Render blueprint. |
 
 ## Rules the design keeps

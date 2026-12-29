@@ -1,0 +1,108 @@
+# Readiness
+
+How far this build can be relied on, as of 29 December 2026. Measurements come from the build machine (4 CPUs,
+Linux, Python 3.11). No valuation of the software is given.
+
+## Short answer
+
+| Use | Ready? |
+|---|---|
+| Research and paper trading on your own computer | Yes, with the gaps below |
+| A server for you alone, behind HTTPS | Not tried on a real host |
+| A server for other people | No. Free data plans are for personal use, and there is no email check or two-factor sign-in |
+| Real-money trading | No. There is no code that can send a real order |
+
+## What works
+
+- Prices from named sources or your own files, with source and age, and "no data" when there is none.
+- Technical, statistical, volatility, portfolio, and risk calculations, run by 130 agents and an assistant.
+- A strategy lab with charges, spread, unseen-data, and luck checks.
+- A paper account with a ledger, stops, an independent risk layer, and an emergency stop.
+- Sign-in, roles, API keys, a signed audit log, backup and restore.
+- A web page that works at phone width and can be installed.
+
+[PROJECT_COMPLETION_STATE.md](../PROJECT_COMPLETION_STATE.md) lists each requirement and its evidence.
+
+## What was checked
+
+| Check | Result |
+|---|---|
+| Tests, with PostgreSQL 16 and Chromium | 1,581 tests pass and none are skipped. In the last full run one failed by chance; its test was fixed and re-run |
+| Line coverage of the application code | 95% |
+| Formatting, lint, and type checks | No findings |
+| bandit and the repository's secret scan | No findings |
+| pip-audit | No known vulnerability; one advisory is skipped and explained in [SECURITY.md](SECURITY.md) |
+| Database migrations up, down, and up | Passed |
+| A real server used over the network | Passed |
+
+## Outside services
+
+| Service | Checked |
+|---|---|
+| Upstox | Real calls on 28 December 2026 |
+| Twelve Data, Alpha Vantage | Real calls on 28 December 2026, with their public demo keys |
+| Binance, Kraken, Coinbase, Frankfurter | Not reached: the build machine's network refuses them |
+| Anthropic, OpenAI, Gemini, Ollama | Not called; tested against stand-ins |
+| OANDA practice account | Not used; tested against a stand-in and not connected to any page |
+
+## Speed
+
+Medians on simulated prices, with no network in between (`python scripts/benchmark.py`).
+
+| Task | Time |
+|---|---|
+| Price quote | 5 ms |
+| Technical analysis of 500 bars | 44 ms |
+| Order preview with risk checks | 21 ms |
+| Five agents | 120 ms |
+| A full assistant answer | 3.3 s |
+| Back-test of 1,500 bars | 0.44 s |
+| Price range from 10,000 paths | 72 ms |
+| Weights for four instruments | 75 ms |
+
+Under load (`python scripts/stress_test.py`): 600 requests from 16 callers ran at 61 a second, with a median of
+71 ms, 95% within 1.1 s, 99% within 1.8 s, no server errors, and 378 MB peak memory.
+
+Before and after: rewriting the trend filter, with the same results, took it from 5.3 ms to 0.29 ms for 600 bars.
+Comparing a second volatility model before forecasting made a five-agent run about 50 ms slower.
+
+## Costs
+
+- The software asks no fee.
+- Prices: Upstox comes with an Upstox account. Twelve Data and Alpha Vantage have free keys with daily limits.
+- AI models are optional. Paid providers bill per use; the application stops calling them after 5 US dollars a day
+  unless you change `JARVIS_AI_DAILY_BUDGET_USD`. A local Ollama model has no per-call fee.
+- Hosting is not needed on your own computer. The Render setup uses paid plans.
+
+## Depends on
+
+Python 3.11 or newer and the packages pinned in `requirements.txt`. Tesseract to read text in screenshots. PostgreSQL
+only if you choose it. Node.js and Playwright only for the browser test. The terms of each price source.
+
+## Security and testing maturity
+
+In place: Argon2id passwords, lockout, roles and key scopes, data kept per person, a signed audit chain, encrypted
+pictures, a strict content policy, request limits, and refusal to start in production without secrets. Missing: email
+verification, two-factor sign-in, password reset by email, request limits shared between processes, and any outside
+security review.
+
+Tests cover the calculations against known answers and reference libraries, every route, the risk limits both ways,
+and thousands of wrong inputs. They do not cover real brokers or models, long running, large data, other browsers, or
+real devices.
+
+## Deployment
+
+The container image builds in the GitHub workflow. The Compose setup with PostgreSQL started healthy on the build
+machine, from images built without Tesseract because its download was blocked there. Nothing has been deployed. A server needs HTTPS in front, the two secrets, and backups
+([DEPLOYMENT.md](DEPLOYMENT.md)).
+
+## Gaps before wider use
+
+1. Only the builder has reviewed the code.
+2. It has not run on Windows, macOS, or a real phone.
+3. It has not run for days at a time.
+4. The sources this machine could not reach need a first connection test on yours.
+5. No AI model has been tried.
+6. The repository has no licence file.
+
+[KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md) has the full list.

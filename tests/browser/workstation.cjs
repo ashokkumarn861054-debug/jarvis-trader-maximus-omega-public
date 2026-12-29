@@ -64,6 +64,13 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
     });
   }
 
+  await step("cards say whether they hold market data, account figures, or model text", async () => {
+    for (const [hash, label] of [["#/dashboard", "Market data"], ["#/dashboard", "Your account"], ["#/assistant", "Model output"]]) {
+      await go(hash);
+      check(await page.locator("section.card > header .chip", { hasText: label }).count() > 0, `${hash} has no "${label}" label`);
+    }
+  });
+
   await step("an order without a stop is refused with a reason", async () => {
     await go("#/markets/RELIANCE.NS");
     const form = card("Paper order");
