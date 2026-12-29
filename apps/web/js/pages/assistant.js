@@ -23,6 +23,7 @@ function prose(text) {
 
 function proposalView(proposal, ctx) {
   if (!proposal) return null;
+  if (proposal.action === "consider_closing") return notice("", "You hold this instrument", [proposal.reason, " ", h("a", { href: "#/trade" }, "Open the trading page"), "."]);
   if (proposal.action !== "consider_paper_order") return notice("", "No order suggested", proposal.reason);
   const { order } = proposal;
   const form = h("div");

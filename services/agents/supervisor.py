@@ -29,8 +29,9 @@ from services.agents.tools import counted
 from services.ai_gateway.contracts import AIRequest, AITask
 from services.ai_gateway.gateway import AIGateway
 from services.ai_gateway.verification import problems_in
-from services.markets.instruments import get_instrument
+from services.markets.instruments import Instrument, get_instrument
 from services.markets.names import instruments_in, quantity_in
+from services.quantitative.portfolio import round_down
 
 log = logging.getLogger(__name__)
 
@@ -227,24 +228,38 @@ class Supervisor:
             return no("The evidence is too weak.")
         item = get_instrument(symbol)
         side = "buy" if view["label"] == "leans_up" else "sell"
+        sign = 1 if side == "buy" else -1
+        # A position against the view is closed first. A new order the other way would only stand beside it.
+        against = sum(
+            abs(h.quantity) for h in data.account.holdings() if h.symbol == item.symbol and h.quantity * sign < 0
+        )
+        if against > 0:
+            return {
+                "action": "consider_closing",
+                "instrument": item.symbol,
+                "held": against,
+                "reason": f"You {'have sold short' if sign > 0 else 'hold'} {_size(item, against)}. If you agree with "
+                "this view, you can close all or part of it on the trading page. Nothing has been closed.",
+            }
         if side == "sell" and not item.short_selling_allowed:
-            held = any(h.symbol == item.symbol and h.quantity > 0 for h in data.account.holdings())
-            if not held:
-                return no(f"The evidence leans down. You hold no {item.symbol}, and it cannot be sold short here.")
+            return no(f"The evidence leans down. You hold no {item.symbol}, and it cannot be sold short here.")
         sizing = next((r for r in results if r.agent_id == "position_sizing" and r.status is AgentStatus.OK), None)
         if sizing is None:
             return no("A position size could not be worked out.")
         quantity = float(sizing.data["quantity"])
         distance = abs(float(sizing.data["entry"]) - float(sizing.data["stop"]))
         if quantity <= 0 or distance <= 0:
-            return no("Even the smallest order would risk too much.")
-        sign = 1 if side == "buy" else -1
+            return no(sizing.summary)
         try:
             quote = data.quote(item.symbol)
         except JarvisError as exc:
             return no(exc.message)
         # The stop is placed from the present price, not from the last close, which may lie on the other side.
         entry = quote.ask if sign > 0 else quote.bid
+        # The size was worked out at the last close; after a rise it could be worth more than the limits allow.
+        quantity = round_down(quantity * min(1.0, float(sizing.data["entry"]) / entry), item.lot_step)
+        if quantity < item.min_quantity:
+            return no("Even the smallest order would risk too much.")
         order = {
             "instrument": item.symbol, "side": side.upper(), "quantity_lots": quantity, "order_type": "MARKET",
             "stop_loss": item.round_price(entry - sign * distance),
@@ -333,16 +348,21 @@ def _order_params(agents: list[str], order: dict[str, Any]) -> dict[str, dict[st
     return {a: {k: v for k, v in known.items() if k in AGENTS[a].params.model_fields} for a in agents}
 
 
+def _size(item: Instrument, quantity: float) -> str:
+    """ "40 shares of RELIANCE.NS" or "0.5 BTC (BTCUSD)"."""
+    return item.sized(quantity) + (f" of {item.symbol}" if item.quantity_unit.islower() else f" ({item.symbol})")
+
+
 def _order_sentence(order: dict[str, Any]) -> str:
     symbol, side = order["instrument"], order["side"]
     if order["quantity"] is None:
         return f"Plan to {side} {symbol}. No size fits the account's risk limit, so the plan uses a small example."
-    size = f"{plain(order['quantity'])} {get_instrument(symbol).quantity_unit}"
+    size = _size(get_instrument(symbol), order["quantity"])
     why = {
         "question": "", "holding": ", which is all you hold",
         "risk": ". You gave no number, so this size is the most that keeps the loss at its stop within your limit",
     }[order["from"]]  # fmt: skip
-    return f"Plan to {side} {size} of {symbol}{why}."
+    return f"Plan to {side} {size}{why}."
 
 
 def _weigh(results: list[AgentResult]) -> dict[str, Any]:
@@ -474,6 +494,8 @@ def _rules_answer(
     if proposal is not None:
         if proposal["action"] == "no_trade":
             lines.append(f"No trade. {proposal['reason']}")
+        elif proposal["action"] == "consider_closing":
+            lines.append(proposal["reason"])
         else:
             order = proposal["order"]
             allowed = (

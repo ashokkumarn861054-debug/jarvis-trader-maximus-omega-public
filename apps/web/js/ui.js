@@ -158,6 +158,16 @@ export function freshness(quote) {
   return dataClass(quote.data_class);
 }
 
+/** Why some rows of a price table are empty: each reason once, with the instruments it concerns. */
+export function missingPrices(quotes) {
+  const reasons = new Map();
+  for (const q of quotes.filter((row) => row.error)) {
+    const why = String(q.detail || "").replace(`No price for ${q.instrument}. `, "");
+    reasons.set(why, [...(reasons.get(why) || []), q.instrument]);
+  }
+  return [...reasons].map(([why, names]) => h("p", { class: "note" }, h("strong", null, `No price for ${names.join(", ")}. `), why));
+}
+
 export function card(title, options = {}, ...children) {
   const { kind, actions, note, wide } = options;
   return h(

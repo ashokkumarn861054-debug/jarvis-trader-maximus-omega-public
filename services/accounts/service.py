@@ -50,9 +50,10 @@ _MAX_WATCHLIST = 50
 _WITHHELD_COLUMNS = frozenset({"password_hash", "key_hash", "storage_filename", "session_version"})
 
 DEFAULT_WATCHLISTS: dict[str, tuple[str, ...]] = {
-    "IN": ("NIFTY50", "BANKNIFTY", "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS"),
+    "IN": ("NIFTY50", "BANKNIFTY", "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "BTCUSD", "USDINR"),
 }
-_OTHER_WATCHLIST = ("EURUSD", "GBPUSD", "USDJPY")
+#: Coins and currencies have prices without any key, so a new account always shows some.
+_OTHER_WATCHLIST = ("EURUSD", "GBPUSD", "USDJPY", "BTCUSD", "ETHUSD")
 
 
 def owned_tables() -> list[Table]:

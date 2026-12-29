@@ -242,7 +242,7 @@ def market_impact(ctx: AgentContext, params: QuantityParams) -> AgentOutput:
     curve = {f"{m:g}x": micro.square_root_impact(quantity * m, daily, wild) for m in (0.5, 1, 2, 5)}
     push, price = curve["1x"], float(s.closes[-1])
     return AgentOutput(
-        f"{plain(quantity)} {item.quantity_unit} is {percent(quantity / daily, 2)} of a usual day and would push the "
+        f"{item.sized(quantity)} is {percent(quantity / daily, 2)} of a usual day and would push the "
         f"price by about {percent(push, 2)}.",
         {
             "quantity": quantity, "share_of_day": quantity / daily, "impact": push,
@@ -301,7 +301,7 @@ def slippage_estimation(ctx: AgentContext, params: SlippageParams) -> AgentOutpu
         method, per_unit = "model", slip.total
     share = per_unit / middle
     return AgentOutput(
-        f"{'Buying' if params.side == 'buy' else 'Selling'} {plain(quantity)} {item.quantity_unit} would "
+        f"{'Buying' if params.side == 'buy' else 'Selling'} {item.sized(quantity)} would "
         f"{'cost' if params.side == 'buy' else 'bring'} about {percent(share, 3)} "
         f"{'more' if params.side == 'buy' else 'less'} than the middle price "
         f"({'from the order book' if method == 'order_book' else 'estimated'}).{short}",

@@ -15,6 +15,7 @@ from core.exceptions import InvalidRequestError, ProviderUnavailableError
 from services.agents.framework import AGENTS, AgentResult, AgentStatus
 from services.agents.platform import Caller
 from services.agents.supervisor import Commentary, Plan, Supervisor, _contradictions, _proof, _proof_sentence, _weigh
+from services.markets.instruments import get_instrument
 from tests.support.server import SHARE, Server, running_server
 
 ALL_SCOPES = frozenset({"read", "analyze", "demo", "manage"})
@@ -124,10 +125,33 @@ def test_an_answer_without_prices_says_what_to_do_about_it(server: Server) -> No
     assert "No D1 bars" not in answer["answer"]
 
 
+def test_what_is_held_can_be_closed_but_never_sold_short(server: Server) -> None:
+    down = {"label": "leans_down", "confidence": 0.5}
+    holder, other = server.person("holder"), server.person("other")
+    assert holder.post("/demo/orders", server.order(40)).status_code in (200, 201)
+
+    def propose(user: str) -> dict[str, Any]:
+        data = server.container.agent_platform.session(Caller(user, "trader", ALL_SCOPES))
+        return server.container.supervisor._propose(data, SHARE, down, [], True)
+
+    held = propose(holder.user_id)
+    assert (held["action"], held["instrument"], held["held"]) == ("consider_closing", SHARE, 40)
+    assert f"You hold 40 shares of {SHARE}" in held["reason"]
+    without = propose(other.user_id)
+    assert without["action"] == "no_trade"
+    assert f"You hold no {SHARE}" in without["reason"]
+
+
+def test_a_quantity_carries_its_unit() -> None:
+    share, coin = get_instrument(SHARE), get_instrument("BTCUSD")
+    assert (share.sized(1), share.sized(40), share.sized(1_500)) == ("1 share", "40 shares", "1,500 shares")
+    assert (coin.sized(1), coin.sized(0.005)) == ("1 BTC", "0.005 BTC")
+
+
 def test_a_trade_question_ends_in_a_proposal_at_most(server: Server) -> None:
     answer = ask(server, f"Should I buy {SHARE}?")
     assert (answer["task"], answer["status"], answer["answer_by"]) == ("trade_idea", "ok", "rules")
-    assert answer["proposal"]["action"] in {"no_trade", "consider_paper_order"}
+    assert answer["proposal"]["action"] in {"no_trade", "consider_paper_order", "consider_closing"}
     assert "Signal check" in answer["proof"]["tested"]
     assert answer["proposal"]["proven"] is bool(answer["proof"]["supported"])
     assert "predict" in answer["answer"].splitlines()[0]

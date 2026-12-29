@@ -24,11 +24,28 @@ def test_position_sizing_risks_a_fixed_share_and_respects_the_position_limit() -
     wide = run("position_sizing", account(), entry=100, stop=90, risk=0.01).data
     assert (wide["quantity"], wide["loss_at_stop"], wide["cut_by_limit"]) == (1000, 10_000, False)
     tight = run("position_sizing", account(), entry=100, stop=99.9, risk=0.01)
-    assert tight.data["quantity"] == 3000  # 30% of the account in one instrument
+    assert tight.data["quantity"] == 1000  # 30% of the account in one instrument, less the 20% already held
     assert tight.data["cut_by_limit"] is True
     assert tight.warnings
+    empty = account()
+    empty.account.holdings_data = []
+    assert run("position_sizing", empty, entry=100, stop=99.9, risk=0.01).data["quantity"] == 3000
     with pytest.raises(NeedsInput):
         run("position_sizing", account(), entry=100, stop=100)
+
+
+def test_position_sizing_says_why_nothing_fits() -> None:
+    full = account()
+    full.account.holdings_data = [Holding("RELIANCE.NS", 300_000.0, "stocks", "INR", "RELIANCE", "Energy", 3_000.0)]
+    out = run("position_sizing", full, entry=100, stop=90, risk=0.01)
+    assert out.data["quantity"] == 0
+    assert "You already hold so much of RELIANCE.NS" in out.summary
+    out = run("position_sizing", account(), entry=90_000, stop=40_000, risk=0.01)
+    assert "Even the smallest quantity (1 share) risks more than" in out.summary
+    empty = account()
+    empty.account.holdings_data = []
+    out = run("position_sizing", empty, entry=400_000, stop=399_000, risk=0.01)
+    assert "Even the smallest quantity (1 share) is worth more than the limit" in out.summary
 
 
 def test_portfolio_allocation_gives_the_wild_share_less() -> None:

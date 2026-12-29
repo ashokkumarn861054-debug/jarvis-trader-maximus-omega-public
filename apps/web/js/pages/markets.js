@@ -1,5 +1,5 @@
 import { api, query } from "../api.js";
-import { ago, button, card, chip, freshness, h, input, load, pageHead, price, put, select, sourceName, table, toast, words } from "../ui.js";
+import { ago, button, card, chip, freshness, h, input, load, missingPrices, pageHead, price, put, select, sourceName, table, toast, words } from "../ui.js";
 
 const SUPPORT = {
   live_verified: ["good", "Live"], paper_trading: ["good", "Paper trading"], data_only: ["fact", "Prices only"],
@@ -25,15 +25,15 @@ export async function page(root, _params, ctx) {
     await quotes();
     await find();
   };
-  const quotes = () => load(watch, () => (ctx.prefs.watchlist.length ? api.get(`/markets/quotes${query({ symbols: ctx.prefs.watchlist.join(",") })}`) : []), (rows) => table([
+  const quotes = () => load(watch, () => (ctx.prefs.watchlist.length ? api.get(`/markets/quotes${query({ symbols: ctx.prefs.watchlist.join(",") })}`) : []), (rows) => [table([
     { title: "Instrument", cell: (q) => h("a", { href: `#/markets/${encodeURIComponent(q.instrument)}` }, q.instrument) },
     { title: "Last", right: true, cell: (q) => (q.error ? "No price" : price(q.last)) },
     { title: "Bid", right: true, minor: true, cell: (q) => price(q.bid) },
     { title: "Ask", right: true, minor: true, cell: (q) => [price(q.ask), q.spread_is_estimated ? h("span", { class: "sub" }, "Estimated spread") : null] },
     { title: "Currency", minor: true, cell: (q) => q.currency || "–" },
-    { title: "Source", cell: (q) => (q.error ? h("span", { class: "muted small" }, q.detail) : [freshness(q), h("span", { class: "sub" }, `${sourceName(q.provider)}, ${ago(q.timestamp)}`)]) },
+    { title: "Source", cell: (q) => (q.error ? "–" : [freshness(q), h("span", { class: "sub" }, `${sourceName(q.provider)}, ${ago(q.timestamp)}`)]) },
     { title: "", cell: (q) => button("Remove", () => saveList(ctx.prefs.watchlist.filter((s) => s !== q.instrument)), "small quiet") },
-  ], rows, { empty: "Add instruments from the list below.", caption: "Watchlist prices" }), { keep: true });
+  ], rows, { empty: "Add instruments from the list below.", caption: "Watchlist prices" }), missingPrices(rows)], { keep: true });
 
   let turn = 0;
   const find = () => {

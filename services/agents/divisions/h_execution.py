@@ -11,7 +11,6 @@ from pydantic import Field
 
 from core.contracts.vocabulary import DataClass, EvidenceLabel, Timeframe
 from core.exceptions import InsufficientDataError, JarvisError
-from core.money import plain
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need, NeedsInput, NotApplicable
 from services.agents.tools import counted, last, log_returns, percent
 from services.markets.compliance import assess
@@ -80,7 +79,7 @@ def order_validation(ctx: AgentContext, params: CheckedOrder) -> AgentOutput:
     decision = answer["decision"]
     passed = sum(bool(c["passed"]) for c in decision["checks"])
     waits = params.order_type == "market" and answer.get("would_fill_now") is False
-    what = f"this order to {params.side} {plain(float(order['quantity_lots']))} {item.quantity_unit}"
+    what = f"this order to {params.side} {item.sized(float(order['quantity_lots']))}"
     accepted = f"The risk layer would accept {what}." + (
         " It would then wait, because there is no live price to fill it at now." if waits else ""
     )
@@ -169,7 +168,7 @@ def execution_planning(ctx: AgentContext, params: PlanParams) -> AgentOutput:
     else:
         style, why = "market", "the order is small and the spread is narrow"
     text = (
-        f"Best way for {plain(quantity)} {ctx.instrument.quantity_unit}: {style.replace('_', ' ')}, because {why}. "
+        f"Best way for {ctx.instrument.sized(quantity)}: {style.replace('_', ' ')}, because {why}. "
         f"Doing it at once would cost about {percent(cost, 3)}."
     )
     if quote.data_class is DataClass.END_OF_DAY:

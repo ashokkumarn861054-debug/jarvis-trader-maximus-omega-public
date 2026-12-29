@@ -103,6 +103,13 @@ class Instrument:
                     return tick
         return self.tick_size
 
+    def sized(self, quantity: float) -> str:
+        """A quantity with its unit: "40 shares", "1 share", "0.5 BTC"."""
+        unit = self.quantity_unit
+        if quantity == 1 and unit.islower():
+            unit = unit.removesuffix("s")
+        return f"{plain(quantity)} {unit}"
+
     def round_price(self, price: float) -> float:
         tick = self.tick_for(price)
         return round(round(price / tick) * tick, max(self.precision, _decimals(tick)))

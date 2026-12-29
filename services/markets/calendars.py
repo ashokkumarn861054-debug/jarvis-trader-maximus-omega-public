@@ -303,12 +303,14 @@ class TradingCalendar:
     def describe(self, at: datetime | None = None) -> dict[str, object]:
         now = at or datetime.now(UTC)
         local_day = now.astimezone(self.tz).date()
-        upcoming = self.next_open(now)
+        never_closes = self.kind == "continuous"
+        upcoming = None if never_closes else self.next_open(now)
         return {
             "calendar": self.id,
             "name": self.name,
             "timezone": self.timezone,
             "is_open": self.is_open(now),
+            "never_closes": never_closes,
             "next_open": upcoming.isoformat() if upcoming else None,
             "holiday_today": self.holiday_name(local_day),
             "holiday_table_covers_today": self.holidays_known(local_day),

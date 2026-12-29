@@ -130,8 +130,10 @@ def trend_following_strategy(ctx: AgentContext, params: AgentParams) -> AgentOut
 def momentum_strategy(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     _, summary = _test(ctx, ("time_series_momentum", "macd_momentum"))
     place = size = link = t_value = None
+    group = [ctx.instrument.symbol, *ctx.peers(24)]
     try:
-        found = ctx.group([ctx.instrument.symbol, *ctx.peers(24)], count=1000, minimum=8, minimum_bars=300)
+        # Six coins are listed, for example, and a ranking of so few says nothing.
+        found = ctx.group(group, count=1000, minimum=8, minimum_bars=300)
         names, returns = aligned_returns(found, 290)
         levels = np.vstack([np.zeros(len(names)), np.cumsum(returns, axis=0)])
         score = levels[-22] - levels[max(0, len(levels) - 253)]
@@ -146,7 +148,8 @@ def momentum_strategy(ctx: AgentContext, params: AgentParams) -> AgentOutput:
             link = float(np.mean(links))
             t_value = link / (float(np.std(links, ddof=1)) / math.sqrt(len(links)))
     except InsufficientDataError as exc:
-        ctx.warn(f"Its strength against others is not shown. {exc.message}")
+        if len(group) >= 8:
+            ctx.warn(f"Its strength against others is not shown. {exc.message}")
     text = _sentence(summary) + "."
     if place is not None:
         text += f" By 12-month return it is number {place} of {size} in its group."

@@ -12,7 +12,6 @@ from core.contracts.market import FloatArray
 from core.contracts.schemas import MAX_ORDER_QUANTITY
 from core.contracts.vocabulary import EvidenceLabel, Timeframe
 from core.exceptions import InsufficientDataError
-from core.money import plain
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need, NeedsInput, NotApplicable
 from services.agents.tools import aligned_returns, last, log_returns, number, percent
 from services.markets.instruments import get_instrument
@@ -96,12 +95,20 @@ def position_sizing(ctx: AgentContext, params: SizeParams) -> AgentOutput:
     unit = item.contract_size * rate
     share = min(params.risk, limits.max_risk_per_trade_pct)
     wanted = portfolio.fixed_fractional_size(equity, share, entry, stop, unit)
-    most = limits.max_symbol_exposure_pct * equity / (entry * unit)
+    held = sum(abs(h.value) for h in ctx.account.holdings() if h.issuer == item.issuer)
+    most = max(0.0, limits.max_symbol_exposure_pct * equity - held) / (entry * unit)
     quantity = portfolio.round_down(min(wanted, most), item.lot_step)
     if quantity < item.min_quantity:
+        least = f"Even the smallest quantity ({item.sized(item.min_quantity)})"
+        limit = f"the limit of {percent(limits.max_symbol_exposure_pct, 0)} of the account in one instrument"
+        if wanted < item.min_quantity:
+            why = f"{least} risks more than {percent(share)} of the account, so this trade does not fit."
+        elif held > 0:
+            why = f"You already hold so much of {item.symbol} that {limit} leaves no room for more."
+        else:
+            why = f"{least} is worth more than {limit} allows."
         return AgentOutput(
-            f"Even the smallest quantity ({plain(item.min_quantity)} {item.quantity_unit}) risks more than "
-            f"{percent(share)} of the account, so this trade does not fit.",
+            why,
             {
                 "quantity": 0.0, "entry": entry, "stop": stop, "loss_at_stop": 0.0, "value": 0.0,
                 "cut_by_limit": most < wanted,
@@ -109,7 +116,7 @@ def position_sizing(ctx: AgentContext, params: SizeParams) -> AgentOutput:
         )  # fmt: skip
     loss = quantity * abs(entry - stop) * unit
     return AgentOutput(
-        f"{plain(quantity)} {item.quantity_unit} at {ctx.price(entry)} with a stop at {ctx.price(stop)} would lose "
+        f"{item.sized(quantity)} at {ctx.price(entry)} with a stop at {ctx.price(stop)} would lose "
         f"{loss:,.0f} {currency} at the stop, {percent(loss / equity, 2)} of the account.",
         {
             "quantity": quantity, "entry": entry, "stop": stop, "loss_at_stop": loss, "value": quantity * entry * unit,
@@ -238,7 +245,7 @@ def volatility_adjusted_risk(ctx: AgentContext, params: TargetParams) -> AgentOu
     if share > allowed:
         ctx.warn(f"Your limit for one instrument is {percent(allowed, 0)} of the account, so an order must be smaller.")
     return AgentOutput(
-        f"{item.symbol} is expected to move {percent(expected, 0)} a year. {plain(quantity)} {item.quantity_unit} "
+        f"{item.symbol} is expected to move {percent(expected, 0)} a year. {item.sized(quantity)} "
         f"({percent(share, 0)} of the account) would alone bring the accepted {percent(params.target, 0)}.",
         {
             "expected_volatility": expected, "quantity": quantity, "share_of_account": share,
@@ -447,10 +454,14 @@ def liquidity_risk(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     volume = {n: float(s.volumes[-20:].mean()) for n, s in found.items() if s.has_volume and s.volumes[-20:].sum() > 0}
     view = analytics.exit_time(held, volume)
     slow = view["slowest_days"]
+    if slow is None:
+        text = "No position has volume data, so this risk is unknown."
+    elif slow <= 1:
+        text = "Every position could be sold within a day without being more than a tenth of usual volume."
+    else:
+        text = f"Selling every position at a tenth of usual volume would take {number(slow, 1)} trading days."
     return AgentOutput(
-        f"Every position could be sold within {number(slow, 2)} trading days at a tenth of usual volume."
-        if slow is not None
-        else "No position has volume data, so this risk is unknown.",
+        text,
         {"positions": view["positions"], "slowest_days": slow, "unknown": view["volume_unknown"]},
         warnings=["At least one position needs more than a day to sell."] if slow is not None and slow > 1 else [],
     )

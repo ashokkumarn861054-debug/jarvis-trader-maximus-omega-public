@@ -49,12 +49,12 @@ export async function page(root, [symbol], ctx) {
     card("Paper order", { kind: "account" }, form || notice("", "Prices only", "Paper trading is not available for this instrument.")),
     card("Trading hours", {}, facts([
       ["Now", chip(info.calendar.is_open ? "Open" : "Closed", info.calendar.is_open ? "good" : "plain")],
-      ["Next opening", when(info.calendar.next_open)],
+      info.calendar.never_closes ? ["Hours", "All day, every day"] : ["Next opening", when(info.calendar.next_open)],
       ["Holiday today", info.calendar.holiday_today || "No"],
       ["Exchange", info.calendar.name], ["Time zone", info.calendar.timezone]]),
       info.calendar.holiday_table_covers_today ? null : notice("warn", null, "The holiday table does not cover today, so check the exchange's own calendar.")),
     card("Contract", {}, facts([
-      ["Smallest price step", num(info.tick_size, info.precision)], ["Quantity step", `${amount(info.lot_step)} ${info.quantity_unit}`],
+      ["Smallest price step", num(info.tick_size, info.precision)], ["Quantity step", `${amount(info.lot_step)} ${info.lot_step === 1 ? info.quantity_unit.replace(/^([a-z ]+)s$/, "$1") : info.quantity_unit}`],
       ["Units per lot", num(info.contract_size, 0)], ["Highest leverage", `${num(info.max_leverage, 0)}×`],
       ["Can be sold short", info.short_selling_allowed ? "Yes" : "No"], ["Sector", info.sector], ["ISIN", info.isin]]),
       info.notes.length ? h("ul", { class: "plain small muted" }, info.notes.map((n) => h("li", null, n))) : null),
