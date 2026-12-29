@@ -95,13 +95,13 @@ is not used; no outside security review or penetration test.
 | `PYTHONPATH=. python scripts/security_scan.py` | Passed: no tracked secrets, live trading off |
 | `pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940` | No known vulnerabilities |
 | `python -m scripts.migrate`, `alembic downgrade base`, `alembic upgrade head` | Passed |
-| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,576 passed, 1 failed, 0 skipped; 95% line coverage (803 of 16,961 statements missed) |
-| `pytest tests/release/test_completion_state.py` | 4 passed |
+| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,581 passed, 0 skipped; 95% line coverage (802 of 16,962 statements missed) |
 | `PYTHONPATH=. python scripts/live_smoke_test.py` | Passed |
+| `docker build -f infrastructure/docker/Dockerfile .` | Built |
 
-The ledger tests ran on their own after this report was written, because they read it. The one failure in the full run was
-a flaky test: it named a made-up account from a randomised number, so two names could clash by chance. It now uses a
-unique name and its file passed (18 of 18). No other flaky test was seen.
+These are the results of the GitHub workflow on commit `d9254a7`; later commits change documents only. One local run
+found a flaky test, which named made-up accounts from a randomised number so that two could clash by chance. It now
+uses a unique name. No other flaky test was seen.
 No test needs a network, a key, or an account. A green run shows that the code does what the tests ask, not that no
 fault remains.
 
@@ -145,7 +145,8 @@ Three items are deferred with reasons: option and futures back-tests, a code san
 1. Run it: `pip install -r requirements.txt`, then `python -m apps.api`, then open http://127.0.0.1:8000 and register.
 2. Put the keys or the Upstox confirmation in `.env` (see `.env.example`), restart, and on the System page choose
    **Test all now**.
-3. Have someone else review the pull request before merging it into `main`.
+3. Have someone else review [pull request 1](https://github.com/ashokkumarn861054-debug/jarvis-trader-maximus-omega-public/pull/1)
+   before merging it into `main`.
 4. Open the page on your phone and try the main pages.
 5. Decide on hosting, then follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and check `/api/v1/health` and
    `/api/v1/ready` on the server.

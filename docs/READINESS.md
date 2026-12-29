@@ -27,13 +27,15 @@ Linux, Python 3.11). No valuation of the software is given.
 
 | Check | Result |
 |---|---|
-| Tests, with PostgreSQL 16 and Chromium | 1,581 tests pass and none are skipped. In the last full run one failed by chance; its test was fixed and re-run |
+| Tests, with PostgreSQL 16 and Chromium | 1,581 pass and none are skipped, in the GitHub workflow on commit `d9254a7` |
 | Line coverage of the application code | 95% |
 | Formatting, lint, and type checks | No findings |
 | bandit and the repository's secret scan | No findings |
 | pip-audit | No known vulnerability; one advisory is skipped and explained in [SECURITY.md](SECURITY.md) |
 | Database migrations up, down, and up | Passed |
 | A real server used over the network | Passed |
+| Container image build | Passed |
+| A fresh install, asked about Reliance on real prices | Answered, and previewed a paper order |
 
 ## Outside services
 

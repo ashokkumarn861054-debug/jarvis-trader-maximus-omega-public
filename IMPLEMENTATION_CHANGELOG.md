@@ -39,3 +39,6 @@ Commits of the rebuild on the branch `claude/project-thread-dtl88x`, oldest firs
 | `8eff460` | 2026-12-28 20:50 | Refuse out-of-range audit cursors and random seeds instead of crashing |
 | `f501eb3` | 2026-12-29 00:13 | Show the Kalman trend and GARCH forecasts, and count the newest move in risk |
 | `eab1af7` | 2026-12-29 00:31 | Add the requirements ledger, readiness page, and final report |
+| `40a1fbb` | 2026-12-29 00:31 | Bring the implementation changelog up to date |
+| `9979f99` | 2026-12-29 00:33 | Say "1 agent", not "1 agents", and print the application name once |
+| `d9254a7` | 2026-12-29 00:35 | Label answers written by fixed rules as calculated, and show source names properly |
