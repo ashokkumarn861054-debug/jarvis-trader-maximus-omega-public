@@ -12,7 +12,7 @@ import pytesseract
 
 from core.contracts.schemas import OCRExtractionResult
 from core.security.guards import sanitize_untrusted_text
-from services.agents.planner import find_instrument
+from services.markets.names import instrument_in
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +71,9 @@ ANNOTATION_KEYWORDS: tuple[str, ...] = (
 )
 
 
+#: Exchange names that are also part of an index's name.
+_VENUE = re.compile(r"\b(?:NASDAQ(?![\s-]*100)|NSE|BSE)\b", re.IGNORECASE)
+
 #: A number with decimals, with or without thousands separators (24,850.00 and the Indian 1,00,000.50).
 _PRICE = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{2,3})+|\d{1,7})\.(\d{1,5})(?![\d,]|\.\d)")
 
@@ -115,13 +118,12 @@ class ChartOCRExtractor:
         raw_combined = "\n".join(part.strip() for part in (header_text, full_text) if part.strip())
         sanitized, inj_detected, inj_patterns = sanitize_untrusted_text(raw_combined)
 
-        # EUR/USD and EUR-USD are written as EURUSD before looking the name up.
-        header = re.sub(r"(?<=[A-Za-z])[/\-_](?=[A-Za-z])", "", sanitize_untrusted_text(header_text)[0])
-        everything = re.sub(r"(?<=[A-Za-z])[/\-_](?=[A-Za-z])", "", sanitized)
-        detected_instrument = find_instrument(header)
+        # A chart's header names the exchange as well: "Netflix, NASDAQ" is not the Nasdaq-100.
+        header = _VENUE.sub(" ", sanitize_untrusted_text(header_text)[0])
+        detected_instrument = instrument_in(header)
         instrument_conf = 0.8 if detected_instrument else 0.0
         if detected_instrument is None:
-            detected_instrument = find_instrument(everything)
+            detected_instrument = instrument_in(_VENUE.sub(" ", sanitized))
             instrument_conf = 0.5 if detected_instrument else 0.0
 
         detected_tf: str | None = None

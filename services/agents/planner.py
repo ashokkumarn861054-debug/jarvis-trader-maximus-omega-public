@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from services.markets.instruments import MarketCategory, all_instruments, get_instrument
+from services.markets.instruments import MarketCategory, get_instrument
 
 
 @dataclass(frozen=True)
@@ -229,30 +229,13 @@ def task(kind: str) -> TaskKind:
     return next(t for t in TASKS if t.id == kind)
 
 
-def classify(question: str, *, has_instrument: bool = False) -> str:
-    """The first kind of task whose words appear in the question."""
+def classify(question: str) -> str:
+    """The first kind of task whose words appear in the question, or else a look at the market."""
     text = f" {' '.join(question.lower().split())} "
     for item in TASKS:
         if any(re.search(rf"(?<![a-z]){re.escape(w.strip())}", text) for w in item.words):
             return item.id
-    return "market_analysis" if has_instrument else "portfolio_risk"
-
-
-def find_instrument(question: str) -> str | None:
-    """A symbol or name of a known instrument in the question."""
-    text = question.lower()
-    words = set(re.findall(r"[a-z0-9&.\-]+", text))
-    for item in all_instruments():
-        symbol = item.symbol.lower()
-        if symbol in words or symbol.split(".")[0] in words:
-            return item.symbol
-    for item in all_instruments():
-        first = item.name.lower().split(" (")[0]
-        for suffix in (" limited", " ltd.", " ltd", " inc.", " inc", " corporation", " corp."):
-            first = first.removesuffix(suffix)
-        if len(first) >= 4 and re.search(rf"(?<![a-z]){re.escape(first)}(?![a-z])", text):
-            return item.symbol
-    return None
+    return "market_analysis"
 
 
 def agents_for(kind: str, instrument: str | None) -> list[str]:

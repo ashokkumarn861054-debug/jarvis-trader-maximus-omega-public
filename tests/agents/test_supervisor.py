@@ -125,6 +125,10 @@ def test_simulated_prices_never_lead_to_a_proposal(tmp_path: Path) -> None:
 def test_a_question_without_an_instrument_asks_which(server: Server) -> None:
     answer = ask(server, "Should I buy?")
     assert answer["status"] == "needs_instrument"
+    assert ask(server, "Hello there")["status"] == "needs_instrument", "a question about nothing gets a question back"
+    both = ask(server, f"Is {SHARE} better than Bitcoin?")
+    assert (both["instrument"], both["also_named"]) == (SHARE, ["BTCUSD"])
+    assert both["answer"].endswith(f"This answer is only about {SHARE}. Ask about BTCUSD separately.")
     assert answer["agents"] == []
 
 

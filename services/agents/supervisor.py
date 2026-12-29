@@ -22,7 +22,7 @@ from core.exceptions import InvalidRequestError, JarvisError, ProviderUnavailabl
 from core.money import plain
 from infrastructure.database.models import AnalysisRecord
 from services.agents.framework import AGENTS, AgentRequest, AgentResult, AgentStatus
-from services.agents.planner import TASKS, agents_for, classify, find_instrument, task
+from services.agents.planner import TASKS, agents_for, classify, task
 from services.agents.platform import Caller, PlatformData
 from services.agents.runner import AgentRunner
 from services.agents.tools import counted
@@ -30,6 +30,7 @@ from services.ai_gateway.contracts import AIRequest, AITask
 from services.ai_gateway.gateway import AIGateway
 from services.ai_gateway.verification import problems_in
 from services.markets.instruments import get_instrument
+from services.markets.names import instruments_in
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +39,10 @@ DISCLAIMER = (
     "place a paper order yourself; real-money trading is off."
 )
 MAX_AGENTS = 25
+_WHICH = (
+    "Which instrument do you mean? Use its name or symbol, such as Bitcoin, Nifty, or RELIANCE.NS. For any other share "
+    "on the NSE, add .NS to its symbol. You can also ask about your paper account or about the system."
+)
 
 #: Results that answer whether anything has predicted this instrument's next move better than chance. Most opinions
 #: only describe the past, so an answer always says what these tests found.
@@ -86,19 +91,18 @@ class Supervisor:
         question = " ".join(question.split())
         if not 3 <= len(question) <= 2000:
             raise InvalidRequestError("Ask a question of 3 to 2,000 characters.")
-        chosen = get_instrument(instrument).symbol if instrument else find_instrument(question)
+        named = instruments_in(question)
+        chosen = get_instrument(instrument).symbol if instrument else next(iter(named), None)
         plan, planned_by = self._plan(question, chosen, data.caller)
         kind, chosen = task(plan.task), plan.instrument or chosen
         session_id = f"ask_{uuid.uuid4().hex[:20]}"
         answer: dict[str, Any] = {
             "session_id": session_id, "question": question, "task": kind.id, "task_title": kind.title,
-            "instrument": chosen, "timeframe": timeframe.value, "planned_by": planned_by, "disclaimer": DISCLAIMER,
+            "instrument": chosen, "also_named": [n for n in named if n != chosen] if kind.needs_instrument else [],
+            "timeframe": timeframe.value, "planned_by": planned_by, "disclaimer": DISCLAIMER,
         }  # fmt: skip
         if kind.needs_instrument and chosen is None:
-            answer.update(
-                status="needs_instrument", answer="Which instrument do you mean? Name it, or choose it in the list.",
-                agents=[], answer_by="rules",
-            )  # fmt: skip
+            answer.update(status="needs_instrument", answer=_WHICH, agents=[], answer_by="rules")
             return answer
         request = AgentRequest(
             data.caller.user_id, chosen, timeframe, 600, data.simulated, {"task_planning": {"question": question}}
@@ -137,6 +141,10 @@ class Supervisor:
             proposal=proposal,
         )
         rules_text = _rules_answer(kind.id, chosen, results, view, proof, proposal, real)
+        if answer["also_named"]:
+            rules_text += (
+                f"\nThis answer is only about {chosen}. Ask about {', '.join(answer['also_named'])} separately."
+            )
         answer.update(answer=rules_text, answer_by="rules", against=_against(results, view))
         self._write(question, answer, results, data.caller)
         self._keep(data, answer, view)
@@ -145,7 +153,7 @@ class Supervisor:
     # Planning --------------------------------------------------------------------------------------------------
 
     def _plan(self, question: str, instrument: str | None, caller: Caller) -> tuple[Plan, str]:
-        kind = classify(question, has_instrument=instrument is not None)
+        kind = classify(question)
         fixed = Plan(task=kind, instrument=instrument, agents=agents_for(kind, instrument)[:MAX_AGENTS])
         if not self._ai.available:
             return fixed, "rules"
@@ -197,7 +205,7 @@ class Supervisor:
         if side == "sell" and not item.short_selling_allowed:
             held = any(h.symbol == item.symbol and h.quantity > 0 for h in data.account.holdings())
             if not held:
-                return no(f"The evidence leans down, and {item.symbol} shares cannot be sold short here.")
+                return no(f"The evidence leans down. You hold no {item.symbol}, and it cannot be sold short here.")
         sizing = next((r for r in results if r.agent_id == "position_sizing" and r.status is AgentStatus.OK), None)
         if sizing is None:
             return no("A position size could not be worked out.")
@@ -431,9 +439,11 @@ def _rules_answer(
                 f"{order['instrument']} with a stop at {plain(order['stop_loss'])}. The risk layer {allowed}"
                 f"{'' if allowed.endswith('.') else '.'} Nothing has been placed."
             )
-    warnings = list(dict.fromkeys(w for r in done for w in r.warnings))
-    if warnings:
-        lines.append("Warnings: " + " ".join(warnings[:3]))
+    warnings: dict[str, str] = {}
+    for r in done:
+        for warning in r.warnings:
+            warnings.setdefault(warning, r.title)
+    lines += [f"Warning from {title}: {warning}" for warning, title in list(warnings.items())[:3]]
     missing = sum(r.status in (AgentStatus.NO_DATA, AgentStatus.NEEDS_INPUT) for r in results)
     if missing:
         lines.append(f"{counted(missing, 'agent')} lacked data or figures from you.")

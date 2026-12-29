@@ -11,10 +11,11 @@ import numpy as np
 from pydantic import Field
 
 from services.agents.framework import AGENTS, AgentContext, AgentOutput, AgentParams, Division, Need
-from services.agents.planner import agents_for, classify, find_instrument, task
+from services.agents.planner import agents_for, classify, task
 from services.agents.tools import counted, log_returns, percent
 from services.markets.calendars import target_holidays
 from services.markets.instruments import get_instrument
+from services.markets.names import instrument_in
 
 I = Division("I")  # noqa: E741 - the catalogue names its divisions A to J
 _SYSTEM = (Need.SYSTEM,)
@@ -40,8 +41,8 @@ class QuestionParams(AgentParams):
     limits=("Recognises English words only. The AI planner, when a model is set up, understands more.",),
 )
 def task_planning(ctx: AgentContext, params: QuestionParams) -> AgentOutput:
-    instrument = find_instrument(params.question) or (ctx.instrument.symbol if ctx.has_instrument else None)
-    kind = task(classify(params.question, has_instrument=instrument is not None))
+    instrument = instrument_in(params.question) or (ctx.instrument.symbol if ctx.has_instrument else None)
+    kind = task(classify(params.question))
     agents = agents_for(kind.id, instrument)
     missing = kind.needs_instrument and instrument is None
     return AgentOutput(
