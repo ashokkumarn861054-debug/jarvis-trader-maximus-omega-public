@@ -64,7 +64,7 @@ See [MARKETS.md](MARKETS.md) for what each source covers and its terms.
 | `JARVIS_UPSTOX_PRIVATE_USE_ACK` | `false` | `true` confirms you hold an Upstox account and use its prices for yourself only. Indian shares and indices need it. Registration then closes after the first account. |
 | `JARVIS_TWELVE_DATA_API_KEY` | none | Twelve Data key. |
 | `JARVIS_ALPHA_VANTAGE_API_KEY` | none | Alpha Vantage key. |
-| `JARVIS_MARKET_DATA_PROVIDERS` | `stored,upstox,binance,kraken,coinbase,twelve_data,alpha_vantage,frankfurter` | Sources, in the order they are tried. |
+| `JARVIS_MARKET_DATA_PROVIDERS` | `stored,upstox,binance,kraken,coinbase,twelve_data,alpha_vantage,ecb` | Sources, in the order they are tried. |
 | `JARVIS_MARKET_DATA_PROVIDER` | `auto` | One source to try first. `simulated` also switches made-up prices on. |
 | `JARVIS_MARKET_DATA_STALE_SECONDS` | `300` | How old a price may be before it is called stale. |
 | `JARVIS_MARKET_DATA_TIMEOUT_SECONDS` | `8` | How long to wait for a source. |

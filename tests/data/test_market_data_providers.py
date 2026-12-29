@@ -1,8 +1,7 @@
 """Each adapter is checked against the response shape its source documents or was seen to return.
 
 Values are invented. Shapes for Upstox, Twelve Data, and Alpha Vantage were compared with live answers on
-28 December 2026; Binance, Kraken, Coinbase, and Frankfurter come from their public documentation because
-those hosts could not be reached from the build environment.
+28 December 2026, and those for Binance, Kraken, Coinbase, and Frankfurter on 29 December 2026.
 """
 
 from __future__ import annotations
@@ -112,6 +111,10 @@ class TestKraken:
         body = {"error": [], "result": {"XXBTZUSD": [[1767225600, "1", "3", "0.5", "2", "1.8", "7", 3]], "last": 1}}
         bars = KrakenProvider(client=answers(body)).fetch_candles(get_instrument("BTCUSD"), Timeframe.D1, 5)
         assert (bars.opens, bars.highs, bars.lows, bars.closes, bars.volumes) == ([1], [3], [0.5], [2], [7])
+
+    def test_weeks_are_not_taken_from_kraken(self) -> None:
+        # Its weekly bars start on Thursdays, so an unfinished week would be read as a finished one.
+        assert not KrakenProvider(client=answers({})).supports_timeframe(Timeframe.W1)
 
     def test_error_list_is_reported(self) -> None:
         body = {"error": ["EQuery:Unknown asset pair"]}
@@ -224,6 +227,28 @@ class TestFrankfurter:
         bars = FrankfurterProvider(client=answers(body)).fetch_candles(get_instrument("USDINR"), Timeframe.D1, 5)
         assert bars.closes == [88.1] and bars.highs == bars.lows
         assert not FrankfurterProvider.capabilities.has_volume
+
+    def test_one_central_bank_is_asked_for_and_not_the_average_of_all(self) -> None:
+        seen: list[httpx.Request] = []
+        FrankfurterProvider(client=answers([], seen=seen)).fetch_candles(
+            get_instrument("USDINR"), Timeframe.D1, 5, datetime(2026, 6, 10, tzinfo=UTC)
+        )
+        assert dict(seen[0].url.params) == {
+            "from": "2026-05-22", "to": "2026-06-10", "base": "USD", "quotes": "INR", "providers": "ECB",
+        }  # fmt: skip
+
+    def test_many_long_histories_are_shortened_and_do_not_pause_the_source(self) -> None:
+        seen: list[httpx.Request] = []
+        provider = FrankfurterProvider(client=answers([], seen=seen))
+        provider.http.gate = None
+        for _ in range(9):
+            provider.fetch_candles(get_instrument("USDINR"), Timeframe.D1, 2000)
+        starts = [r.url.params["from"] for r in seen]
+        five_years = f"{datetime.now(UTC).year - 5}-01-01"
+        assert all(s < five_years for s in starts[:8]) and starts[8] == five_years
+        with pytest.raises(ProviderError, match="old rates") as caught:
+            provider.fetch_candles(get_instrument("USDINR"), Timeframe.D1, 100, datetime(2015, 6, 10, tzinfo=UTC))
+        assert not caught.value.provider_fault and len(seen) == 9
 
     def test_only_currencies_are_supported(self) -> None:
         provider = FrankfurterProvider(client=answers([]))

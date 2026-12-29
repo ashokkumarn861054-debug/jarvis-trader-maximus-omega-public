@@ -1,4 +1,4 @@
-"""Sources that cover currencies and shares: Twelve Data, Alpha Vantage, and Frankfurter reference rates."""
+"""Sources that cover currencies and shares: Twelve Data, Alpha Vantage, and European Central Bank rates."""
 
 from __future__ import annotations
 
@@ -278,22 +278,29 @@ class AlphaVantageProvider(MarketDataProvider):
 
 
 class FrankfurterProvider(MarketDataProvider):
-    """Daily central-bank reference rates.
+    """Daily reference rates of the European Central Bank, served by Frankfurter.
 
     One rate per working day, with no range and no bid or ask. Good for converting profit between currencies
     and for slow research. Not a dealing price.
+
+    Without a named bank the service averages over a hundred of them and fills in weekends. That average moves
+    about half as much as the traded market does, which would make every currency look calmer than it is.
     """
 
-    id = "frankfurter"
-    title = "Frankfurter reference rates"
+    id = "ecb"
+    title = "European Central Bank (via Frankfurter)"
     HOST = "api.frankfurter.dev"
+    BANK = "ECB"
+    #: The service allows ten requests a minute for ranges that start more than about five years back.
+    LONG_RANGE_YEARS = 5
     capabilities = Capabilities(
         features=frozenset({Feature.CANDLES}),
         timeframes=(Timeframe.D1,),
         max_bars_per_call=2000,
         data_class=DataClass.END_OF_DAY,
         has_volume=False,
-        licence="Free, no key. Daily central-bank reference rates.",
+        licence="Free, no key. Source: European Central Bank, for information only. Pairs without the euro are "
+        "calculated from two of its rates.",
         documentation="https://frankfurter.dev/",
     )
 
@@ -301,6 +308,8 @@ class FrankfurterProvider(MarketDataProvider):
         self.http = JsonHttpClient(
             "Frankfurter", self.HOST, timeout_seconds=timeout_seconds, gate=RateGate(((5, 1.0),)), client=client
         )
+        # Kept below the service's own limit, because reaching that would pause short requests as well.
+        self._long_ranges = RateGate(((8, 60.0),))
 
     def latency_ms(self) -> float | None:
         return self.http.last_latency_ms
@@ -318,9 +327,26 @@ class FrankfurterProvider(MarketDataProvider):
         stop = (end or datetime.now(UTC)).date()
         # Five rates a week, with room for holidays.
         start = stop - timedelta(days=int(min(count, self.capabilities.max_bars_per_call) * 7 / 5) + 12)
+        earliest = date(datetime.now(UTC).year - self.LONG_RANGE_YEARS, 1, 1)
+        if start < earliest:
+            wait = self._long_ranges.try_acquire()
+            if wait > 0 and stop <= earliest:
+                raise ProviderError(
+                    f"Frankfurter: old rates are limited to a few requests a minute; next one in {wait:.0f} s.",
+                    provider_fault=False,
+                )
+            if wait > 0:
+                # Answer with the last five years now, and not with an error.
+                start = earliest
         rows = self.http.get(
             f"https://{self.HOST}/v2/rates",
-            {"from": start.isoformat(), "to": stop.isoformat(), "base": base, "quotes": quote},
+            {
+                "from": start.isoformat(),
+                "to": stop.isoformat(),
+                "base": base,
+                "quotes": quote,
+                "providers": self.BANK,
+            },
         )
         if not isinstance(rows, list):
             raise ProviderError("Frankfurter: unexpected response format.")

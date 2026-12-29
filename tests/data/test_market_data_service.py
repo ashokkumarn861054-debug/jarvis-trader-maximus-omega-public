@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
 
 from core.contracts.schemas import MarketQuote
@@ -16,7 +17,9 @@ from core.exceptions import (
     StaleMarketDataError,
 )
 from infrastructure.database.models import InstrumentMasterRecord
+from services.market_data import storage
 from services.market_data.providers.base import ProviderError, RawBars
+from services.market_data.providers.crypto import KrakenProvider
 from services.market_data.providers.simulated import SimulatedProvider
 from services.market_data.service import MarketDataService, resample
 from services.markets.instruments import get_instrument
@@ -224,6 +227,50 @@ class TestBars:
         assert any("out of date" in i for i in series.quality["issues"])
         assert series.quality["score"] < 80
 
+    @pytest.mark.parametrize(
+        ("timeframe", "first", "later"),
+        [("W1", (2026, 11, 23), (2027, 2, 1)), ("MN1", (2026, 11, 1), (2027, 1, 1))],
+    )
+    def test_weekly_and_monthly_bars_move_on(
+        self, timeframe: str, first: tuple[int, int, int], later: tuple[int, int, int]
+    ) -> None:
+        clock = Clock(datetime(2026, 12, 1, 12, tzinfo=UTC))
+        calls: list[datetime] = []
+
+        class Source(ScriptedProvider):
+            def fetch_candles(self, instrument: object, tf: Timeframe, count: int, end: object = None) -> RawBars:
+                calls.append(clock())
+                raw, day = RawBars(), clock().date()
+                for _ in range(count + 1):
+                    day = day - timedelta(days=day.weekday()) if tf is Timeframe.W1 else day.replace(day=1)
+                    raw.add(datetime(day.year, day.month, day.day, tzinfo=UTC), 100, 101, 99, 100, 5)
+                    day -= timedelta(days=1)
+                return raw
+
+        md = service(clock, Source(clock), db=memory_database())
+        assert md.get_candles("RELIANCE.NS", timeframe, 20).end == datetime(*first, tzinfo=UTC)
+        clock.advance(hours=1)
+        md.get_candles("RELIANCE.NS", timeframe, 20)
+        assert len(calls) == 1, "nothing new is due, so the stored bars must answer"
+        clock.now = datetime(2027, 2, 10, 12, tzinfo=UTC)
+        assert md.get_candles("RELIANCE.NS", timeframe, 20).end == datetime(*later, tzinfo=UTC)
+
+    def test_bars_stored_under_old_rules_are_not_read(self) -> None:
+        clock = Clock(datetime(2026, 12, 29, 12, tzinfo=UTC))
+        db = memory_database()
+        with db.session() as session:
+            for symbol, timeframe, source in (("USDINR", "D1", "frankfurter"), ("BTCUSD", "W1", "kraken")):
+                row = {
+                    "symbol": symbol, "timeframe": timeframe, "source": source, "data_class": "end_of_day",
+                    "ts": int(datetime(2026, 12, 28, tzinfo=UTC).timestamp()),
+                    "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 0.0,
+                }  # fmt: skip
+                storage.upsert_bars(session, [row])
+        md = service(clock, db=db)
+        assert md.stored_coverage() == []
+        with pytest.raises(NoMarketDataError):
+            md.get_candles("USDINR", "D1", 1)
+
     def test_bars_from_two_sources_are_never_joined(self) -> None:
         clock = Clock()
         db = memory_database()
@@ -286,6 +333,22 @@ class TestResample:
         assert [c.timestamp for c in weekly.candles] == [datetime(2026, 6, 8, tzinfo=UTC)]
         assert (weekly.candles[0].open, weekly.candles[0].close) == (12.0, 17.0)
 
+    def test_kraken_weeks_start_on_monday_and_the_current_one_is_unfinished(self) -> None:
+        clock = Clock(datetime(2026, 12, 29, 2, tzinfo=UTC))  # A Tuesday.
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            # Kraken aligns every bar to 1 January 1970, a Thursday.
+            step = int(request.url.params["interval"]) * 60
+            newest = int(clock().timestamp()) // step
+            rows = [[i * step, "10", "12", "9", "11", "10.5", "3", 5] for i in range(newest - 99, newest + 1)]
+            return httpx.Response(200, json={"error": [], "result": {"XXBTZUSD": rows, "last": 1}})
+
+        client = httpx.Client(transport=httpx.MockTransport(answer))
+        weeks = service(clock, KrakenProvider(client=client)).get_candles("BTCUSD", "W1", 10)
+        assert {c.timestamp.weekday() for c in weeks.candles} == {0}
+        assert weeks.end == datetime(2026, 12, 21, tzinfo=UTC)
+        assert weeks.forming is not None and weeks.forming.timestamp == datetime(2026, 12, 28, tzinfo=UTC)
+
     def test_indian_hours_are_anchored_to_the_open(self) -> None:
         clock = Clock(datetime(2026, 6, 10, 12, 0, tzinfo=UTC))
         source = ScriptedProvider(clock)
@@ -310,6 +373,15 @@ class TestCurrencyConversion:
         assert converter.convert(100.0, "USD", "INR") == pytest.approx(8800.0)
         assert converter.convert(8800.0, "INR", "USD") == pytest.approx(100.0)
         assert converter.rate("GBX", "GBP").rate == pytest.approx(0.01)
+
+    def test_tether_is_converted_like_a_currency(self) -> None:
+        clock = Clock()
+        source = ScriptedProvider(clock)
+        source.set_price("USDTUSD", 0.999, 0.999)
+        source.set_price("USDINR", 90.0, 90.0)
+        md = service(clock, SimulatedProvider(True, clock), source)
+        assert md.converter().convert(100.0, "USDT", "INR") == pytest.approx(8_991.0)
+        assert md.converter(simulated=True).rate("USDT", "USD").rate == pytest.approx(1.0, abs=0.05)
 
     def test_simulated_rates_are_never_used_for_real_positions(self) -> None:
         clock = Clock()

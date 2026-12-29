@@ -1,7 +1,6 @@
 """Public crypto market data: Binance, Kraken, and Coinbase Exchange.
 
-Written from each exchange's public API documentation. None of the three can be reached from the build
-environment, so the request and response handling is tested against the documented shapes only.
+Written from each exchange's public API documentation and compared with live answers on 29 December 2026.
 """
 
 from __future__ import annotations
@@ -205,7 +204,7 @@ class KrakenProvider(MarketDataProvider):
             Timeframe.H1,
             Timeframe.H4,
             Timeframe.D1,
-            Timeframe.W1,
+            # Kraken's own weekly bars run from Thursday to Wednesday, so weeks are built from its daily bars.
         ),
         max_bars_per_call=720,
         data_class=DataClass.LIVE,
@@ -221,7 +220,6 @@ class KrakenProvider(MarketDataProvider):
         Timeframe.H1: 60,
         Timeframe.H4: 240,
         Timeframe.D1: 1440,
-        Timeframe.W1: 10080,
     }
 
     def __init__(self, timeout_seconds: float = 8.0, client: httpx.Client | None = None) -> None:

@@ -10,13 +10,13 @@ Besides these, you can import your own CSV or NSE/BSE UDiFF files, which are use
 
 | Source | Needs | Kind of data | Bar lengths | Terms | Called for real |
 |---|---|---|---|---|---|
-| [Binance public market data](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints) | nothing | live | S1, M1, M3, M5, M15, M30, H1, H2, H4, H8, H12, D1, W1, MN1 | Public endpoints, no key. Binance's terms apply. | No. The build network blocked it |
-| [Kraken public market data](https://docs.kraken.com/api/docs/rest-api/get-ohlc-data) | nothing | live | M1, M5, M15, M30, H1, H4, D1, W1 | Public endpoints, no key. Kraken's terms apply. | No. The build network blocked it |
-| [Coinbase Exchange public market data](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) | nothing | live | M1, M5, M15, H1, D1 | Public endpoints, no key. Coinbase's market data terms apply. | No. The build network blocked it |
+| [Binance public market data](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints) | nothing | live | S1, M1, M3, M5, M15, M30, H1, H2, H4, H8, H12, D1, W1, MN1 | Public endpoints, no key. Binance's terms apply. | Yes, 2026-12-29: every listed pair and bar length, quotes, order books, trades, and the live stream |
+| [Kraken public market data](https://docs.kraken.com/api/docs/rest-api/get-ohlc-data) | nothing | live | M1, M5, M15, M30, H1, H4, D1 | Public endpoints, no key. Kraken's terms apply. | Yes, 2026-12-29: every listed pair and bar length, quotes, order books, and trades |
+| [Coinbase Exchange public market data](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) | nothing | live | M1, M5, M15, H1, D1 | Public endpoints, no key. Coinbase's market data terms apply. | Yes, 2026-12-29: every listed pair and bar length, quotes, order books, and trades |
 | [Upstox market data](https://upstox.com/developer/api-documentation/v3/get-historical-candle-data) | `JARVIS_UPSTOX_PRIVATE_USE_ACK=true` | live | M1, M3, M5, M15, M30, H1, H2, H4, D1, W1, MN1 | Private use only, with an Upstox account. Must not be shown to other people. | Yes, 2026-12-28: daily, 5-minute, and hourly bars, and a quote |
 | [Twelve Data](https://twelvedata.com/docs) | an API key | live | M1, M5, M15, M30, H1, H2, H4, H8, D1, W1, MN1 | Free keys are for personal or internal use: 8 calls a minute and 800 a day. | Yes, 2026-12-28, with the vendor's public demo key: AAPL and EUR/USD bars, AAPL quote |
 | [Alpha Vantage](https://www.alphavantage.co/documentation/) | an API key | end of day | D1 | Free keys are for personal, non-commercial use and return the latest 100 days. | Yes, 2026-12-28, with the vendor's public demo key: IBM bars and quote |
-| [Frankfurter reference rates](https://frankfurter.dev/) | nothing | end of day | D1 | Free, no key. Daily central-bank reference rates. | No. The build network blocked it |
+| [European Central Bank (via Frankfurter)](https://frankfurter.dev/) | nothing | end of day | D1 | Free, no key. Source: European Central Bank, for information only. Pairs without the euro are calculated from two of its rates. | Yes, 2026-12-29: daily rates for every listed pair |
 
 ## Market categories
 
@@ -27,7 +27,7 @@ Support states: **paper trading** means prices, analysis, and simulated orders; 
 | Global equities (US listings and funds) | 18 | paper trading (18) | twelve_data, alpha_vantage, file import |
 | Indian equities (NSE and BSE) | 26 | paper trading (26) | upstox, NSE or BSE UDiFF file import |
 | International equities (London, Xetra, Tokyo, Hong Kong) | 4 | data only (4) | twelve_data, file import |
-| Foreign exchange | 18 | paper trading (18) | twelve_data, alpha_vantage, frankfurter |
+| Foreign exchange | 18 | paper trading (18) | twelve_data, alpha_vantage, ecb |
 | Cryptocurrencies (spot) | 13 | paper trading (12), data only (1) | binance, kraken, coinbase, twelve_data |
 | Commodities | 5 | paper trading (2), research only (3) | twelve_data, file import |
 | Futures | 4 | research only (4) | file import |
@@ -87,7 +87,7 @@ Support states: **paper trading** means prices, analysis, and simulated orders; 
 - **Currency:** Quote currency, converted to the account currency at a sourced rate
 - **Contract size:** 100,000 units of the base currency per lot
 - **History:** Daily history on all three; intraday on Twelve Data
-- **Delay:** Real time on Twelve Data, daily on Frankfurter
+- **Delay:** Real time on Twelve Data, daily from the European Central Bank
 - **Licensing:** Central-bank reference rates are not dealing prices
 - **Regional limits:** Indian residents: RBI-authorised persons and platforms only
 - **Cost:** Free tiers available

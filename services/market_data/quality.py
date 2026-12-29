@@ -105,6 +105,15 @@ def clean_bars(raw: RawBars, timeframe: Timeframe, calendar: TradingCalendar, no
     return CleanResult(tuple(candles), forming, tuple(takers) if has_taker else None, dropped)
 
 
+def _midnight(day: date) -> datetime:
+    return datetime.combine(day, datetime.min.time(), tzinfo=UTC)
+
+
+def _period_start(day: date, timeframe: Timeframe) -> date:
+    """The Monday or the first of the month that names the weekly or monthly bar around ``day``."""
+    return day - timedelta(days=day.weekday()) if timeframe is Timeframe.W1 else day.replace(day=1)
+
+
 def expected_last_bar(timeframe: Timeframe, calendar: TradingCalendar, now: datetime) -> datetime | None:
     """Open time of the newest bar that should be complete by ``now``.
 
@@ -114,7 +123,10 @@ def expected_last_bar(timeframe: Timeframe, calendar: TradingCalendar, now: date
         session = calendar.last_completed_session(now - timedelta(minutes=calendar.closing_auction_minutes))
         return datetime.combine(session.day, datetime.min.time(), tzinfo=UTC) if session else None
     if not timeframe.is_intraday:
-        return None
+        start = _period_start(now.date(), timeframe)
+        if bar_close_time(_midnight(start), timeframe, calendar) > now:
+            start = _period_start(start - timedelta(days=1), timeframe)
+        return _midnight(start)
     reference = now if calendar.is_open(now) else None
     if reference is None:
         session = calendar.last_completed_session(now)
@@ -200,8 +212,9 @@ def assess_quality(
     expected = expected_last_bar(timeframe, calendar, now)
     if expected is not None and candles[-1].timestamp < expected:
         late = (expected - candles[-1].timestamp).total_seconds()
-        # One missing session usually means the source has not published yet.
-        tolerance = 4 * 86_400 if timeframe is Timeframe.D1 else 3 * timeframe.seconds
+        # One missing session, week, or month usually means the source has not published yet.
+        days = {Timeframe.D1: 4, Timeframe.W1: 10, Timeframe.MN1: 45}.get(timeframe)
+        tolerance = days * 86_400 if days is not None else 3 * timeframe.seconds
         if late > tolerance:
             score -= 25.0
             issues.append(f"The newest bar is out of date ({candles[-1].timestamp:%Y-%m-%d %H:%M} UTC).")

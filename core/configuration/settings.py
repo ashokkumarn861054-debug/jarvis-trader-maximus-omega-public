@@ -66,7 +66,7 @@ DEFAULT_MARKET_DATA_PROVIDERS: tuple[str, ...] = (
     "coinbase",
     "twelve_data",
     "alpha_vantage",
-    "frankfurter",
+    "ecb",
 )
 
 

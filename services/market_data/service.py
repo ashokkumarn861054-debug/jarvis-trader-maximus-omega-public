@@ -138,7 +138,7 @@ def build_providers(settings: Settings, client: httpx.Client | None = None) -> l
         "coinbase": lambda: CoinbaseProvider(timeout, client),
         "twelve_data": lambda: TwelveDataProvider(settings.twelve_data_api_key, timeout, client),
         "alpha_vantage": lambda: AlphaVantageProvider(settings.alpha_vantage_api_key, timeout, client),
-        "frankfurter": lambda: FrankfurterProvider(timeout, client),
+        "ecb": lambda: FrankfurterProvider(timeout, client),
         "upstox": lambda: UpstoxProvider(settings.upstox_private_use, timeout, client),
     }
     out: list[MarketDataProvider] = []
@@ -351,9 +351,10 @@ class MarketDataService:
         with self._db.read_session() as db:
             series = storage.load_series(db, instrument.symbol, tf, count, end=end)
         if series is None and tf in (Timeframe.W1, Timeframe.MN1):
-            factor = 5 if tf is Timeframe.W1 else 22
+            weekly, monthly = (7, 31) if instrument.calendar.kind == "continuous" else (5, 23)
+            days = min(MAX_BARS, (count + 1) * (weekly if tf is Timeframe.W1 else monthly))
             with self._db.read_session() as db:
-                daily = storage.load_series(db, instrument.symbol, Timeframe.D1, min(MAX_BARS, count * factor), end=end)
+                daily = storage.load_series(db, instrument.symbol, Timeframe.D1, days, end=end)
             if daily is not None:
                 series = resample(daily, tf, instrument, self._clock())
         return self._scored(series.tail(count), instrument, count, {}) if series is not None and len(series) else None
@@ -616,7 +617,8 @@ class MarketDataService:
 
         def lookup(base: str, quote: str) -> FxRate | None:
             instrument = find_instrument(f"{base}{quote}")
-            if instrument is None or instrument.market is not MarketClass.FOREX:
+            # Tether is a coin, but it is also the money that Binance prices its pairs in.
+            if instrument is None or not (instrument.market is MarketClass.FOREX or base == "USDT"):
                 return None
             try:
                 price = self.get_quote(instrument.symbol, allow_simulated=simulated, simulated_only=simulated)
@@ -681,7 +683,7 @@ class MarketDataService:
         "coinbase": "BTCUSD",
         "twelve_data": "AAPL",
         "alpha_vantage": "IBM",
-        "frankfurter": "EURUSD",
+        "ecb": "EURUSD",
         "upstox": "RELIANCE.NS",
         "simulated": "EURUSD",
     }

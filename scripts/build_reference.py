@@ -102,10 +102,10 @@ _CHECKED_LIVE = {
     "upstox": "Yes, 2026-12-28: daily, 5-minute, and hourly bars, and a quote",
     "twelve_data": "Yes, 2026-12-28, with the vendor's public demo key: AAPL and EUR/USD bars, AAPL quote",
     "alpha_vantage": "Yes, 2026-12-28, with the vendor's public demo key: IBM bars and quote",
-    "binance": "No. The build network blocked it",
-    "kraken": "No. The build network blocked it",
-    "coinbase": "No. The build network blocked it",
-    "frankfurter": "No. The build network blocked it",
+    "binance": "Yes, 2026-12-29: every listed pair and bar length, quotes, order books, trades, and the live stream",
+    "kraken": "Yes, 2026-12-29: every listed pair and bar length, quotes, order books, and trades",
+    "coinbase": "Yes, 2026-12-29: every listed pair and bar length, quotes, order books, and trades",
+    "ecb": "Yes, 2026-12-29: daily rates for every listed pair",
 }
 
 

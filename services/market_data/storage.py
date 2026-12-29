@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Table, delete, func, select
+from sqlalchemy import Table, and_, delete, func, not_, or_, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,12 @@ from core.contracts.vocabulary import DataClass
 from infrastructure.database.models import CandleRecord
 
 _BATCH = 500
+
+#: Bars that builds of 28 December 2026 stored under rules which have changed since: currency rates averaged over
+#: many central banks, and Kraken weeks that start on a Thursday. They stay in the table but are never read.
+_RETIRED = or_(
+    CandleRecord.source == "frankfurter", and_(CandleRecord.source == "kraken", CandleRecord.timeframe == "W1")
+)
 
 
 @dataclass(frozen=True)
@@ -91,15 +97,19 @@ def save_series(db: Session, series: CandleSeries) -> int:
 
 
 def coverage(db: Session, symbol: str | None = None, timeframe: str | None = None) -> list[Coverage]:
-    query = select(
-        CandleRecord.symbol,
-        CandleRecord.timeframe,
-        CandleRecord.source,
-        func.max(CandleRecord.data_class),
-        func.count(),
-        func.min(CandleRecord.ts),
-        func.max(CandleRecord.ts),
-    ).group_by(CandleRecord.symbol, CandleRecord.timeframe, CandleRecord.source)
+    query = (
+        select(
+            CandleRecord.symbol,
+            CandleRecord.timeframe,
+            CandleRecord.source,
+            func.max(CandleRecord.data_class),
+            func.count(),
+            func.min(CandleRecord.ts),
+            func.max(CandleRecord.ts),
+        )
+        .where(not_(_RETIRED))
+        .group_by(CandleRecord.symbol, CandleRecord.timeframe, CandleRecord.source)
+    )
     if symbol is not None:
         query = query.where(CandleRecord.symbol == symbol)
     if timeframe is not None:

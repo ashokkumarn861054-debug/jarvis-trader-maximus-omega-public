@@ -47,6 +47,7 @@ _ANCHORS: dict[str, float] = {
     "XAGUSD": 31.0,
     "BTCUSD": 95_000.0,
     "ETHUSD": 3_400.0,
+    "USDTUSD": 1.0,
 }
 _ANNUAL_VOLATILITY = {
     MarketClass.FOREX: 0.08,
@@ -54,6 +55,8 @@ _ANNUAL_VOLATILITY = {
     MarketClass.INDICES: 0.16,
     MarketClass.COMMODITIES: 0.22,
 }
+#: Tether is meant to stay at one dollar, so it cannot swing like other coins.
+_TETHER_VOLATILITY = 0.01
 
 
 def _seed(symbol: str) -> int:
@@ -74,7 +77,7 @@ def _lattice(seed: int, index: npt.NDArray[np.int64]) -> FloatArray:
 def simulated_price(symbol: str, market: MarketClass, stamps: npt.NDArray[np.float64]) -> FloatArray:
     """Price at each UTC epoch second in ``stamps``."""
     seed = _seed(symbol)
-    volatility = _ANNUAL_VOLATILITY.get(market, 0.28)
+    volatility = _TETHER_VOLATILITY if symbol == "USDTUSD" else _ANNUAL_VOLATILITY.get(market, 0.28)
     anchor = _ANCHORS.get(symbol) or 50.0 * math.exp(((seed >> 8) % 1000) / 1000.0 * 3.5)
     total = np.zeros_like(stamps)
     for octave, period in enumerate(_PERIODS):
