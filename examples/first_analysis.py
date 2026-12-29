@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     password = os.environ.get("JARVIS_NEW_PASSWORD") or getpass.getpass("Password (12 characters or more): ")
     with httpx.Client(base_url=args.url, timeout=120.0) as client:
         health = call(client, "GET", "/health")
-        print(f"{health['app']} {health['version']}: {health['status']}")
+        print(f"{health['app']}: {health['status']}")
         client.headers["Authorization"] = f"Bearer {sign_in(client, args.email, password)}"
 
         question = {"question": f"How does {args.instrument} look?", "instrument": args.instrument}

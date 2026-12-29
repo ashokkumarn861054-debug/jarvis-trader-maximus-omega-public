@@ -44,7 +44,7 @@ def task_planning(ctx: AgentContext, params: QuestionParams) -> AgentOutput:
     agents = agents_for(kind.id, instrument)
     missing = kind.needs_instrument and instrument is None
     return AgentOutput(
-        f"This is a task to {kind.title.lower()}; {len(agents)} agents would work on it"
+        f"This is a task to {kind.title.lower()}; {counted(len(agents), 'agent')} would work on it"
         + (", once you choose an instrument." if missing else "."),
         {"task": kind.id, "instrument": instrument, "agents": agents, "needs_instrument": missing},
     )

@@ -24,6 +24,7 @@ from services.agents.framework import AGENTS, AgentRequest, AgentResult, AgentSt
 from services.agents.planner import TASKS, agents_for, classify, find_instrument, task
 from services.agents.platform import Caller, PlatformData
 from services.agents.runner import AgentRunner
+from services.agents.tools import counted
 from services.ai_gateway.contracts import AIRequest, AITask
 from services.ai_gateway.gateway import AIGateway
 from services.ai_gateway.verification import problems_in
@@ -395,5 +396,5 @@ def _rules_answer(
         lines.append("Warnings: " + " ".join(warnings[:3]))
     missing = sum(r.status in (AgentStatus.NO_DATA, AgentStatus.NEEDS_INPUT) for r in results)
     if missing:
-        lines.append(f"{missing} agents lacked data or figures from you.")
+        lines.append(f"{counted(missing, 'agent')} lacked data or figures from you.")
     return "\n".join(lines)
