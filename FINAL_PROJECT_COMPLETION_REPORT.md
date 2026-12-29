@@ -7,7 +7,7 @@ items in section 12 and the unchecked points in section 13 remain.
 
 The application was rebuilt inside the existing repository. It now shows only real or imported prices and says when it
 has none, runs 130 analysis agents with a supervisor, back-tests strategies with costs, and keeps a paper account that
-no agent or request can push past the risk limits. It cannot send a real-money order. All 1,581 tests pass, with
+no agent or request can push past the risk limits. It cannot send a real-money order. All 1,582 tests pass, with
 PostgreSQL and a real browser among them. Sources that need a key, an account, or a network this build machine could not reach
 have not been proven live. Nobody other than the builder has reviewed the work.
 
@@ -35,7 +35,7 @@ are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the reasons in
   research calculations.
 - A strategy lab: 14 built-in strategies and a safe rule language; event-driven, portfolio, and pair back-tests;
   walk-forward, unseen-data, sensitivity, and luck checks; saved versions and repeats.
-- A paper account with a signed risk approval for every order (36 controls), real Indian charges, stops, journal,
+- A paper account with a signed risk approval for every order (36 controls), published Indian charges, stops, journal,
   emergency stop, and reconciliation.
 - Sign-in, roles, scoped API keys, signed audit log, alerts, news entry, chart screenshot reading, backup and restore.
 - A web page with a workstation for each of the above, usable at phone width and installable.
@@ -95,13 +95,18 @@ is not used; no outside security review or penetration test.
 | `PYTHONPATH=. python scripts/security_scan.py` | Passed: no tracked secrets, live trading off |
 | `pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940` | No known vulnerabilities |
 | `python -m scripts.migrate`, `alembic downgrade base`, `alembic upgrade head` | Passed |
-| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,581 passed, 0 skipped; 95% line coverage (802 of 16,962 statements missed) |
+| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,582 passed, 0 skipped; 95% line coverage (803 of 16,977 statements missed) |
 | `PYTHONPATH=. python scripts/live_smoke_test.py` | Passed |
 | `docker build -f infrastructure/docker/Dockerfile .` | Built |
 
-These are the results of the GitHub workflow on commit `d9254a7`; later commits change documents only. One local run
-found a flaky test, which named made-up accounts from a randomised number so that two could clash by chance. It now
-uses a unique name. No other flaky test was seen.
+These are the results of the GitHub workflow on commit `8bff6f7`; later commits change documents only. Repeated runs
+turned up two rare failures, both fixed:
+
+- A flaky test named made-up accounts from a randomised number, so two could clash by chance.
+- A real fault: when two copies of the application started at the same moment on a new SQLite database, one could stop
+  with "database is locked". A new test reproduces it every time.
+
+The tests of simultaneous work then ran 25 times without a failure. No other flaky test is known.
 No test needs a network, a key, or an account. A green run shows that the code does what the tests ask, not that no
 fault remains.
 

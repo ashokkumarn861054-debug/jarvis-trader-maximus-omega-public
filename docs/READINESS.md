@@ -27,7 +27,7 @@ Linux, Python 3.11). No valuation of the software is given.
 
 | Check | Result |
 |---|---|
-| Tests, with PostgreSQL 16 and Chromium | 1,581 pass and none are skipped, in the GitHub workflow on commit `d9254a7` |
+| Tests, with PostgreSQL 16 and Chromium | 1,582 pass and none are skipped, in the GitHub workflow on commit `8bff6f7` |
 | Line coverage of the application code | 95% |
 | Formatting, lint, and type checks | No findings |
 | bandit and the repository's secret scan | No findings |

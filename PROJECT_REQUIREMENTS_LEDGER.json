@@ -3,7 +3,7 @@
   "classification": "B. Locally complete, external activation required",
   "critical_defects": "None known.",
   "current_priority": "Review of the pull request.",
-  "last_verification": "29 December 2026, commit d9254a7: 1,581 tests pass with PostgreSQL and a browser in the GitHub workflow, with the container build; lint, type, and security checks have no findings.",
+  "last_verification": "29 December 2026, commit 8bff6f7: 1,582 tests pass with PostgreSQL and a browser in the GitHub workflow, with the container build; lint, type, and security checks have no findings.",
   "next_task": "Turn on the sources you want and run the connection tests (see the blocked entries).",
   "continuity": [
    "Branch: `claude/project-thread-dtl88x`, started from `58c9559`. The latest commit is at the top of `git log`.",
@@ -1709,7 +1709,7 @@
    ],
    "acceptance": "The GitHub workflow passes on the branch.",
    "evidence": [
-    "run:GitHub Actions passed on commit d9254a7, for the branch and for pull request 1",
+    "run:GitHub Actions passed on commit 8bff6f7, for the branch and for pull request 1",
     "file:.github/workflows/ci.yml"
    ],
    "status": "VERIFIED",
