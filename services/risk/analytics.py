@@ -26,7 +26,7 @@ from services.quantitative.tails import (
     normal_shortfall,
     normal_var,
 )
-from services.quantitative.volatility import ewma_variance
+from services.quantitative.volatility import ewma_next_variance
 
 
 @dataclass(frozen=True)
@@ -127,7 +127,7 @@ def value_at_risk(
         raise InvalidRequestError("The horizon must be 1 to 20 days.")
     daily = portfolio_returns(holdings, equity, returns)
     scale = math.sqrt(days)
-    recent = math.sqrt(float(ewma_variance(daily)[-1]))
+    recent = math.sqrt(ewma_next_variance(daily))
     methods = {
         "historical": historical_var(daily, confidence),
         "normal": normal_var(daily, confidence),

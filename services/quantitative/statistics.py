@@ -514,20 +514,29 @@ def kalman_trend(x: FloatArray, *, level_noise: float = 0.05, trend_noise: float
     n = len(x)
     _need(n, 20, "A Kalman trend")
     scale = max(float(np.var(np.diff(x))), 1e-16)
-    step = np.array([[1.0, 1.0], [0.0, 1.0]])
-    process = np.diag([level_noise * scale, trend_noise * scale])
-    state = np.array([float(x[0]), 0.0])
-    covariance = np.diag([scale * 10.0, scale])
+    # The state is (level, slope) and its covariance is symmetric, so plain numbers are enough and much faster.
+    wander_level, wander_slope = level_noise * scale, trend_noise * scale
+    now, slope = float(x[0]), 0.0
+    p_level, p_both, p_slope = scale * 10.0, 0.0, scale
     level, trend, prediction, spread = (np.empty(n) for _ in range(4))
-    for i in range(n):
-        state = step @ state
-        covariance = step @ covariance @ step.T + process
-        variance = float(covariance[0, 0]) + scale
-        prediction[i], spread[i] = state[0], math.sqrt(variance)
-        gain = covariance[:, 0] / variance
-        state = state + gain * (float(x[i]) - state[0])
-        covariance = covariance - np.outer(gain, covariance[0])
-        level[i], trend[i] = state
+    for i, value in enumerate(x.tolist()):
+        now += slope
+        p_level, p_both, p_slope = (
+            p_level + 2.0 * p_both + p_slope + wander_level,
+            p_both + p_slope,
+            p_slope + wander_slope,
+        )
+        variance = p_level + scale
+        prediction[i], spread[i] = now, math.sqrt(variance)
+        gain_level, gain_slope = p_level / variance, p_both / variance
+        error = value - now
+        now, slope = now + gain_level * error, slope + gain_slope * error
+        p_level, p_both, p_slope = (
+            p_level - gain_level * p_level,
+            p_both - gain_level * p_both,
+            p_slope - gain_slope * p_both,
+        )
+        level[i], trend[i] = now, slope
     return LocalTrend(level, trend, prediction, spread)
 
 

@@ -1023,7 +1023,7 @@
    "division_title": "Technical analysis",
    "title": "Volatility",
    "purpose": "Says how large moves are at present, whether that is unusual, and what range to expect next.",
-   "method": "Yang-Zhang volatility, its percentile, a clustering test, and Bollinger bands inside Keltner bands",
+   "method": "Yang-Zhang volatility, its percentile, a clustering test, Bollinger bands inside Keltner bands, and a GARCH forecast that is used only if it beats a weighted average on unseen bars",
    "data_needed": [
     "bars"
    ],
@@ -1040,16 +1040,22 @@
     "percentile": "Share of past periods that were calmer",
     "clustered": "Whether large moves tend to follow large moves",
     "squeeze": "Whether volatility is squeezed",
-    "expected_range": "Usual size of the next bar in price units"
+    "expected_range": "Usual size of the next bar in price units",
+    "forecast": "Next bar's volatility as a yearly figure, the method used, and how GARCH did on unseen bars"
    },
    "limitations": [
-    "The expected range is an average. Single bars are often much larger."
+    "The expected range is an average. Single bars are often much larger.",
+    "The volatility forecast needs 300 bars and says nothing about direction."
    ],
    "implementation": "services.agents.divisions.b_technical:volatility_agent",
    "status": "verified",
    "test_evidence": [
     {
      "test": "tests.agents.test_division_b::test_volatility_ranks_a_wild_patch_above_the_calm_past",
+     "result": "passed"
+    },
+    {
+     "test": "tests.agents.test_division_b::test_volatility_forecast_uses_garch_only_when_it_wins_on_unseen_bars",
      "result": "passed"
     },
     {
@@ -1765,7 +1771,7 @@
    "evidence": "calculated",
    "inputs": {},
    "outputs": {
-    "tests": "Test result against each peer, strongest first",
+    "tests": "Test result against each peer, strongest first, with the hedge ratio overall and over 120 bars",
     "partner": "Peer that passes, if any",
     "limit": "Significance level that was required"
    },
@@ -1844,7 +1850,7 @@
    "division_title": "Quantitative research",
    "title": "Time-series forecast",
    "purpose": "Gives a price range for the next bars, and a direction only when a model has earned it.",
-   "method": "Compares drift, autoregressive, and smoothing models with 'no change' on unseen bars",
+   "method": "Compares drift, autoregressive, smoothing, and Kalman-filter trend models with 'no change' on unseen bars",
    "data_needed": [
     "bars"
    ],

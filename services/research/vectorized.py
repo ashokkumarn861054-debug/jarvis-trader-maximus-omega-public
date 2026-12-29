@@ -7,13 +7,10 @@ curve in the case they can both represent.
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
 from core.contracts.market import CandleSeries, FloatArray
 from core.exceptions import InvalidRequestError
-from services.research.backtest import performance
 
 
 def vectorized_returns(series: CandleSeries, wanted: FloatArray, *, cost_fraction: float = 0.0) -> FloatArray:
@@ -32,24 +29,3 @@ def vectorized_returns(series: CandleSeries, wanted: FloatArray, *, cost_fractio
     held = now * (closes / np.concatenate([[opens[0]], closes[:-1]]) - 1.0)
     changed = (1.0 + before * overnight) * (1.0 + now * inside) - 1.0
     return np.asarray(np.where(kept, held, changed) - np.abs(now - before) * cost_fraction, dtype=np.float64)
-
-
-def vectorized_backtest(
-    series: CandleSeries,
-    wanted: FloatArray,
-    periods_per_year: float,
-    *,
-    cost_fraction: float = 0.0,
-    capital: float = 1e6,
-) -> dict[str, Any]:
-    returns = vectorized_returns(series, wanted, cost_fraction=cost_fraction)
-    equity = capital * np.concatenate([[1.0], np.cumprod(1.0 + returns)])
-    out = performance(np.maximum(equity, 1e-9), [], periods_per_year)
-    changes = np.abs(np.diff(np.nan_to_num(wanted), prepend=0.0))
-    return {
-        "return_pct": out["return_pct"],
-        "sharpe_ratio": out["sharpe_ratio"],
-        "max_drawdown_pct": out["max_drawdown_pct"],
-        "position_changes": int(np.sum(changes > 0)),
-        "equity": equity,
-    }

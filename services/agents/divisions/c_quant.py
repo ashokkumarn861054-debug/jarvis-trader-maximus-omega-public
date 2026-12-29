@@ -215,7 +215,7 @@ def correlation(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     needs=_GROUP,
     minimum_bars=250,
     outputs={
-        "tests": "Test result against each peer, strongest first",
+        "tests": "Test result against each peer, strongest first, with the hedge ratio overall and over 120 bars",
         "partner": "Peer that passes, if any",
         "limit": "Significance level that was required",
     },
@@ -235,9 +235,12 @@ def cointegration(ctx: AgentContext, params: AgentParams) -> AgentOutput:
             continue
         y, x = (np.log(z.closes[np.isin(z.epochs, shared)]) for z in (base, other))
         fit = statistics.engle_granger(y, x)
+        # The ratio over the last 120 shared bars, to show whether it has moved since the start.
+        recent = statistics.regress(y[-120:], x[-120:].reshape(-1, 1))
         rows.append(
             {
                 "symbol": name, "statistic": fit.test.statistic, "hedge_ratio": fit.hedge_ratio,
+                "hedge_ratio_recent": float(recent.coefficients[-1]),
                 "half_life_bars": fit.half_life, "spread_deviations": fit.zscore,
                 "passes_5pct": fit.test.statistic < fit.test.critical_5,
                 "passes_1pct": fit.test.statistic < fit.test.critical_1,
@@ -248,12 +251,13 @@ def cointegration(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     rows.sort(key=lambda z: float(str(z["statistic"])))
     strict = len(rows) >= 4
     partner = rows[0] if rows[0]["passes_1pct" if strict else "passes_5pct"] else None
-    return AgentOutput(
-        f"{symbol} stays in a stable relation with {partner['symbol']}."
-        if partner
-        else f"None of {len(rows)} peers has a stable long-run relation with {symbol}.",
-        {"tests": rows, "partner": partner, "limit": 0.01 if strict else 0.05},
-    )
+    text = f"None of {len(rows)} peers has a stable long-run relation with {symbol}."
+    if partner:
+        text = f"{symbol} stays in a stable relation with {partner['symbol']}."
+        whole, current = float(str(partner["hedge_ratio"])), float(str(partner["hedge_ratio_recent"]))
+        if abs(current - whole) > 0.25 * abs(whole):
+            text += f" The ratio between them has drifted from {number(whole)} to {number(current)}."
+    return AgentOutput(text, {"tests": rows, "partner": partner, "limit": 0.01 if strict else 0.05})
 
 
 @C.agent(
@@ -303,7 +307,7 @@ class HorizonParams(AgentParams):
     "time_series",
     "Time-series forecast",
     purpose="Gives a price range for the next bars, and a direction only when a model has earned it.",
-    method="Compares drift, autoregressive, and smoothing models with 'no change' on unseen bars",
+    method="Compares drift, autoregressive, smoothing, and Kalman-filter trend models with 'no change' on unseen bars",
     params=HorizonParams,
     minimum_bars=250,
     evidence=EvidenceLabel.FORECAST,

@@ -88,6 +88,20 @@ def test_volatility_ranks_a_wild_patch_above_the_calm_past() -> None:
     assert out.data["clustered"] is True
     calm = run("volatility", FakeData(path("RELIANCE.NS", moves[:400])))
     assert out.data["yearly"] > 3 * calm.data["yearly"]
+    assert out.data["forecast"]["yearly"] > 3 * calm.data["forecast"]["yearly"]
+
+
+def test_volatility_forecast_uses_garch_only_when_it_wins_on_unseen_bars() -> None:
+    rng = np.random.default_rng(7)
+    moves, variance = np.empty(900), 1e-4
+    for i in range(900):
+        moves[i] = rng.normal(0, math.sqrt(variance))
+        variance = 1e-5 + 0.1 * moves[i] ** 2 + 0.8 * variance
+    found = run("volatility", FakeData(path("RELIANCE.NS", moves)), bars=900).data["forecast"]
+    assert found["method"] == ("garch" if found["garch_loss"] < found["weighted_average_loss"] else "weighted_average")
+    assert found["method"] == "garch", "the series was made by a GARCH process"
+    assert found["tested_bars"] > 200
+    assert run("volatility", FakeData(path("RELIANCE.NS", moves[:200]))).data["forecast"] is None
 
 
 def test_volume_confirms_a_climb_bought_in_size() -> None:

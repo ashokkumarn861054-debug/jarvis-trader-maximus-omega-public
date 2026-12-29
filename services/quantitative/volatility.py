@@ -69,6 +69,14 @@ def ewma_variance(returns: FloatArray, decay: float = 0.94) -> FloatArray:
     return out
 
 
+def ewma_next_variance(returns: FloatArray, decay: float = 0.94) -> float:
+    """Variance expected for the bar after the last return, so that the newest move counts."""
+    if len(returns) == 0:
+        raise InsufficientDataError("There are no returns to measure.")
+    known = float(ewma_variance(returns, decay)[-1])
+    return decay * known + (1.0 - decay) * float(returns[-1]) ** 2
+
+
 def volatility_percentile(series: CandleSeries, window: int = 20, history: int = 250) -> float:
     """Where the latest rolling volatility stands among the last ``history`` readings, from 0 to 1."""
     series.require(window + 30, "Volatility percentile")
@@ -133,6 +141,11 @@ class GarchFit:
     def half_life(self) -> float | None:
         """Bars for a volatility shock to fade by half."""
         return math.log(0.5) / math.log(self.persistence) if 0.0 < self.persistence < 1.0 else None
+
+    def variance_for(self, returns: FloatArray) -> FloatArray:
+        """The variance this fit expects before each of ``returns``, using only the returns before it."""
+        start = float(self.variance[0])
+        return _garch_variance(returns - self.mu, self.omega, self.alpha, self.beta, start)
 
     def forecast(self, horizon: int) -> FloatArray:
         """Variance expected for each of the next ``horizon`` bars."""

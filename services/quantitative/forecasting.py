@@ -16,7 +16,7 @@ from scipy import stats
 
 from core.contracts.market import FloatArray
 from core.exceptions import InsufficientDataError, InvalidRequestError
-from services.quantitative.statistics import newey_west_variance
+from services.quantitative.statistics import kalman_trend, newey_west_variance
 
 # Scores ---------------------------------------------------------------------------------------------------
 
@@ -194,11 +194,20 @@ def exponential_forecast(history: FloatArray, horizon: int, *, alpha: float = 0.
     return float(history @ weights / weights.sum()) * horizon, float(np.std(history, ddof=1)) * math.sqrt(horizon)
 
 
+def kalman_forecast(history: FloatArray, horizon: int) -> tuple[float, float]:
+    """A level and a slope followed by a Kalman filter carry on. It adapts faster than a long average."""
+    path = np.cumsum(history)
+    state = kalman_trend(path)
+    expected = float(state.level[-1] + horizon * state.trend[-1] - path[-1])
+    return expected, float(np.std(history, ddof=1)) * math.sqrt(horizon)
+
+
 FORECASTERS: dict[str, Forecaster] = {
     "random_walk": random_walk,
     "drift": drift_forecast,
     "autoregressive": autoregressive_forecast,
     "exponential": exponential_forecast,
+    "kalman_trend": kalman_forecast,
 }
 
 

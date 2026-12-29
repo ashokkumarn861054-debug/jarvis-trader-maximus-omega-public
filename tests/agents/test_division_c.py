@@ -73,6 +73,8 @@ def test_cointegration_finds_the_share_tied_to_this_one() -> None:
     out = run("cointegration", data, bars=500)
     assert out.data["partner"]["symbol"] == "HDFCBANK.NS"
     assert out.data["partner"]["hedge_ratio"] == pytest.approx(1.0, abs=0.1)
+    assert out.data["partner"]["hedge_ratio_recent"] == pytest.approx(1.0, abs=0.15)
+    assert "drifted" not in out.summary
 
 
 def test_market_regression_recovers_beta() -> None:

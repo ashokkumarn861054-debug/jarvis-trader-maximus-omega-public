@@ -104,13 +104,3 @@ _STRENGTH = [
 def _weaker(a: DataClass, b: DataClass) -> DataClass:
     """A derived rate is only as good as its weakest input."""
     return max(a, b, key=_STRENGTH.index)
-
-
-def static_converter(rates: dict[tuple[str, str], float], source: str = "static") -> CurrencyConverter:
-    """Converter over a fixed table. For tests and offline calculations."""
-
-    def lookup(base: str, quote: str) -> FxRate | None:
-        value = rates.get((base, quote))
-        return None if value is None else FxRate(base, quote, value, None, source, DataClass.HISTORICAL_FILE)
-
-    return CurrencyConverter(lookup)

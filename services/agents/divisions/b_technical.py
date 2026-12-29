@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import math
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 from pydantic import Field
 
+from core.contracts.market import FloatArray
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import InsufficientDataError, NoMarketDataError
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, NotApplicable
 from services.agents.tools import last, log_returns, move, number, percent, side_word, squash
+from services.quantitative import forecasting, statistics, structure, volatility, volume
 from services.quantitative import indicators as ind
-from services.quantitative import statistics, structure, volatility, volume
 
 B = Division("B")
 
@@ -318,11 +319,35 @@ def momentum(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     )  # fmt: skip
 
 
+def _volatility_ahead(returns: FloatArray, yearly_factor: float) -> dict[str, Any] | None:
+    """GARCH fitted on the older 70% and compared with a weighted average on the rest. The better one forecasts."""
+    if len(returns) < 300:
+        return None
+    cut = int(len(returns) * 0.7)
+    try:
+        fit = volatility.fit_garch(returns[:cut])
+        squared = (returns[cut:] - fit.mu) ** 2
+        garch = forecasting.qlike(fit.variance_for(returns)[cut:], squared)
+        average = forecasting.qlike(volatility.ewma_variance(returns)[cut:], squared)
+        better = garch < average
+        variance = volatility.fit_garch(returns).next_variance if better else volatility.ewma_next_variance(returns)
+    except InsufficientDataError:
+        return None
+    return {
+        "yearly": math.sqrt(variance) * yearly_factor,
+        "method": "garch" if better else "weighted_average",
+        "garch_loss": garch,
+        "weighted_average_loss": average,
+        "tested_bars": len(returns) - cut,
+    }
+
+
 @B.agent(
     "volatility",
     "Volatility",
     purpose="Says how large moves are at present, whether that is unusual, and what range to expect next.",
-    method="Yang-Zhang volatility, its percentile, a clustering test, and Bollinger bands inside Keltner bands",
+    method="Yang-Zhang volatility, its percentile, a clustering test, Bollinger bands inside Keltner bands, and a "
+    "GARCH forecast that is used only if it beats a weighted average on unseen bars",
     minimum_bars=80,
     outputs={
         "yearly": "Volatility of the last 30 bars as a yearly figure",
@@ -330,8 +355,12 @@ def momentum(ctx: AgentContext, params: AgentParams) -> AgentOutput:
         "clustered": "Whether large moves tend to follow large moves",
         "squeeze": "Whether volatility is squeezed",
         "expected_range": "Usual size of the next bar in price units",
+        "forecast": "Next bar's volatility as a yearly figure, the method used, and how GARCH did on unseen bars",
     },
-    limits=("The expected range is an average. Single bars are often much larger.",),
+    limits=(
+        "The expected range is an average. Single bars are often much larger.",
+        "The volatility forecast needs 300 bars and says nothing about direction.",
+    ),
 )
 def volatility_agent(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     s = ctx.bars()
@@ -341,14 +370,17 @@ def volatility_agent(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     bands, channel = ind.bollinger(s.closes), ind.keltner(s.highs, s.lows, s.closes)
     squeeze = bool(last(bands.upper) < last(channel.upper) and last(bands.lower) > last(channel.lower))
     expected = last(ind.atr(s.highs, s.lows, s.closes))
+    ahead = _volatility_ahead(log_returns(s), volatility.annualisation(s, ctx.instrument.calendar))
     text = f"Yearly volatility is {percent(yearly, 0)}, higher than in {percent(rank, 0)} of past periods."
+    if ahead:
+        text += f" The next bar is expected to move at a yearly rate of {percent(ahead['yearly'], 0)}."
     if squeeze:
         text += " The bands are squeezed, so a larger move may follow, in either direction."
     return AgentOutput(
         text,
         {
             "yearly": yearly, "percentile": rank, "clustered": clustered, "squeeze": squeeze,
-            "expected_range": expected,
+            "expected_range": expected, "forecast": ahead,
         },
     )  # fmt: skip
 

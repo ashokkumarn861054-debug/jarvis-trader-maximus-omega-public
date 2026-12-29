@@ -222,7 +222,7 @@ def volatility_adjusted_risk(ctx: AgentContext, params: TargetParams) -> AgentOu
     item = ctx.instrument
     year = item.calendar.periods_per_year(Timeframe.D1)
     r = log_returns(s)
-    expected = math.sqrt(float(volatility.ewma_variance(r)[-1]) * year)
+    expected = math.sqrt(volatility.ewma_next_variance(r) * year)
     usual = float(r.std(ddof=1)) * math.sqrt(year)
     equity, _ = _equity(ctx)
     price, unit = float(s.closes[-1]), item.contract_size * ctx.account.rate(item.quote_currency)
@@ -303,7 +303,7 @@ def conditional_value_at_risk(ctx: AgentContext, params: AgentParams) -> AgentOu
     if len(r) < 120:
         raise InsufficientDataError("This needs 120 days on which all positions have prices.")
     spread = np.sqrt(np.maximum(volatility.ewma_variance(r), 1e-16))
-    today = float(math.sqrt(0.94 * spread[-1] ** 2 + 0.06 * r[-1] ** 2))
+    today = math.sqrt(volatility.ewma_next_variance(r))
     scaled = (r / spread)[30:] * today  # the first values only warm the estimate up
     level, beyond = tails.historical_var(scaled), tails.expected_shortfall(scaled)
     usual = float(r.std(ddof=1))

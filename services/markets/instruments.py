@@ -11,7 +11,7 @@ cash-equity specification for it.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
@@ -659,11 +659,6 @@ _REGISTRY: dict[str, Instrument] = {}
 _REGISTRY.update(_build())
 
 
-def register_instrument(instrument: Instrument) -> None:
-    """Add an instrument at run time, for example from an exchange file import."""
-    _REGISTRY[instrument.symbol] = instrument
-
-
 def find_instrument(symbol: str) -> Instrument | None:
     """Registered instrument, or a standard specification for an unlisted NSE or BSE share."""
     key = normalize_symbol(symbol)
@@ -705,8 +700,3 @@ def search_instruments(
         if len(out) >= limit:
             break
     return out
-
-
-def instruments_with_support(states: Iterable[SupportState]) -> list[Instrument]:
-    wanted = set(states)
-    return [item for item in _REGISTRY.values() if item.support in wanted]
