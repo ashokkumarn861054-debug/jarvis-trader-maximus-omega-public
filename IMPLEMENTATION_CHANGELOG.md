@@ -35,3 +35,7 @@ Commits of the rebuild on the branch `claude/project-thread-dtl88x`, oldest firs
 | `19e5696` | 2026-12-28 20:30 | Add the market and price-source reference, written from the code |
 | `edf913e` | 2026-12-28 20:32 | Remove the news API key setting, which nothing reads |
 | `87e495b` | 2026-12-28 20:36 | Write the guides for configuration, design, strategies, risk, models, brokers, and security |
+| `5363cee` | 2026-12-28 20:44 | Judge risk-on and risk-off, and replace the old status reports with guides |
+| `8eff460` | 2026-12-28 20:50 | Refuse out-of-range audit cursors and random seeds instead of crashing |
+| `f501eb3` | 2026-12-29 00:13 | Show the Kalman trend and GARCH forecasts, and count the newest move in risk |
+| `eab1af7` | 2026-12-29 00:31 | Add the requirements ledger, readiness page, and final report |
