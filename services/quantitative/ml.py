@@ -491,8 +491,12 @@ def explain_prediction(
 # Calibration ----------------------------------------------------------------------------------------------
 
 
-def calibrate(result: OutOfSample) -> dict[str, Any]:
-    """Fit a correction on the first half of the unseen predictions and test it on the second half."""
+def calibrate(result: OutOfSample, horizon: int = 1) -> dict[str, Any]:
+    """Fit a correction on the first half of the unseen predictions and test it on the second half.
+
+    ``horizon`` is how many bars a label looks ahead. Labels that overlap are not independent, which matters when the
+    corrected model is compared with a constant guess.
+    """
     half = len(result.outcomes) // 2
     if half < 60:
         raise InsufficientDataError("Calibration needs at least 120 unseen predictions.")
@@ -513,11 +517,12 @@ def calibrate(result: OutOfSample) -> dict[str, Any]:
         for name, v in versions.items()
     }
     best = min(("raw", "platt", "isotonic"), key=lambda name: table[name]["brier"])
+    losses = [(versions[name] - y[half:]) ** 2 for name in (best, "base_rate")]
     return {
         "scores": table,
         "best": best,
         "test_observations": len(y) - half,
-        "beats_base_rate": table[best]["brier"] < table["base_rate"]["brier"],
+        "beats_base_rate": diebold_mariano(losses[0], losses[1], horizon).first_is_better,
         "slope": float(platt.coef_[0][0]),
         "intercept": float(platt.intercept_[0]),
         "overconfident": bool(platt.coef_[0][0] < 1.0),
@@ -649,7 +654,8 @@ def cluster_states(features: FeatureSet, returns_after: FloatArray | None = None
         "states": count,
         "current_state": int(labels[-1]),
         "silhouette": quality,
-        "clear": quality > 0.25,
+        # Half is the usual mark for a reasonable structure. Measurements of a random walk alone reach a quarter.
+        "clear": quality > 0.5,
         "tried": tried,
         "groups": groups,
     }

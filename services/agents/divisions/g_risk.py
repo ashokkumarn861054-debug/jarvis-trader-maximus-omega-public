@@ -234,6 +234,9 @@ def volatility_adjusted_risk(ctx: AgentContext, params: TargetParams) -> AgentOu
     for h in ctx.account.holdings():
         if h.symbol == item.symbol:
             rows.append({"symbol": h.symbol, "volatility_brought": abs(h.value) / equity * expected})
+    allowed = ctx.account.limits().max_symbol_exposure_pct
+    if share > allowed:
+        ctx.warn(f"Your limit for one instrument is {percent(allowed, 0)} of the account, so an order must be smaller.")
     return AgentOutput(
         f"{item.symbol} is expected to move {percent(expected, 0)} a year. {plain(quantity)} {item.quantity_unit} "
         f"({percent(share, 0)} of the account) would alone bring the accepted {percent(params.target, 0)}.",
@@ -381,13 +384,12 @@ def drawdown_monitoring(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     history = [float(r["balance_after"]) for r in reversed(ctx.account.ledger())]
     worst = tails.drawdown(np.array(history)).depth if len(history) >= 2 else 0.0
     used = down / limit
-    text = (
-        f"The account is {percent(down)} below its peak of {peak:,.0f} {currency}, which uses {percent(used, 0)} of "
-        "the "
-        f"{percent(limit, 0)} limit."
-    )
+    text = f"The account is at its peak of {peak:,.0f} {currency}."
     if down > 0:
-        text += f" It must gain {percent(1 / (1 - down) - 1)} to recover."
+        text = (
+            f"The account is {percent(down)} below its peak of {peak:,.0f} {currency}, which uses {percent(used, 0)} "
+            f"of the {percent(limit, 0)} limit. It must gain {percent(1 / (1 - down) - 1)} to recover."
+        )
     return AgentOutput(
         text,
         {"drawdown": down, "limit": limit, "used": used, "gain_needed": 1 / (1 - down) - 1, "worst_so_far": worst},
@@ -606,9 +608,14 @@ def risk_limit_enforcement(ctx: AgentContext, params: AgentParams) -> AgentOutpu
     warnings = ["The risk layer accepted a reckless order. Stop trading and report this."] if refused is False else []
     if exceeded:
         warnings.append(f"Exceeded: {', '.join(e.replace('_', ' ') for e in exceeded)}.")
+    most = float(str(top["share"]))
     return AgentOutput(
-        f"The most used limit is {str(top['limit']).replace('_', ' ')} ({percent(float(str(top['share'])), 0)}). "
-        f"{tested}",
+        (
+            f"The most used limit is {str(top['limit']).replace('_', ' ')} ({percent(most, 0)}). "
+            if most > 0
+            else "None of your limits is used at the moment. "
+        )
+        + tested,
         {
             "limits": rows, "exceeded": exceeded, "reckless_order_refused": refused, "refused_by": refused_by,
         },

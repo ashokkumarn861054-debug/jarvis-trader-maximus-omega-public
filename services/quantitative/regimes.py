@@ -9,6 +9,7 @@ from enum import StrEnum
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 from numpy.lib.stride_tricks import sliding_window_view
 from scipy.special import logsumexp
 
@@ -319,19 +320,39 @@ def choose_hmm(returns: FloatArray, maximum: int = 3) -> HiddenMarkovModel:
 # Change points --------------------------------------------------------------------------------------------
 
 
-def cusum_change(series: CandleSeries, threshold: float = 5.0, slack: float = 0.5) -> dict[str, Any]:
-    """Page's test for a lasting shift in average return, using the first half as the reference."""
+def cusum_change(series: CandleSeries, *, slack: float = 0.5, false_alarms: float = 0.05) -> dict[str, Any]:
+    """Page's test for a lasting shift in average return, using the first half as the reference.
+
+    Each return is measured in the volatility known before it, so that a wild month alone is not a shift. The alarm
+    level is the one that the same returns in random order reach in only ``false_alarms`` of cases. A fixed level
+    would see a change in two of three series that have none.
+    """
     returns = log_returns(series.closes)
     if len(returns) < 60:
         raise InsufficientDataError("Change detection needs at least 60 returns.")
     half = len(returns) // 2
-    mean, spread = float(returns[:half].mean()), float(returns[:half].std(ddof=1))
-    if spread <= 0:
+    if float(returns[:half].std(ddof=1)) <= 0:
         raise InsufficientDataError("The price did not move in the reference period.")
+    variance = np.empty(len(returns))
+    variance[0] = float(np.mean(returns[:20] ** 2))
+    for i in range(1, len(returns)):
+        variance[i] = 0.94 * variance[i - 1] + 0.06 * float(returns[i - 1]) ** 2
+    scaled = np.clip(returns / np.sqrt(np.maximum(variance, 1e-300)), -4.0, 4.0)
+
+    def standard(table: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        known = table[:, :half]
+        spread = np.maximum(known.std(axis=1, ddof=1, keepdims=True), 1e-12)
+        return np.asarray((table[:, half:] - known.mean(axis=1, keepdims=True)) / spread, dtype=np.float64)
+
+    shuffled = standard(np.random.default_rng(7).permuted(np.tile(scaled, (300, 1)), axis=1))
+    high, low, top = np.zeros(300), np.zeros(300), np.zeros(300)
+    for column in shuffled.T:
+        high, low = np.maximum(0.0, high + column - slack), np.maximum(0.0, low - column - slack)
+        top = np.maximum(top, np.maximum(high, low))
+    threshold = float(np.quantile(top, 1 - false_alarms))
     up = down = 0.0
     alarm: tuple[int, int] | None = None
-    for i in range(half, len(returns)):
-        z = (float(returns[i]) - mean) / spread
+    for i, z in enumerate(standard(scaled[None, :])[0].tolist(), start=half):
         up, down = max(0.0, up + z - slack), max(0.0, down - z - slack)
         if alarm is None and max(up, down) > threshold:
             alarm = (i + 1, 1 if up > down else -1)

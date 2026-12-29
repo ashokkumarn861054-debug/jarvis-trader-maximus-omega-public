@@ -11,6 +11,7 @@ from core.contracts.vocabulary import EvidenceLabel, Timeframe
 from core.exceptions import InsufficientDataError
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need
 from services.agents.tools import aligned_returns, log_returns, number, percent, squash
+from services.execution.costs import round_trip_cost_fraction
 from services.quantitative import forecasting, montecarlo, regimes, statistics
 
 C = Division("C")
@@ -53,45 +54,69 @@ def statistical_analysis(ctx: AgentContext, params: AgentParams) -> AgentOutput:
 
 
 class FirstTouchParams(AgentParams):
-    target: float = Field(default=0.05, gt=0, le=1, description="Rise that counts as success, as a fraction")
-    stop: float = Field(default=0.03, gt=0, lt=1, description="Fall that counts as failure, as a fraction")
+    target: float | None = Field(
+        default=None, gt=0, le=1, description="Rise that counts as success, as a fraction; empty for a usual move"
+    )
+    stop: float | None = Field(
+        default=None, gt=0, lt=1, description="Fall that counts as failure, as a fraction; empty for half the target"
+    )
     bars_ahead: int = Field(default=20, ge=1, le=250, description="How many bars to wait")
+
+
+#: Prices are compared once a bar, so a level is passed later and by more than in a market that is always watched.
+#: Moving both levels this many deviations closer corrects it (Broadie, Glasserman, and Kou 1997).
+_WATCHED_ONCE = 0.5826
 
 
 @C.agent(
     "probability_modeling",
     "Probability of target before stop",
     purpose="Estimates how likely the price is to rise by one amount before it falls by another.",
-    method="Replays blocks of past returns 4,000 times without their average drift and counts which side comes first",
+    method="Replays blocks of past returns 4,000 times without their trend and counts which side comes first",
     params=FirstTouchParams,
     minimum_bars=150,
     evidence=EvidenceLabel.MODEL_OUTPUT,
     outputs={
+        "target": "Rise that counts as success",
+        "stop": "Fall that counts as failure",
         "target_first": "Probability that the target is reached first",
         "stop_first": "Probability that the stop is reached first",
         "neither": "Probability that neither is reached in time",
-        "break_even": "Probability of the target that a trade needs just to break even",
-        "expected_value": "Average result per trade before costs, as a fraction",
+        "break_even": "Share of decided trades that must reach the target to break even after costs",
+        "expected_value": "Average result per trade after costs, as a fraction; below zero, as in any fair game",
     },
-    limits=("Assumes no drift, so it shows the shape of the odds and not a forecast.", "Uses closing prices only."),
+    limits=(
+        "Assumes no trend, so it shows the shape of the odds and not a forecast.",
+        "A stop can fill at a worse price.",
+    ),
 )
 def probability_modeling(ctx: AgentContext, params: FirstTouchParams) -> AgentOutput:
-    r = log_returns(ctx.bars())
-    growth = montecarlo.simulate_paths(r, params.bars_ahead, paths=4_000, drift=0.0)
-    up, down = growth >= 1 + params.target, growth <= 1 - params.stop
+    s = ctx.bars()
+    r = log_returns(s)
+    usual = float(r.std(ddof=1))
+    target = params.target or float(f"{min(0.9, math.expm1(usual * math.sqrt(params.bars_ahead))):.0e}")
+    stop = params.stop or min(0.5, target / 2)
+    growth = np.log(montecarlo.simulate_paths(r, params.bars_ahead, paths=4_000, drift=0.0))
+    rise, fall = math.log1p(target), -math.log1p(-stop)
+    up = growth >= max(rise / 4, rise - _WATCHED_ONCE * usual)
+    down = growth <= -max(fall / 4, fall - _WATCHED_ONCE * usual)
     never = growth.shape[1]
     first_up = np.where(up.any(axis=1), up.argmax(axis=1), never)
     first_down = np.where(down.any(axis=1), down.argmax(axis=1), never)
     won, lost = float(np.mean(first_up < first_down)), float(np.mean(first_down < first_up))
-    ended = growth[(first_up == never) & (first_down == never), -1] - 1
-    value = won * params.target - lost * params.stop + (float(ended.sum()) / len(growth) if len(ended) else 0.0)
-    even = params.stop / (params.stop + params.target)
+    ended = np.expm1(growth[(first_up == never) & (first_down == never), -1])
+    price = float(s.closes[-1])
+    size = max(ctx.instrument.min_quantity, 10_000 / (price * ctx.instrument.contract_size))
+    cost = round_trip_cost_fraction(ctx.instrument, price, size)
+    value = won * target - lost * stop + float(ended.sum()) / len(growth) - cost
+    even = min(1.0, (stop + cost) / (stop + target))
     return AgentOutput(
-        f"The target comes first in {percent(won, 0)} of replays and the stop in {percent(lost, 0)}. To break even the "
-        f"target would have to win {percent(even, 0)} of decided trades.",
+        f"In {params.bars_ahead} bars without a trend, a rise of {percent(target)} comes first in {percent(won, 0)} of "
+        f"replays and a fall of {percent(stop)} in {percent(lost, 0)}. That is a fair game, minus costs. It pays only "
+        f"when the target wins more than {percent(even, 0)} of decided trades, so you need a reason to expect that.",
         {
-            "target_first": won, "stop_first": lost, "neither": 1 - won - lost, "break_even": even,
-            "expected_value": value,
+            "target": target, "stop": stop, "target_first": won, "stop_first": lost, "neither": 1 - won - lost,
+            "break_even": even, "expected_value": value,
         },
     )  # fmt: skip
 
@@ -115,8 +140,10 @@ def bayesian_inference(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     r = log_returns(ctx.bars())
     moved = r[r != 0]
     belief = statistics.BetaBelief(50.0, 50.0).update(int((moved > 0).sum()), int((moved < 0).sum()))
-    # Before looking, an average beyond a tenth of the usual move per bar would be surprising.
-    prior = statistics.NormalBelief(0.0, (0.1 * float(r.std(ddof=1))) ** 2)
+    # Before looking, a yearly return beyond the size of the yearly volatility would be surprising: few markets kept
+    # that up for long. A wider belief would read a direction into any stretch of luck.
+    year = ctx.instrument.calendar.periods_per_year(ctx.timeframe)
+    prior = statistics.NormalBelief(0.0, (0.5 * float(r.std(ddof=1))) ** 2 / year)
     average = prior.update(r, float(r.var(ddof=1)))
     above, positive = belief.probability_above(0.5), average.probability_positive()
     low, high = belief.interval()
@@ -346,26 +373,24 @@ def time_series(ctx: AgentContext, params: HorizonParams) -> AgentOutput:
     "mean_reversion_research",
     "Mean reversion research",
     purpose="Tests whether the price tends to return to an average, which some strategies need.",
-    method="Unit-root test, Hurst exponent, and the variance of 10-bar moves against 1-bar moves",
+    method="Unit-root test, Hurst exponent, and a test of the variance of 10-bar moves against 1-bar moves",
     minimum_bars=250,
     outputs={
-        "returns_to_average": "Verdict of the three tests together",
+        "returns_to_average": "Verdict of the tests together: yes, trends instead, or no clear answer",
         "unit_root_test": "Test of whether the price wanders freely",
         "hurst": "Below 0.5 returns to an average, above 0.5 trends",
         "variance_ratio": "Below 1 returns to an average, above 1 trends",
+        "variance_ratio_z": "Distance of that ratio from 1 in standard errors; beyond 2 is unlikely to be chance",
         "half_life_bars": "Bars until half of a deviation is gone",
     },
     limits=("Share prices almost never pass the strict test. Spreads between two shares sometimes do.",),
 )
 def mean_reversion_research(ctx: AgentContext, params: AgentParams) -> AgentOutput:
-    s = ctx.bars()
-    prices, r = np.log(s.closes), log_returns(s)
+    prices = np.log(ctx.bars().closes)
     root, hurst = statistics.adf_test(prices), statistics.hurst_exponent(prices)
-    long_moves = prices[10:] - prices[:-10]
-    ratio = float(long_moves.var(ddof=1) / (10 * r.var(ddof=1)))
-    votes = [root.stationary, hurst < 0.45, ratio < 0.85]
-    trending = [hurst > 0.55, ratio > 1.15]
-    verdict = "yes" if sum(votes) >= 2 else "trends instead" if all(trending) else "no clear answer"
+    ratio, distance = statistics.variance_ratio_test(prices, 10)
+    pulled = root.stationary or (distance < -1.96 and hurst < 0.5)
+    verdict = "yes" if pulled else "trends instead" if distance > 1.96 and hurst > 0.5 else "no clear answer"
     return AgentOutput(
         {
             "yes": "The price tends to return to its average",
@@ -375,7 +400,7 @@ def mean_reversion_research(ctx: AgentContext, params: AgentParams) -> AgentOutp
         + f" (Hurst exponent {hurst:.2f}, variance ratio {ratio:.2f}).",
         {
             "returns_to_average": verdict, "unit_root_test": root, "hurst": hurst, "variance_ratio": ratio,
-            "half_life_bars": statistics.half_life(prices) if votes[0] else None,
+            "variance_ratio_z": distance, "half_life_bars": statistics.half_life(prices) if root.stationary else None,
         },
     )  # fmt: skip
 
@@ -384,13 +409,15 @@ def mean_reversion_research(ctx: AgentContext, params: AgentParams) -> AgentOutp
     "statistical_arbitrage",
     "Statistical arbitrage",
     purpose="Asks whether this share is cheap or dear against what its peers' common moves imply.",
-    method="Removes the main common factors of the peer group and measures the leftover's distance from its average",
+    method="Removes the main common factors of the peer group, measures the leftover's distance from its average, and "
+    "compares its pull back with that of shuffled copies",
     needs=_GROUP,
     minimum_bars=130,
     outputs={
         "score": "Leftover in standard deviations; beyond 2 is unusual",
         "half_life_bars": "Days until half of the gap usually closes",
-        "tradeable": "Whether the leftover returns to its average fast enough to use",
+        "chance": "How often luck alone gives such a pull back to the average",
+        "tradeable": "Whether the leftover returns to its average, more than by luck and fast enough to use",
         "factors": "How many common factors were removed",
         "explained": "Share of the movement that the common factors explain",
     },
@@ -409,12 +436,18 @@ def statistical_arbitrage(ctx: AgentContext, params: AgentParams) -> AgentOutput
     gap = np.cumsum(fit.residuals)
     half = statistics.half_life(gap)
     score = float((gap[-1] - gap.mean()) / gap.std(ddof=1)) if gap.std() > 0 else 0.0
-    usable = half is not None and half < window / 4
-    speed = f"and such gaps halve in about {half:.0f} days" if usable and half else "but its gaps do not close reliably"
+    chance = statistics.reversion_p_value(fit.residuals)
+    usable = half is not None and half < window / 4 and chance < 0.05
+    speed = (
+        f"and such gaps halve in about {half:.0f} days"
+        if usable and half
+        else "but its past gaps closed no more often than by luck"
+    )
     return AgentOutput(
         f"{symbol} is {abs(score):.1f} deviations {'above' if score > 0 else 'below'} what its peers imply, {speed}.",
         {
-            "score": score, "half_life_bars": half, "tradeable": usable, "factors": count, "explained": fit.r_squared,
+            "score": score, "half_life_bars": half, "chance": chance, "tradeable": usable, "factors": count,
+            "explained": fit.r_squared,
         },
         stance=-squash(score, 2.0) if usable and abs(score) > 1 else 0.0,
         confidence=0.3 if usable and abs(score) > 1.5 else 0.05,
@@ -425,12 +458,13 @@ def statistical_arbitrage(ctx: AgentContext, params: AgentParams) -> AgentOutput
     "pairs_trading_research",
     "Pair search",
     purpose="Searches the peer group for two shares whose prices stay close, and checks that this lasted.",
-    method="Smallest distance between scaled prices in the first half; the pair must also hold in the second half",
+    method="Smallest distance between scaled prices in the first half; in the second half the gap must keep closing, "
+    "by a unit-root test at the 1% level because five pairs are tried",
     needs=_GROUP,
     minimum_bars=250,
     outputs={
         "pairs": "Closest pairs with their distance in both halves",
-        "stable": "Pairs that also stayed close later",
+        "stable": "Pairs whose gap also kept closing later",
         "tested": "How many pairs were compared",
     },
     limits=("Only finds candidates. The pair back-test shows whether trading them would have paid.",),
@@ -444,23 +478,25 @@ def pairs_trading_research(ctx: AgentContext, params: AgentParams) -> AgentOutpu
     for i in range(len(names)):
         for j in range(i + 1, len(names)):
             spread = prices[:, i] - prices[:, j]
-            early, late = spread[:half], spread[half:] - spread[half]
-            rows.append(
-                {
-                    "first": names[i], "second": names[j], "distance_before": float(early.std(ddof=1)),
-                    "distance_after": float(late.std(ddof=1)), "drift_after": float(late[-1]),
-                }
-            )  # fmt: skip
-    rows.sort(key=lambda x: float(str(x["distance_before"])))
-    best = rows[:5]
-    stable = [
-        f"{x['first']} and {x['second']}" for x in best
-        if float(str(x["distance_after"])) < 1.5 * float(str(x["distance_before"]))
-        and abs(float(str(x["drift_after"]))) < 2 * float(str(x["distance_before"]))
-    ]  # fmt: skip
+            early, late = spread[:half], spread[half:]
+            rows.append((float(early.std(ddof=1)), float(late.std(ddof=1)), names[i], names[j], late))
+    rows.sort(key=lambda x: x[0])
+    best, stable = [], []
+    for before, after, first, second, late in rows[:5]:
+        # Two prices that share only the market also stay near each other for a while. A pair needs a gap that closes.
+        test = statistics.adf_test(late)
+        closes = test.statistic < test.critical_1
+        best.append(
+            {
+                "first": first, "second": second, "distance_before": before, "distance_after": after,
+                "gap_closes": closes,
+            }
+        )  # fmt: skip
+        if closes:
+            stable.append(f"{first} and {second}")
     return AgentOutput(
-        f"Of {len(rows)} pairs, the five closest were checked again on later data and {len(stable)} stayed close"
-        + (f": {'; '.join(stable)}." if stable else "."),
+        f"Of {len(rows)} pairs, the {len(best)} closest were checked again on later data. "
+        + (f"The gap kept closing for {'; '.join(stable)}." if stable else "In none of them did the gap keep closing."),
         {"pairs": best, "stable": stable, "tested": len(rows)},
     )
 

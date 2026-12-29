@@ -39,6 +39,10 @@ DISCLAIMER = (
 )
 MAX_AGENTS = 25
 
+#: Results that answer whether anything has predicted this instrument's next move better than chance. Most opinions
+#: only describe the past, so an answer always says what these tests found.
+_PROOF = {"technical_signal_validation": "useful", "time_series": "has_edge", "statistical_analysis": "has_memory"}
+
 
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -62,7 +66,8 @@ _PLANNER = (
 _WRITER = (
     "You explain the results of calculations to a person who trades on paper. Use only facts and numbers that appear "
     "in the evidence, and do not compute new numbers. Never promise an outcome. Say what speaks against the view and "
-    "what is missing. If the evidence does not point one way, say that there is no trade to make. Plain English."
+    "what is missing. The opinions describe the past: say whether any of the tests of prediction was supported. If the "
+    "evidence does not point one way, say that there is no trade to make. Plain English."
 )
 
 
@@ -110,15 +115,18 @@ class Supervisor:
                 results = [by_id.get(r.agent_id, r) for r in results]
                 answer["stand_in_instrument"] = stand_in
         view = _weigh(results)
+        proof = _proof(results)
         real = _real_data(results, data.simulated)
         proposal = None
         if kind.id == "trade_idea" and chosen is not None:
             proposal = self._propose(data, chosen, view, results, real)
+            proposal["proven"] = bool(proof["supported"])
         answer.update(
             status="ok",
             agents=[r.as_dict() for r in results],
             summary=dict(Counter(r.status.value for r in results)),
             view=view,
+            proof=proof,
             contradictions=_contradictions(results),
             missing=[
                 {"agent": r.title, "why": r.summary}
@@ -128,7 +136,7 @@ class Supervisor:
             data={"real": real, "sources": _sources(results)},
             proposal=proposal,
         )
-        rules_text = _rules_answer(kind.id, chosen, results, view, proposal, real)
+        rules_text = _rules_answer(kind.id, chosen, results, view, proof, proposal, real)
         answer.update(answer=rules_text, answer_by="rules", against=_against(results, view))
         self._write(question, answer, results, data.caller)
         self._keep(data, answer, view)
@@ -232,6 +240,7 @@ class Supervisor:
             return
         evidence = {
             "instrument": answer["instrument"], "view": answer["view"], "proposal": answer["proposal"],
+            "tests_of_prediction": answer["proof"],
             "data_is_real": answer["data"]["real"], "missing": answer["missing"],
             "agents": [
                 {
@@ -310,6 +319,35 @@ def _weigh(results: list[AgentResult]) -> dict[str, Any]:
     }  # fmt: skip
 
 
+def _proof(results: list[AgentResult]) -> dict[str, list[str]]:
+    """The tests of whether anything predicts the next move, and the ones that found support for it."""
+    tested, supported = [], []
+    for r in results:
+        if r.status is not AgentStatus.OK:
+            continue
+        if r.agent_id in _PROOF:
+            found = bool(r.data.get(_PROOF[r.agent_id]))
+        elif r.data.get("evidence") in ("some", "weak", "none"):
+            found = r.data["evidence"] == "some"
+        else:
+            continue
+        tested.append(r.title)
+        if found:
+            supported.append(r.title)
+    return {"tested": tested, "supported": supported}
+
+
+def _proof_sentence(proof: dict[str, list[str]]) -> str:
+    count, found = len(proof["tested"]), proof["supported"]
+    if not count:
+        return " Nothing was tested that could predict the next move, so this is not a forecast."
+    if not found:
+        none = "the one test found nothing" if count == 1 else f"none of the {count} tests found anything"
+        return f" This describes the past and is not a forecast: {none} that predicts the next move better than chance."
+    names = ", ".join(found)
+    return f" {len(found)} of {counted(count, 'test')} found some support for predicting the next move: {names}."
+
+
 def _contradictions(results: list[AgentResult]) -> list[str]:
     strong = [r for r in results if r.stance is not None and (r.confidence or 0) >= 0.25]
     up = [r.title for r in strong if (r.stance or 0) >= 0.4]
@@ -349,8 +387,8 @@ _LEAN = {"leans_up": "leans up", "leans_down": "leans down", "mixed": "is mixed"
 
 
 def _rules_answer(
-    kind: str, symbol: str | None, results: list[AgentResult], view: dict[str, Any], proposal: dict[str, Any] | None,
-    real: bool | None,
+    kind: str, symbol: str | None, results: list[AgentResult], view: dict[str, Any], proof: dict[str, list[str]],
+    proposal: dict[str, Any] | None, real: bool | None,
 ) -> str:  # fmt: skip
     """The answer written by fixed rules, used when no model is set up."""
     done = [r for r in results if r.status is AgentStatus.OK]
@@ -367,7 +405,7 @@ def _rules_answer(
     if kind in ("market_analysis", "trade_idea") and symbol is not None:
         lines.append(f"{symbol}: the evidence {_LEAN[view['label']]}" + (
             f", with {int(view['agreement'] * 100 + 0.5)}% of the weighted opinions agreeing."
-            if view["agreement"] is not None else "."))  # fmt: skip
+            if view["agreement"] is not None else ".") + _proof_sentence(proof))  # fmt: skip
         ranked = sorted(
             (r for r in done if r.stance is not None), key=lambda r: -abs(r.stance or 0) * (r.confidence or 0)
         )
@@ -388,7 +426,8 @@ def _rules_answer(
                 else f"would refuse it: {' '.join(proposal['risk_reasons'][:2])}"
             )
             lines.append(
-                f"A paper order you could consider: {order['side'].lower()} {plain(order['quantity_lots'])} "
+                f"A paper order you could consider{'' if proposal['proven'] else ' as practice'}: "
+                f"{order['side'].lower()} {plain(order['quantity_lots'])} "
                 f"{order['instrument']} with a stop at {plain(order['stop_loss'])}. The risk layer {allowed}"
                 f"{'' if allowed.endswith('.') else '.'} Nothing has been placed."
             )

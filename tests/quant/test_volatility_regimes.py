@@ -263,6 +263,15 @@ def test_change_detection_finds_a_shift_and_rarely_invents_one():
     before, after = rng.normal(0, 0.01, 150), rng.normal(-0.012, 0.01, 60)
     result = regimes.cusum_change(from_closes(100 * np.exp(np.cumsum(np.concatenate([before, after])))))
     assert result["changed"] and result["direction"] == -1 and 148 <= result["index"] <= 175
-    alarms = sum(regimes.cusum_change(walk_series(160, seed=s), threshold=8.0)["changed"] for s in range(100))
+    alarms = sum(regimes.cusum_change(walk_series(160, seed=s))["changed"] for s in range(100))
     assert alarms <= 12
+    # Calm and wild times without any trend. A fixed alarm level called two of three such series changed.
+    alarms = 0
+    for seed in range(60):
+        noise, variance, moves = np.random.default_rng([seed, 5]), 1e-4, np.empty(400)
+        for i in range(400):
+            moves[i] = noise.standard_t(4) / math.sqrt(2) * math.sqrt(variance)
+            variance = 2e-6 + 0.10 * moves[i] ** 2 + 0.88 * variance
+        alarms += regimes.cusum_change(from_closes(100 * np.exp(np.cumsum(moves))))["changed"]
+    assert alarms <= 10
     assert len(log_returns(np.ones(5))) == 4

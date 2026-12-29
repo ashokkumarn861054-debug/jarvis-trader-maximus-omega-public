@@ -17,6 +17,7 @@ from services.agents.tools import counted, last, log_returns, percent
 from services.markets.compliance import assess
 from services.quantitative.indicators import atr
 from services.quantitative.microstructure import square_root_impact
+from services.quantitative.statistics import newey_west_variance
 from services.quantitative.volume import session_ids
 
 H = Division("H")
@@ -167,9 +168,14 @@ def execution_planning(ctx: AgentContext, params: PlanParams) -> AgentOutput:
         style, why = "limit", "waiting for your price saves the spread"
     else:
         style, why = "market", "the order is small and the spread is narrow"
-    return AgentOutput(
+    text = (
         f"Best way for {plain(quantity)} {ctx.instrument.quantity_unit}: {style.replace('_', ' ')}, because {why}. "
-        f"Doing it at once would cost about {percent(cost, 3)}.",
+        f"Doing it at once would cost about {percent(cost, 3)}."
+    )
+    if quote.data_class is DataClass.END_OF_DAY:
+        text += " There is no live price, so the order would fill on the next trading day."
+    return AgentOutput(
+        text,
         {"style": style, "why": why, "share_of_day": share, "expected_cost": cost, "days": days},
     )
 
@@ -305,16 +311,17 @@ class LimitParams(OrderParams):
     "limit_order_logic",
     "Limit price",
     purpose="Suggests a limit price by weighing the saving against the chance of missing the trade.",
-    method="For several distances: how often past prices reached them in time, and what missing out cost",
+    method="For several distances: how often past prices reached them in time, and what missing out cost, with the "
+    "past trend taken out. A price is suggested only when its gain is too large for luck",
     needs=(Need.BARS,),
     params=LimitParams,
     minimum_bars=150,
     evidence=EvidenceLabel.MODEL_OUTPUT,
     outputs={
-        "choices": "Each distance: price, chance of a fill, and average result against buying at once",
-        "suggested_price": "Price with the best average result",
+        "choices": "Each distance: price, chance of a fill, average result against trading at once, and its error",
+        "suggested_price": "Price that was clearly better than trading at once, or empty",
         "chance_of_fill": "How often it was reached in time",
-        "gain": "Average gain against trading at once, as a fraction",
+        "gain": "Its average gain against trading at once, as a fraction",
     },
     limits=("Touching a price does not guarantee a fill.", "Based on daily highs and lows."),
 )
@@ -323,37 +330,44 @@ def limit_order_logic(ctx: AgentContext, params: LimitParams) -> AgentOutput:
     sign = 1 if params.side == "buy" else -1
     n, price = params.days, float(s.closes[-1])
     unit = last(atr(s.highs, s.lows, s.closes)) / price
-    starts = np.arange(len(s) - n)
-    later = s.closes[starts + n] / s.closes[starts] - 1
-    edge = np.array(
-        [
-            (s.lows[i + 1 : i + n + 1].min() if sign > 0 else s.highs[i + 1 : i + n + 1].max()) / s.closes[i] - 1
-            for i in starts
-        ]
-    )
+    # Without the past trend: after a year of falling prices every wait looks clever to a buyer. A day opens before its
+    # own part of the trend, and nobody knows when it made its low, so the cautious value is used there.
+    flat = np.exp(-float(log_returns(s).mean()) * np.arange(len(s)))
+    early = np.concatenate([flat[:1], flat[:-1]])
+    edge = s.lows * np.maximum(flat, early) if sign > 0 else s.highs * np.minimum(flat, early)
+    ahead = np.arange(len(s) - n)[:, None] + np.arange(1, n + 1)
+    now = (s.closes * flat)[: len(s) - n, None]
+    edges, opens = (sign * (1 - v[ahead] / now) for v in (edge, s.opens * early))
+    later = sign * (1 - (s.closes * flat)[ahead[:, -1]] / now[:, 0])
     rows = []
-    for steps in (0.0, 0.25, 0.5, 1.0, 1.5):
+    for steps in (0.25, 0.5, 1.0, 1.5):
         away = steps * unit
-        reached = edge * sign <= -away
-        # A fill saves the distance. A miss means trading at the price at the end of the wait.
-        result = np.where(reached, away, -sign * later)
+        reached = edges >= away
+        first = reached.argmax(axis=1)
+        # A fill saves the distance, or more when a day opens beyond it. A miss means trading when the wait is over.
+        saved = np.maximum(away, opens[np.arange(len(opens)), first])
+        result = np.where(reached.any(axis=1), saved, later)
         rows.append(
             {
                 "ranges_away": steps, "price": ctx.instrument.round_price(price * (1 - sign * away)),
-                "chance_of_fill": float(reached.mean()), "gain": float(result.mean()) if steps else 0.0,
+                "chance_of_fill": float(reached.any(axis=1).mean()), "gain": float(result.mean()),
+                "error": math.sqrt(newey_west_variance(result, n - 1) / len(result)),
             }
         )  # fmt: skip
-    best = max(rows, key=lambda r: r["gain"])
+    # Four distances are tried, so the best one must stand out more than a single one would.
+    best = max((r for r in rows if r["gain"] > 2.5 * r["error"] > 0), key=lambda r: r["gain"], default=None)
+    near = rows[1]
     return AgentOutput(
         f"A limit at {ctx.price(best['price'])} was reached within {counted(n, 'day')} in "
         f"{percent(best['chance_of_fill'], 0)} of past cases and was {percent(best['gain'], 2)} better on average than "
         "trading at once."
-        if best["ranges_away"]
-        else f"Waiting up to {counted(n, 'day')} for a better price did not pay on average: missed trades cost more "
-        "than the better fills saved.",
+        if best
+        else f"No limit price was clearly better than trading at once. A limit at {ctx.price(near['price'])}, for "
+        f"example, was reached within {counted(n, 'day')} in {percent(near['chance_of_fill'], 0)} of past cases, and "
+        "the other times the price had moved away.",
         {
-            "choices": rows, "suggested_price": best["price"], "chance_of_fill": best["chance_of_fill"],
-            "gain": best["gain"],
+            "choices": rows, "suggested_price": best["price"] if best else None,
+            "chance_of_fill": best["chance_of_fill"] if best else None, "gain": best["gain"] if best else None,
         },
     )  # fmt: skip
 

@@ -148,9 +148,14 @@ def data_quality_monitoring(ctx: AgentContext, params: QualityParams) -> AgentOu
         problems.append(counted(len(splits), "move looks like a share split", "moves look like share splits"))
     elif big:
         problems.append(counted(len(big), "move is unusually large", "moves are unusually large"))
+    if zero:
+        problems.append(counted(zero, "bar has no volume", "bars have no volume"))
+    listed = " and ".join(filter(None, [", ".join(problems[:-1]), *problems[-1:]]))
     return AgentOutput(
-        f"{s.symbol}: {len(s)} daily bars, quality {quality}"
-        + (f" ({', '.join(problems)})." if problems else "."),
+        f"{s.symbol}: {len(s)} daily bars"
+        + {"good": " of good quality.", "check": f". Worth a look: {listed}.", "poor": f" of poor quality: {listed}."}[
+            quality
+        ],
         {
             "bars": len(s), "missing_days": missing[-20:], "stale": stale, "zero_volume": zero,
             "outliers": [{"date": dates[i + 1].isoformat(), "move": math.expm1(float(r[i]))} for i in big[-20:]],

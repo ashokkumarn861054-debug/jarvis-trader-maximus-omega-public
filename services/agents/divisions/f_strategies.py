@@ -146,7 +146,7 @@ def momentum_strategy(ctx: AgentContext, params: AgentParams) -> AgentOutput:
             link = float(np.mean(links))
             t_value = link / (float(np.std(links, ddof=1)) / math.sqrt(len(links)))
     except InsufficientDataError as exc:
-        ctx.warn(exc.message)
+        ctx.warn(f"Its strength against others is not shown. {exc.message}")
     text = _sentence(summary) + "."
     if place is not None:
         text += f" By 12-month return it is number {place} of {size} in its group."
@@ -565,20 +565,23 @@ def pairs_trading_strategy(ctx: AgentContext, params: PairParams) -> AgentOutput
         shared = sorted(set(base.epochs.tolist()) & set(other.epochs.tolist()))[:250]
         y, x = (np.log(s.closes[np.isin(s.epochs, shared)]) for s in (base, other))
         # The partner is chosen on the learning bars only, so that the test stays honest.
-        tested[name] = statistics.engle_granger(y, x).test.statistic
-    for name in sorted(tested, key=lambda n: tested[n]):
+        tested[name] = statistics.engle_granger(y, x).test
+    for name in sorted(tested, key=lambda n: tested[n].statistic):
         try:
             report = backtest_pair(base, found[name], (ctx.instrument, get_instrument(name)))
         except InvalidRequestError:
             continue
         metrics = report["metrics"]
         result = {k: metrics[k] for k in ("return_pct", "sharpe_ratio", "max_drawdown_pct", "total_trades")}
+        # The best of several partners looks related by luck alone, so a search needs the stricter level.
+        found_by_search = len(tested) > 1 and tested[name].statistic >= tested[name].critical_1
+        related = report["related_in_training"] and not found_by_search
         return AgentOutput(
             f"Trading {symbol} against {name} made {number(result['return_pct'], 1)}% after costs in "
             f"{counted(result['total_trades'], 'trade')}"
-            + ("." if report["related_in_training"] else ", although the two were not in a proven stable relation."),
+            + ("." if related else ", although the two were not in a proven stable relation."),
             {
-                "partner": name, "related": report["related_in_training"], "result": result,
+                "partner": name, "related": related, "result": result,
                 "costs": report["total_costs"], "tradable": report["tradable"], "searched": len(tested),
             },
             warnings=[] if report["tradable"] else [report["limitations"][0]],

@@ -421,6 +421,44 @@ def half_life(spread: FloatArray) -> float | None:
     return -math.log(2.0) / math.log(1.0 + speed)
 
 
+def reversion_p_value(changes: FloatArray, *, samples: int = 400, seed: int = 7) -> float:
+    """How likely luck alone pulls the running sum of ``changes`` back to its average this strongly.
+
+    What a regression leaves over adds up to zero, so its path always ends where it began, and an ordinary test takes
+    that for a pull. Here the path is compared with the same changes in random order, which end there too.
+    """
+    _need(len(changes), 30, "A test for mean reversion")
+    orders = np.random.default_rng(seed).permuted(np.tile(changes, (samples, 1)), axis=1)
+
+    def pull(steps: npt.NDArray[np.float64]) -> FloatArray:
+        before = np.cumsum(steps, axis=1)[:, :-1]
+        before = before - before.mean(axis=1, keepdims=True)
+        size = np.maximum(np.sum(before**2, axis=1), 1e-300)
+        return np.asarray(np.sum(before * steps[:, 1:], axis=1) / size, dtype=np.float64)
+
+    stronger = int(np.sum(pull(orders) <= pull(changes[None, :])[0]))
+    return (1 + stronger) / (1 + samples)
+
+
+def variance_ratio_test(prices: FloatArray, lag: int = 10) -> tuple[float, float]:
+    """Variance of ``lag``-bar moves against that of single bars, and its distance from 1 in standard errors.
+
+    Below 1 the price turns back, above 1 it keeps going. The errors are those of Lo and MacKinlay (1988), which stay
+    right when calm and wild times alternate.
+    """
+    n = len(prices) - 1
+    _need(n, 5 * lag, "A variance ratio")
+    average = float(prices[-1] - prices[0]) / n
+    single, long = np.diff(prices) - average, prices[lag:] - prices[:-lag] - lag * average
+    squares = single**2
+    total = float(squares.sum())
+    if total <= 0:
+        raise InsufficientDataError("The price did not move enough for a variance ratio.")
+    ratio = float(long @ long) / (lag * (n - lag + 1) * (1 - lag / n)) / (total / (n - 1))
+    spread = sum((2 * (lag - k) / lag) ** 2 * n * float(squares[k:] @ squares[:-k]) / total**2 for k in range(1, lag))
+    return ratio, (ratio - 1) * math.sqrt(n / spread) if spread > 0 else 0.0
+
+
 def hurst_exponent(x: FloatArray, max_lag: int = 50) -> float:
     """From how the spread of differences grows with their length: 0.5 is a random walk, lower reverts."""
     _need(len(x), max_lag * 2, "A Hurst exponent")

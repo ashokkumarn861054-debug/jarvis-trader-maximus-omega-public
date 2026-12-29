@@ -30,9 +30,9 @@ def test_probability_of_target_before_stop_follows_the_distances() -> None:
     data = FakeData(path("RELIANCE.NS", noise(6, 600)))
     even = run("probability_modeling", data, target=0.04, stop=0.04).data
     near = run("probability_modeling", data, target=0.02, stop=0.06).data
-    assert even["break_even"] == 0.5
+    assert 0.5 < even["break_even"] < 0.6, "half, and a little more for the costs"
     assert even["target_first"] == pytest.approx(even["stop_first"], abs=0.06)
-    assert near["break_even"] == pytest.approx(0.75)
+    assert 0.75 < near["break_even"] < 0.85
     assert near["target_first"] > near["stop_first"]
 
 

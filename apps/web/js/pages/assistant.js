@@ -35,6 +35,7 @@ function proposalView(proposal, ctx) {
       ["Take profit", price(order.take_profit)],
       ["Charges", proposal.charges === null || proposal.charges === undefined ? "–" : money(proposal.charges, ctx.currency)],
     ]),
+    proposal.proven === false ? notice("warn", "No proof behind it", "None of the tests found a signal that predicts this market better than chance. Use the order to practise, not because it is likely to win.") : null,
     proposal.risk_allows ? notice("good", "The risk check allows it", proposal.note) : notice("warn", "The risk check refuses it", [list(proposal.risk_reasons || []), proposal.note]),
     ctx.can("demo") ? h("div", null, button("Open in an order form", () => {
       const made = ticket(ctx, { symbol: order.instrument, side: order.side, onPlaced: () => ctx.refreshCounts() });
@@ -54,7 +55,7 @@ function answerView(answer, ctx) {
     data?.real === null ? h("p", { class: "small muted" }, "No price was used for this answer.") : null,
     prose(answer.answer),
     answer.stand_in_instrument ? h("p", { class: "small muted" }, `Checks that need prices used ${answer.stand_in_instrument}.`) : null,
-    view && view.views ? h("p", { class: "small muted" }, `Score ${num(view.score, 2)} on a scale of -1 to 1, confidence ${pct(view.confidence * 100, 0)}, ${view.agreement === null ? "" : `agreement ${pct(view.agreement * 100, 0)}, `}from ${view.views} opinions.`) : null,
+    view && view.views ? h("p", { class: "small muted" }, `Score ${num(view.score, 2)} on a scale of -1 to 1, strength ${pct(view.confidence * 100, 0)}, ${view.agreement === null ? "" : `agreement ${pct(view.agreement * 100, 0)}, `}from ${view.views} opinions.`) : null,
     answer.against?.length ? h("div", null, h("strong", null, "Reasons against"), list(answer.against)) : null,
     answer.contradictions?.length ? notice("warn", "The agents disagree", list(answer.contradictions)) : null,
     answer.answer_checks?.length ? notice("warn", "The written answer was rejected", [list(answer.answer_checks), "The fixed rules wrote this answer instead."]) : null,

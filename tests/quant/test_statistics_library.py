@@ -65,6 +65,33 @@ def test_ljung_box_can_allow_for_calm_and_wild_times():
     assert st.ljung_box(even, clustered=True)[0] == pytest.approx(st.ljung_box(even)[0], rel=0.05)
 
 
+def test_mean_reversion_tests_tell_a_pull_from_luck():
+    """Regression residuals add up to zero, so their path always returns. That alone must not count as a pull."""
+    rng, false_pull, false_ratio, pull, ratio = np.random.default_rng(21), 0, 0, 0, 0
+    for _ in range(150):
+        shocks = rng.standard_t(4, 500) * 0.01
+        leftover = shocks[:120] - shocks[:120].mean()
+        assert st.half_life(np.cumsum(leftover)) is None or st.half_life(np.cumsum(leftover)) > 0
+        false_pull += st.reversion_p_value(leftover) < 0.05
+        false_ratio += abs(st.variance_ratio_test(np.cumsum(shocks), 10)[1]) > 1.96
+        level = np.zeros(500)
+        for i in range(1, 500):
+            level[i] = 0.8 * level[i - 1] + shocks[i]
+        steps = np.diff(level[:121])
+        pull += st.reversion_p_value(steps - steps.mean()) < 0.05
+        ratio += st.variance_ratio_test(level, 10)[1] < -1.96
+    assert false_pull <= 15
+    assert false_ratio <= 15
+    assert pull > 110
+    assert ratio > 140
+    trend = np.cumsum(np.repeat(rng.normal(0, 0.01, 50), 10))
+    value, distance = st.variance_ratio_test(trend, 10)
+    assert value > 3
+    assert distance > 1.96
+    with pytest.raises(InsufficientDataError):
+        st.variance_ratio_test(np.arange(20.0), 10)
+
+
 def test_regression_matches_statsmodels_with_plain_and_robust_errors():
     x = np.random.default_rng(3).normal(size=(600, 2))
     y = 0.5 + x @ np.array([1.2, -0.7]) + AR * 20

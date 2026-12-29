@@ -23,7 +23,7 @@ from core.contracts.market import CandleSeries, OrderBookSnapshot, TradePrint
 from core.contracts.schemas import MarketQuote
 from core.contracts.vocabulary import EvidenceLabel, Timeframe
 from core.exceptions import InsufficientDataError, InvalidRequestError, JarvisError, PermissionDeniedError
-from services.agents.tools import has_range, number
+from services.agents.tools import counted, has_range, number
 from services.markets.instruments import Instrument, MarketCategory, SupportState, all_instruments, get_instrument
 
 if TYPE_CHECKING:
@@ -426,7 +426,8 @@ class AgentContext:
         if len(found) < minimum:
             reasons = "; ".join(f"{k}: {v}" for k, v in list(self.missing.items())[:2])
             raise InsufficientDataError(
-                f"This compares at least {minimum} instruments, and only {len(found)} have prices. {reasons}".strip()
+                f"This needs prices of at least {counted(minimum, 'instrument')}, and has {len(found) or 'none'}. "
+                f"{reasons}".strip()
             )
         return found
 

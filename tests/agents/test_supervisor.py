@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +14,7 @@ from core.contracts.vocabulary import DataClass
 from core.exceptions import InvalidRequestError, ProviderUnavailableError
 from services.agents.framework import AGENTS, AgentResult, AgentStatus
 from services.agents.platform import Caller
-from services.agents.supervisor import Commentary, Plan, Supervisor, _contradictions, _weigh
+from services.agents.supervisor import Commentary, Plan, Supervisor, _contradictions, _proof, _proof_sentence, _weigh
 from tests.support.server import SHARE, Server, running_server
 
 ALL_SCOPES = frozenset({"read", "analyze", "demo", "manage"})
@@ -81,10 +81,29 @@ def test_opinions_are_weighed_by_confidence_and_need_agreement() -> None:
     assert _contradictions(split) == ["Trend point up while Momentum point down."]
 
 
+def test_an_answer_says_whether_any_signal_was_ever_proven() -> None:
+    """Trend and momentum describe the past. On prices made by chance they point somewhere just as firmly."""
+    opinions = [result("trend", 0.8, 0.8), result("momentum", 0.6, 0.6)]
+    assert "Nothing was tested" in _proof_sentence(_proof(opinions))
+    signal = replace(result("technical_signal_validation", 0.0, 0.0), data={"useful": False})
+    strategy = replace(result("breakout_strategy", None, 0.0), data={"evidence": "weak"})
+    failed = replace(result("time_series", None, 0.0), data={"has_edge": True}, status=AgentStatus.FAILED)
+    proof = _proof([*opinions, signal, strategy, failed])
+    assert proof == {"tested": [signal.title, strategy.title], "supported": []}
+    assert "is not a forecast: none of the 2 tests found anything" in _proof_sentence(proof)
+    strategy = replace(strategy, data={"evidence": "some"})
+    proof = _proof([*opinions, signal, strategy])
+    assert proof["supported"] == [strategy.title]
+    assert f"1 of 2 tests found some support for predicting the next move: {strategy.title}." in _proof_sentence(proof)
+
+
 def test_a_trade_question_ends_in_a_proposal_at_most(server: Server) -> None:
     answer = ask(server, f"Should I buy {SHARE}?")
     assert (answer["task"], answer["status"], answer["answer_by"]) == ("trade_idea", "ok", "rules")
     assert answer["proposal"]["action"] in {"no_trade", "consider_paper_order"}
+    assert "Signal check" in answer["proof"]["tested"]
+    assert answer["proposal"]["proven"] is bool(answer["proof"]["supported"])
+    assert "predict" in answer["answer"].splitlines()[0]
     if answer["proposal"]["action"] == "consider_paper_order":
         assert answer["proposal"]["requires_your_approval"] is True
         assert answer["proposal"]["order"]["side"] in {"BUY", "SELL"}

@@ -13,7 +13,7 @@ from core.contracts.vocabulary import EvidenceLabel
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, NotApplicable
 from services.agents.tools import number, percent
 from services.quantitative import ml, neural
-from services.quantitative.forecasting import brier_score
+from services.quantitative.forecasting import brier_score, diebold_mariano
 from services.quantitative.statistics import adjust_p_values
 from services.research.validation import audit_look_ahead
 
@@ -141,10 +141,11 @@ def model_training(ctx: AgentContext, params: LearnParams) -> AgentOutput:
     seen, unseen = brier_score(answers[known], y[known]), brier_score(answers[cut:], y[cut:])
     constant = brier_score(np.full(len(y) - cut, float(y[known].mean())), y[cut:])
     chance = float(ml.predict_up(first, features.values[-1:])[0])
-    helped = unseen < constant
+    lead = diebold_mariano((answers[cut:] - y[cut:]) ** 2, (float(y[known].mean()) - y[cut:]) ** 2, data.horizon)
+    place = "clearly below" if lead.first_is_better else "about the same as" if unseen < constant else "not below"
     return AgentOutput(
-        f"Trained on {known.stop} bars. On {len(y) - cut} later bars its error was {number(unseen, 4)}, "
-        f"{'below' if helped else 'not below'} the {number(constant, 4)} of a constant guess.",
+        f"Trained on {known.stop} bars. On {len(y) - cut} later bars its error was {number(unseen, 4)}, {place} the "
+        f"{number(constant, 4)} of a constant guess.",
         {
             "card": {
                 "rows": known.stop, "features": list(data.features.names), "predicts": f"a rise after {data.horizon} "
@@ -220,6 +221,7 @@ class TuneParams(LearnParams):
         "stable": "Whether the same settings won in every block",
         "tried": "Number of settings",
         "helped": "Whether tuning beat the default settings on unseen bars",
+        "useful": "Whether the tuned model beats a constant guess on unseen bars",
         "tuned_error": "Error with tuning",
         "default_error": "Error with the default settings",
     },
@@ -231,12 +233,18 @@ def hyperparameter_optimization(ctx: AgentContext, params: TuneParams) -> AgentO
     _, data = _data(ctx.bars(1200), params.bars_ahead)
     found = ml.tune(data, params.model, folds=2)
     return AgentOutput(
-        f"{found['settings_tried']} settings of {params.model.replace('_', ' ')} were tried. Tuning "
-        f"{'helped' if found['tuning_helped'] else 'did not help'} on unseen bars, and the winner "
-        f"{'stayed the same' if found['stable_choice'] else 'changed from block to block'}.",
+        f"{found['settings_tried']} settings of {params.model.replace('_', ' ')} were tried, and the winner "
+        f"{'stayed the same' if found['stable_choice'] else 'changed from block to block'}. Tuning "
+        f"{'helped' if found['tuning_helped'] else 'did not help'} on unseen bars, "
+        + (
+            "and the model beats a constant guess."
+            if found["tuned"]["useful"]
+            else "and the model is still no better than a constant guess."
+        ),
         {
             "chosen": found["recommended"], "stable": found["stable_choice"], "tried": found["settings_tried"],
-            "helped": found["tuning_helped"], "tuned_error": found["tuned"]["brier"],
+            "helped": found["tuning_helped"], "useful": found["tuned"]["useful"],
+            "tuned_error": found["tuned"]["brier"],
             "default_error": found["default_brier"],
         },
     )  # fmt: skip
@@ -393,9 +401,10 @@ def sequence_model(ctx: AgentContext, params: LearnParams) -> AgentOutput:
         order = np.random.default_rng(seed).permutation(len(x) - cut)
         mixed.append(brier_score(predict(x[cut:][order]), y[cut:][order]))
     matters = ordered < float(np.mean(mixed)) - 2 * float(np.std(mixed, ddof=1))
+    order_text = "tells it nothing" if not matters else "helps it" if report["useful"] else "helps it, but not enough"
     chance = neural.predict_latest("recurrent", data, features)
     return AgentOutput(
-        f"{_words(report, 'The network')}. The order of past bars {'helps it' if matters else 'tells it nothing'}.",
+        f"{_words(report, 'The network')}. The order of past bars {order_text}.",
         {
             "unseen": report, "error_in_order": ordered, "error_shuffled": float(np.mean(mixed)),
             "order_matters": matters, "chance_of_rise": chance,
@@ -494,10 +503,12 @@ def clustering(ctx: AgentContext, params: LearnParams) -> AgentOutput:
     features = ml.build_features(s)
     later = ml.forward_labels(s, params.bars_ahead).returns[features.bars]
     found = ml.cluster_states(features, later)
+    present = found["groups"][found["current_state"]]
+    marks = [f"{'high' if v > 0 else 'low'} {k.replace('_', ' ')}" for k, v in list(present["traits"].items())[:2]]
     return AgentOutput(
         f"The past splits into {found['states']} types of bars, "
-        f"{'clearly' if found['clear'] else 'without clear borders'}. The newest belongs to type "
-        f"{found['current_state']}.",
+        f"{'clearly' if found['clear'] else 'without clear borders'}. The newest belongs to the type with "
+        f"{' and '.join(marks)}, like {percent(present['share'], 0)} of all bars.",
         {"groups": found["groups"], "present": found["current_state"], "clear": found["clear"]},
     )
 
@@ -521,12 +532,11 @@ def clustering(ctx: AgentContext, params: LearnParams) -> AgentOutput:
 )
 def probability_calibration(ctx: AgentContext, params: LearnParams) -> AgentOutput:
     _, data = _data(ctx.bars(1500), params.bars_ahead)
-    found = ml.calibrate(ml.walk_forward(data, ml.model_trainer("logistic")))
+    found = ml.calibrate(ml.walk_forward(data, ml.model_trainer("logistic")), data.horizon)
     return AgentOutput(
         f"The model {'exaggerates' if found['overconfident'] else 'does not exaggerate'} its probabilities. The best "
         f"version ({str(found['best']).replace('_', ' ')}) "
-        f"{'beats' if found['beats_base_rate'] else 'does not beat'} a "
-        "constant guess.",
+        f"{'beats' if found['beats_base_rate'] else 'is not clearly better than'} a constant guess.",
         {
             "methods": found["scores"], "best": found["best"], "overconfident": found["overconfident"],
             "useful_after": found["beats_base_rate"],

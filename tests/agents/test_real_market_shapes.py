@@ -336,6 +336,70 @@ def test_a_target_as_far_as_the_stop_is_worth_nothing_without_a_trend() -> None:
     assert abs(out.data["expected_value"]) < 0.004
 
 
+# Prices that are pure chance ------------------------------------------------------------------------------------
+
+COINS = ("BTCUSD", "ETHUSD", "SOLUSD", "XRPUSD", "ADAUSD", "DOGEUSD")
+
+
+def chance(seed: int, count: int) -> np.ndarray:
+    """Returns without any pattern except that calm and wild times alternate, as they do in every market."""
+    rng, moves, variance = np.random.default_rng([seed, 9]), np.empty(count), 1e-4
+    for i in range(count):
+        moves[i] = rng.standard_t(4) * np.sqrt(variance / 2)
+        variance = 2e-6 + 0.10 * moves[i] ** 2 + 0.88 * variance
+    return moves
+
+
+def coins_by_chance(seed: int, count: int = 900) -> FakeData:
+    """Six coins that follow one market and have nothing else in common."""
+    market = chance(seed, count)
+    return FakeData(*(path(c, 0.9 * market + 0.6 * chance(100 * seed + i + 1, count)) for i, c in enumerate(COINS)))
+
+
+@pytest.mark.parametrize(
+    ("agent", "claim", "allowed", "runs"),
+    [
+        ("statistical_arbitrage", "tradeable", 4, 20), ("pairs_trading_research", "stable", 3, 20),
+        ("mean_reversion_research", "returns_to_average", 4, 20), ("bayesian_inference", None, 4, 20),
+        ("regime_detection", "recent_change", 3, 12), ("clustering", "clear", 0, 4),
+        ("statistical_analysis", "has_memory", 3, 20), ("probability_calibration", "useful_after", 2, 12),
+        ("technical_signal_validation", "useful", 3, 20), ("time_series", "has_edge", 1, 20),
+        ("cointegration", "partner", 4, 20),
+    ],
+)  # fmt: skip
+def test_agents_do_not_see_patterns_in_chance(agent: str, claim: str | None, allowed: int, runs: int) -> None:
+    """On such prices several agents used to claim something: one of them in 95% of cases."""
+    claims = 0
+    for seed in range(1, runs + 1):
+        out = run(agent, coins_by_chance(seed), "ETHUSD", bars=500)
+        if claim is None:
+            claims += abs(out.stance or 0.0) * (out.confidence or 0.0) > 0.25
+            continue
+        value = out.data[claim]
+        if isinstance(value, dict):
+            value = value.get("changed", value.get("passes_1pct"))
+        claims += value not in (False, None, [], "no clear answer")
+    assert claims <= allowed, f"{claims} claims in {runs} runs about pure chance"
+
+
+def test_a_share_that_really_returns_to_its_peers_is_still_found() -> None:
+    market = chance(3, 500)
+    gap = np.zeros(500)
+    for i, shock in enumerate(np.random.default_rng(4).normal(0, 0.01, 500)):
+        gap[i] = (0.75 * gap[i - 1] if i else 0.0) + shock
+    data = FakeData(path("ETHUSD", market + np.diff(gap, prepend=0.0)))
+    data.add(*(path(c, market + 0.3 * chance(50 + i, 500)) for i, c in enumerate(COINS) if c != "ETHUSD"))
+    out = run("statistical_arbitrage", data, "ETHUSD")
+    assert out.data["tradeable"] is True
+    assert out.data["half_life_bars"] < 6
+    assert "such gaps halve in about" in out.summary
+
+
+def test_a_pair_found_by_searching_needs_stronger_proof() -> None:
+    searched = [run("pairs_trading_strategy", coins_by_chance(seed), "ETHUSD").data["related"] for seed in range(1, 25)]
+    assert sum(searched) <= 6, "five partners are tried, so about one in ten looks related by luck"
+
+
 # Plans for orders -----------------------------------------------------------------------------------------------
 
 
@@ -356,11 +420,16 @@ def test_slippage_without_a_quantity_is_for_a_usual_private_order() -> None:
     assert "Buying 0.2 BTC" in run("slippage_estimation", data, "BTCUSD").summary
 
 
-def test_a_limit_order_that_misses_a_rise_is_not_recommended() -> None:
-    out = run("limit_order_logic", FakeData(ramp("BTCUSD", 400, 0.01)), "BTCUSD", side="buy", days=3)
-    assert out.data["gain"] == 0
-    assert "did not pay on average" in out.summary
-    assert "better on average" not in out.summary
+def test_a_falling_year_does_not_make_waiting_look_clever() -> None:
+    """Bitcoin had halved, so every wait would have been cheaper. That is the trend and not a good limit price."""
+    for trend in (-0.004, 0.004):
+        for side in ("buy", "sell"):
+            data = FakeData(walk("BTCUSD", 500, drift=trend, volatility=0.02))
+            out = run("limit_order_logic", data, "BTCUSD", side=side, days=3)
+            assert out.data["suggested_price"] is None
+            assert out.summary.startswith("No limit price was clearly better than trading at once.")
+    steady = run("limit_order_logic", FakeData(ramp("BTCUSD", 400, 0.01)), "BTCUSD", side="buy", days=3)
+    assert steady.data["suggested_price"] is None
 
 
 def test_a_market_order_needs_a_live_price() -> None:

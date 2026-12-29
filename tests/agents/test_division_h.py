@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import numpy as np
 import pytest
 
 from core.contracts.vocabulary import Timeframe
@@ -63,11 +64,18 @@ def test_twap_plan_is_equal_parts_and_repeatable() -> None:
 
 
 def test_limit_price_suggestion_weighs_the_saving_against_missing() -> None:
-    data = market()
-    out = run("limit_order_logic", data, side="buy", days=3)
-    assert len(out.data["choices"]) == 5
-    assert out.data["choices"][0]["chance_of_fill"] >= out.data["choices"][-1]["chance_of_fill"]
-    assert out.data["suggested_price"] <= data.series[("RELIANCE.NS", Timeframe.D1)].closes[-1] * 1.001
+    chance = [run("limit_order_logic", FakeData(walk("RELIANCE.NS", 300 + i)), side=side, days=3)
+              for i in range(10) for side in ("buy", "sell")]  # fmt: skip
+    for out in chance:
+        fills = [c["chance_of_fill"] for c in out.data["choices"]]
+        assert fills == sorted(fills, reverse=True), "a price further away is reached less often"
+    assert sum(out.data["suggested_price"] is not None for out in chance) <= 2, "a random walk has no better price"
+    # Every day dips by 2% and recovers, so waiting for the dip pays.
+    closes = 100 * np.exp(np.cumsum(np.random.default_rng(3).normal(0, 0.003, 400)))
+    out = run("limit_order_logic", FakeData(prices("RELIANCE.NS", closes, wick=0.02)), side="buy", days=3)
+    assert out.data["suggested_price"] < closes[-1] * 0.99
+    assert out.data["gain"] > 0.005
+    assert "better on average than trading at once" in out.summary
 
 
 def test_market_order_safeguards_stop_a_closed_or_wide_market() -> None:

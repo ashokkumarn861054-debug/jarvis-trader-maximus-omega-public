@@ -11,7 +11,7 @@ export const statusChip = (status) => chip(...(STATUS[status] || [words(status),
 export function lean(stance, confidence) {
   if (stance === null || stance === undefined) return null;
   const way = stance > 0.05 ? "▲ Leans up" : stance < -0.05 ? "▼ Leans down" : "Neutral";
-  return h("span", { class: "small muted" }, `${way} (${num(stance, 2)} on a scale of -1 to 1), confidence ${pct((confidence || 0) * 100, 0)}`);
+  return h("span", { class: "small muted" }, `${way} (${num(stance, 2)} on a scale of -1 to 1), weight ${pct((confidence || 0) * 100, 0)}`);
 }
 
 const scalar = (value) => value === null || ["string", "number", "boolean"].includes(typeof value);

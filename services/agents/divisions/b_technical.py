@@ -12,7 +12,7 @@ from core.contracts.market import FloatArray
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import InsufficientDataError, NoMarketDataError
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, NotApplicable
-from services.agents.tools import last, log_returns, move, number, percent, side_word, squash
+from services.agents.tools import counted, last, log_returns, move, number, percent, side_word, squash
 from services.quantitative import forecasting, statistics, structure, volatility, volume
 from services.quantitative import indicators as ind
 
@@ -86,7 +86,9 @@ def support_resistance(ctx: AgentContext, params: AgentParams) -> AgentOutput:
             f"resistance at {ctx.price(above.price)} ({above.touches} touches, {number(up, 1)} average ranges away)"
         )
     return AgentOutput(
-        f"The nearest levels are {' and '.join(parts)}." if parts else "No price was tested twice in these bars.",
+        f"The nearest {'levels are' if len(parts) > 1 else 'level is'} {' and '.join(parts)}."
+        if parts
+        else "No price was tested twice in these bars.",
         {
             "support": below, "resistance": above, "room_down": down, "room_up": up,
             "levels": sorted(levels, key=lambda v: -v.strength)[:12],
@@ -271,7 +273,7 @@ def multi_timeframe(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     agreement = abs(sum(votes)) / len(votes)
     words = ", ".join(f"{k} {side_word(v)}" for k, v in found.items())
     return AgentOutput(
-        f"Directions: {words}. {'They agree.' if agreement == 1 else 'They do not all agree.'}",
+        f"Against the 20-bar averages: {words}. {'They agree.' if agreement == 1 else 'They do not all agree.'}",
         {"directions": found, "agreement": agreement},
         stance=float(np.mean(votes)),
         confidence=0.2 + 0.4 * agreement,
@@ -713,6 +715,16 @@ def indicator_confluence(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     )
 
 
+#: How a sentence names each signal.
+_SIGNALS = {
+    "above_200_average": "a close above the 200-bar average",
+    "rsi_below_30": "an RSI below 30",
+    "rsi_above_70": "an RSI above 70",
+    "new_20_bar_high": "a new 20-bar high",
+    "macd_crossing_up": "a MACD that crossed its signal line upwards",
+}
+
+
 class SignalParams(AgentParams):
     signal: Literal["above_200_average", "rsi_below_30", "rsi_above_70", "new_20_bar_high", "macd_crossing_up"] = Field(
         default="above_200_average", description="The signal to test"
@@ -759,7 +771,8 @@ def technical_signal_validation(ctx: AgentContext, params: SignalParams) -> Agen
     data = {"signal": params.signal, "active_now": bool(on[-1]), "cases": starts}
     if len(chosen) < 20 or starts < 5:
         return AgentOutput(
-            f"The signal appeared only {starts} separate times, which is too few to judge it.",
+            f"The signal, {_SIGNALS[params.signal]}, appeared only {counted(starts, 'separate time')}, which is too "
+            "few to judge it.",
             {**data, "average_after": None, "usual": usual, "interval": None, "useful": False},
         )
     # Differences keep their order, so that resampling blocks keeps overlapping returns together.
@@ -771,7 +784,7 @@ def technical_signal_validation(ctx: AgentContext, params: SignalParams) -> Agen
     average = float(chosen.mean())
     way = 1 if average > usual else -1
     return AgentOutput(
-        f"After this signal the price moved {percent(average, 2)} in {params.bars_ahead} bars, against "
+        f"After {_SIGNALS[params.signal]} the price moved {percent(average, 2)} in {params.bars_ahead} bars, against "
         f"{percent(usual, 2)} normally. "
         f"{'The difference is larger than chance explains.' if useful else 'That can be chance.'}",
         {**data, "average_after": average, "usual": usual, "interval": [low, high], "useful": useful},
