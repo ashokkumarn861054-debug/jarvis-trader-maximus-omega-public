@@ -21,7 +21,19 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from apps.api.container import AppContainer
 from apps.api.errors import install_error_handlers
 from apps.api.middleware import RequestContextMiddleware, parse_networks
-from apps.api.routers import accounts, alerts, assistant, intelligence, markets, paper, research, risk, system
+from apps.api.routers import (
+    accounts,
+    alerts,
+    assistant,
+    brokers,
+    intelligence,
+    markets,
+    orders,
+    paper,
+    research,
+    risk,
+    system,
+)
 from core.configuration.envfile import environment
 from core.configuration.settings import Settings
 from core.observability import configure_logging, get_logger
@@ -29,7 +41,7 @@ from core.observability import configure_logging, get_logger
 log = get_logger(__name__)
 
 WEB_ROOT = Path(__file__).resolve().parents[1] / "web"
-ROUTERS = (system, accounts, markets, paper, risk, alerts, research, assistant, intelligence)
+ROUTERS = (system, accounts, markets, paper, risk, brokers, orders, alerts, research, assistant, intelligence)
 
 
 class _WebFiles(StaticFiles):
@@ -61,7 +73,7 @@ def create_app(settings: Settings | None = None, *, container: AppContainer | No
     app = FastAPI(
         title=cfg.app_name,
         version=cfg.version,
-        description="Market research and paper trading. Real-money trading is off and cannot be turned on.",
+        description="Market research and paper trading. Broker orders are off until their owner allows them.",
         docs_url=None,
         redoc_url=None,
         openapi_url="/api/openapi.json",
@@ -101,6 +113,14 @@ def create_app(settings: Settings | None = None, *, container: AppContainer | No
     @app.get("/api/docs", include_in_schema=False)
     def documentation() -> Response:
         return FileResponse(WEB_ROOT / "docs.html", headers={"Cache-Control": "no-cache"})
+
+    @app.get(brokers.CALLBACK_PATH, include_in_schema=False)
+    def broker_return() -> Response:
+        """Where a broker sends the person back to. The page's script hands the answer over with their own session,
+        because the sign-in cookie is not sent when another site opens this address."""
+        return FileResponse(
+            WEB_ROOT / "callback.html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+        )
 
     @app.get("/sw.js", include_in_schema=False)
     def service_worker() -> Response:

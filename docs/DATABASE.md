@@ -21,6 +21,25 @@ Every change to a paper balance. The balance must equal the sum of its ledger.
 | `effective_at` | DATETIME | required |
 | `created_at` | DATETIME | required |
 
+## `account_snapshots`
+
+What an account was worth, once a day: the equity curve, and the start of the day for the loss limit.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | INTEGER | primary key |
+| `user_id` | VARCHAR(64) | refers to `users.id`, required |
+| `account_ref` | VARCHAR(64) | required |
+| `epoch` | INTEGER | required |
+| `day` | VARCHAR(10) | required |
+| `currency` | VARCHAR(8) | required |
+| `opening` | FLOAT | required |
+| `equity` | FLOAT | required |
+| `peak` | FLOAT | required |
+| `is_simulated` | BOOLEAN | required |
+| `created_at` | DATETIME | required |
+| `updated_at` | DATETIME | required |
+
 ## `agent_runs`
 
 | Column | Type | Notes |
@@ -97,6 +116,54 @@ Hash-chained, tamper-evident audit log.
 | `hash_version` | INTEGER | required |
 | `key_id` | VARCHAR(16) |  |
 | `signature` | VARCHAR(64) |  |
+| `created_at` | DATETIME | required |
+
+## `broker_accounts`
+
+An account at a broker. Whether it may trade is worked out each time and never stored here.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | VARCHAR(64) | primary key |
+| `user_id` | VARCHAR(64) | refers to `users.id`, required |
+| `broker` | VARCHAR(32) | required |
+| `environment` | VARCHAR(16) | required |
+| `label` | VARCHAR(80) | required |
+| `account_hint` | VARCHAR(24) | required |
+| `account_hash` | VARCHAR(64) | required |
+| `currency` | VARCHAR(8) | required |
+| `credentials_blob` | BLOB |  |
+| `credentials_id` | VARCHAR(32) | required |
+| `status` | VARCHAR(24) | required |
+| `status_detail` | TEXT | required |
+| `token_expires_at` | DATETIME |  |
+| `verified_at` | DATETIME |  |
+| `verified_by` | TEXT | required |
+| `profile_json` | JSON | required |
+| `balances_json` | JSON | required |
+| `holdings_json` | JSON | required |
+| `baseline_json` | JSON | required |
+| `reconciled` | BOOLEAN | required |
+| `differences_json` | JSON | required |
+| `last_synced_at` | DATETIME |  |
+| `created_at` | DATETIME | required |
+| `updated_at` | DATETIME | required |
+
+## `broker_fills`
+
+A trade the broker reported for one of our orders. The broker's trade number makes a repeat harmless.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | VARCHAR(64) | primary key |
+| `order_id` | VARCHAR(64) | refers to `order_intents.id`, required |
+| `account_id` | VARCHAR(64) | refers to `broker_accounts.id`, required |
+| `user_id` | VARCHAR(64) | refers to `users.id`, required |
+| `trade_id` | VARCHAR(80) | required |
+| `quantity` | VARCHAR(40) | required |
+| `price` | VARCHAR(40) | required |
+| `fee` | VARCHAR(40) |  |
+| `traded_at` | DATETIME |  |
 | `created_at` | DATETIME | required |
 
 ## `candles`
@@ -287,6 +354,39 @@ A user's own note, optionally about one paper order. Unlike the audit log it can
 | `note` | TEXT | required |
 | `created_at` | DATETIME | required |
 
+## `kill_switches`
+
+An emergency stop. It blocks new orders while ``cleared_at`` is empty, and the row stays afterwards.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | VARCHAR(64) | primary key |
+| `user_id` | VARCHAR(64) | refers to `users.id`, required |
+| `scope` | VARCHAR(16) | required |
+| `target` | VARCHAR(64) | required |
+| `reason` | VARCHAR(300) | required |
+| `set_at` | DATETIME | required |
+| `cleared_at` | DATETIME |  |
+
+## `live_authorizations`
+
+The owner's written permission to trade real money in one account, within bounds, for a limited time.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | VARCHAR(64) | primary key |
+| `user_id` | VARCHAR(64) | refers to `users.id`, required |
+| `account_id` | VARCHAR(64) | refers to `broker_accounts.id`, required |
+| `bounds_json` | JSON | required |
+| `method` | VARCHAR(32) | required |
+| `app_version` | VARCHAR(32) | required |
+| `process_id` | VARCHAR(64) | required |
+| `credentials_id` | VARCHAR(32) | required |
+| `granted_at` | DATETIME | required |
+| `expires_at` | DATETIME | required |
+| `ended_at` | DATETIME |  |
+| `end_reason` | VARCHAR(120) |  |
+
 ## `monitor_rules`
 
 | Column | Type | Notes |
@@ -339,6 +439,71 @@ News or a scheduled economic event, with who supplied it and whether it was veri
 | `is_read` | BOOLEAN | required |
 | `created_at` | DATETIME | required |
 
+## `order_events`
+
+One step in the life of a broker order. Rows are added and never changed.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | INTEGER | primary key |
+| `order_id` | VARCHAR(64) | refers to `order_intents.id`, required |
+| `user_id` | VARCHAR(64) | refers to `users.id`, required |
+| `kind` | VARCHAR(32) | required |
+| `source` | VARCHAR(16) | required |
+| `from_state` | VARCHAR(24) |  |
+| `to_state` | VARCHAR(24) |  |
+| `detail_json` | JSON | required |
+| `created_at` | DATETIME | required |
+
+## `order_intents`
+
+An order for a broker, stored before anything is sent, with every check it went through.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | VARCHAR(64) | primary key |
+| `user_id` | VARCHAR(64) | refers to `users.id`, required |
+| `account_id` | VARCHAR(64) | refers to `broker_accounts.id`, required |
+| `broker` | VARCHAR(32) | required |
+| `mode` | VARCHAR(24) | required |
+| `idempotency_key` | VARCHAR(128) | required |
+| `request_hash` | VARCHAR(64) | required |
+| `client_ref` | VARCHAR(32) | unique, required |
+| `origin` | VARCHAR(16) | required |
+| `strategy_tag` | VARCHAR(64) |  |
+| `instrument` | VARCHAR(32) | required |
+| `side` | VARCHAR(8) | required |
+| `order_type` | VARCHAR(16) | required |
+| `product` | VARCHAR(16) | required |
+| `time_in_force` | VARCHAR(8) | required |
+| `quantity` | VARCHAR(40) | required |
+| `limit_price` | VARCHAR(40) |  |
+| `trigger_price` | VARCHAR(40) |  |
+| `stop_loss` | VARCHAR(40) |  |
+| `take_profit` | VARCHAR(40) |  |
+| `reduces` | BOOLEAN | required |
+| `state` | VARCHAR(24) | required |
+| `state_reason` | TEXT | required |
+| `request_json` | JSON | required |
+| `checks_json` | JSON | required |
+| `preview_json` | JSON | required |
+| `order_value` | VARCHAR(40) |  |
+| `account_value` | VARCHAR(40) |  |
+| `authorization_id` | VARCHAR(64) |  |
+| `limits_version` | INTEGER | required |
+| `confirm_by` | DATETIME |  |
+| `confirmed_at` | DATETIME |  |
+| `sent_at` | DATETIME |  |
+| `broker_order_id` | VARCHAR(80) |  |
+| `exchange_order_id` | VARCHAR(80) |  |
+| `filled_quantity` | VARCHAR(40) | required |
+| `average_price` | VARCHAR(40) |  |
+| `checks_made` | INTEGER | required |
+| `next_check_at` | DATETIME |  |
+| `created_at` | DATETIME | required |
+| `updated_at` | DATETIME | required |
+| `ended_at` | DATETIME |  |
+
 ## `paper_fills`
 
 One execution. An order has an opening fill and one or more closing fills.
@@ -362,6 +527,20 @@ One execution. An order has an opening fill and one or more closing fills.
 | `quote_time` | DATETIME |  |
 | `created_at` | DATETIME | required |
 
+## `risk_limit_versions`
+
+Every version of a person's own risk limits. A change adds a row.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | INTEGER | primary key |
+| `user_id` | VARCHAR(64) | refers to `users.id`, required |
+| `version` | INTEGER | required |
+| `limits_json` | JSON | required |
+| `loosened_json` | JSON | required |
+| `reason` | VARCHAR(300) | required |
+| `created_at` | DATETIME | required |
+
 ## `risk_settings`
 
 Per-user limits. The risk authority only honours values stricter than the platform policy.
@@ -383,6 +562,18 @@ Per-user limits. The risk authority only honours values stricter than the platfo
 | `sha256` | VARCHAR(64) | required |
 | `size_bytes` | INTEGER | required |
 | `encrypted` | BOOLEAN | required |
+| `created_at` | DATETIME | required |
+
+## `second_factors`
+
+A person's code generator for the second step. The secret is encrypted.
+
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | VARCHAR(64) | primary key, refers to `users.id` |
+| `secret_blob` | BLOB | required |
+| `confirmed_at` | DATETIME |  |
+| `last_step` | BIGINT | required |
 | `created_at` | DATETIME | required |
 
 ## `strategy_versions`

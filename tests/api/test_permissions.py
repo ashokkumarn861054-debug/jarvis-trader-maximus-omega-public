@@ -67,6 +67,8 @@ def test_every_protected_route_refuses_a_caller_without_credentials(server: Serv
             address = address.replace("{" + name + "}", "x")
         for extra in ("agent_id", "run_id", "session_id", "analysis_id", "instrument", "event_id", "screenshot_id"):
             address = address.replace("{" + extra + "}", "x")
+        for broker in ("account_id", "stop_id"):
+            address = address.replace("{" + broker + "}", "x")
         assert "{" not in address, address
         answer = server.client.request(method, address, json={})
         assert answer.status_code == 401, (method, path, answer.status_code)

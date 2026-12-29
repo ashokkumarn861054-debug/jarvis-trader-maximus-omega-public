@@ -1,4 +1,5 @@
 // Drives the workstation in Chromium. Prints one JSON line per step; the Python test reads them.
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const { chromium } = require("playwright");
 const [, , base, shots] = process.argv;
@@ -30,7 +31,7 @@ const go = async (hash) => {
   await settled();
 };
 const card = (title) => page.locator("section.card", { has: page.locator("h2", { hasText: title }) }).first();
-const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade", "portfolio", "risk", "lab", "agents", "assistant", "news", "screenshot", "alerts", "system", "settings"];
+const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade", "brokers", "portfolio", "risk", "lab", "agents", "assistant", "news", "screenshot", "alerts", "system", "settings"];
 
 (async () => {
   const browser = await chromium.launch();
@@ -78,7 +79,7 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
 
   await step("an order without a stop is refused with a reason", async () => {
     await go("#/markets/RELIANCE.NS");
-    const form = card("Paper order");
+    const form = card("New order");
     await form.getByLabel("Quantity").fill("900");
     await form.getByRole("button", { name: "Check risk and cost" }).click();
     await form.locator(".notice.bad li").first().waitFor();
@@ -86,7 +87,7 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
   });
 
   await step("a checked order is placed once, shown, and closed", async () => {
-    const form = card("Paper order");
+    const form = card("New order");
     await form.getByLabel("Quantity").fill("10");
     await form.getByLabel("Stop loss").fill("970");
     await form.getByRole("button", { name: "Check risk and cost" }).click();
@@ -108,8 +109,13 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await page.getByRole("button", { name: "Emergency stop" }).click();
     await page.locator("dialog").getByRole("button", { name: "Stop now" }).click();
     await page.locator(".notice.bad", { hasText: "Emergency stop is on" }).waitFor();
-    await page.getByRole("button", { name: "Emergency stop" }).click();
-    await page.locator("dialog").getByRole("button", { name: "Turn off" }).click();
+    // Stopping took one click. Going on again asks who is there.
+    await page.getByRole("button", { name: "Emergency stop is on" }).click();
+    await page.locator("dialog").getByLabel("Your password").fill("not the password");
+    await page.locator("dialog").getByRole("button", { name: "Turn the stop off" }).click();
+    await page.locator("dialog .notice.bad").waitFor();
+    await page.locator("dialog").getByLabel("Your password").fill(PASSWORD);
+    await page.locator("dialog").getByRole("button", { name: "Turn the stop off" }).click();
     await page.locator(".notice.bad", { hasText: "Emergency stop is on" }).waitFor({ state: "detached" });
   });
 
@@ -249,7 +255,7 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
 
   await step("the size of an order can follow the risk", async () => {
     await go("#/markets/RELIANCE.NS");
-    const form = card("Paper order");
+    const form = card("New order");
     await form.getByLabel("Stop loss").fill("950");
     await form.getByRole("button", { name: "Size it by risk" }).click();
     await page.waitForFunction(() => Number([...document.querySelectorAll("form.ticket input[type=number]")][0].value) > 0);
@@ -392,6 +398,164 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     check(!/\bbuy\b|\bsell\b/i.test(shown.replace("no buy or sell view", "")), `a direction was given: ${shown.slice(0, 300)}`);
     await page.getByRole("button", { name: "Draw what was found" }).click();
     await page.locator("img[alt^='The chart']").waitFor();
+  });
+
+  // A real account at a pretend broker --------------------------------------------------------------------------
+  let secret = null;
+  const box = () => page.locator("dialog[open]").last();
+  /** What an authenticator app shows. The server's clock moves on for each code, because a code works once. */
+  const code = async () => {
+    const { unix } = await (await page.request.get(`${base}/test/clock`)).json();
+    const counter = Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(unix / 30)));
+    const digest = crypto.createHmac("sha1", secret).update(counter).digest();
+    return String((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1e6).padStart(6, "0");
+  };
+  const prove = async () => {
+    await box().getByLabel("Your password").fill(PASSWORD);
+    await box().getByLabel("Code from your authenticator app").fill(await code());
+  };
+  const sent = async () => (await (await page.request.get(`${base}/test/broker`)).json()).sent;
+
+  await step("an authenticator app is set up from the picture's key", async () => {
+    await go("#/settings");
+    const second = card("Authenticator app");
+    await second.getByRole("button", { name: "Set it up" }).click();
+    await box().getByLabel("Your password").fill(PASSWORD);
+    await box().getByRole("button", { name: "Continue" }).click();
+    await box().locator("svg.squares").waitFor();
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    const bits = [...(await box().locator("code").innerText()).replace(/\s/g, "")].map((c) => letters.indexOf(c).toString(2).padStart(5, "0")).join("");
+    secret = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+    await box().getByLabel("The code it shows now").fill("000000");
+    await box().getByRole("button", { name: "Finish" }).click();
+    await box().locator(".notice.bad").waitFor();
+    await box().getByLabel("The code it shows now").fill(await code());
+    await box().getByRole("button", { name: "Finish" }).click();
+    await second.getByText("In use", { exact: true }).waitFor();
+  });
+
+  await step("a real account is connected through the broker's own page and starts read-only", async () => {
+    // The broker's sign-in page is played by the test. It sends the person back like the real one.
+    await page.route("https://api.upstox.com/**", (route) => {
+      const state = new URL(route.request().url()).searchParams.get("state");
+      return route.fulfill({ status: 302, headers: { location: `${base}/brokers/callback?code=one-time-code&state=${encodeURIComponent(state)}` } });
+    });
+    await go("#/brokers");
+    await page.getByRole("button", { name: "Connect an account" }).first().click();
+    await box().getByRole("button", { name: "Real account" }).click();
+    await box().getByLabel("API key").fill("app-key");
+    await box().getByLabel("API secret").fill("secret-for-tests-only");
+    await box().getByLabel("Your name for it").fill("Family account");
+    await prove();
+    await box().getByRole("button", { name: "Connect" }).click();
+    await box().getByRole("button", { name: "Go there" }).click();
+    await page.getByRole("heading", { name: "Signed in to Upstox" }).waitFor();
+    check(!page.url().includes("one-time-code"), "the one-time code stays in the address bar");
+    await page.getByRole("link", { name: "Open the account" }).click();
+    await page.locator(".banner.live_read_only", { hasText: "REAL ACCOUNT, READ ONLY" }).waitFor();
+    check(/real\s+read only/i.test(await page.locator(".top .mode").innerText()), "the frame does not say that a real account is connected");
+    await go("#/markets/RELIANCE.NS");
+    const choice = card("New order").getByLabel("Account");
+    await choice.waitFor();
+    check(await choice.inputValue() === "", "a new order does not start on the paper account");
+    check(await choice.locator("option", { hasText: "read only" }).evaluate((option) => option.disabled), "a read-only account can be chosen for an order");
+  });
+
+  await step("real orders open only with limits, a typed sentence, and proof", async () => {
+    await go("#/brokers");
+    await page.locator("a.account").click();
+    await page.getByRole("button", { name: "Allow real orders…" }).click();
+    await box().getByLabel("Largest order").fill("20000");
+    await box().getByLabel("In total").fill("50000");
+    await box().getByLabel("Only these instruments").fill("reliance.ns");
+    await box().getByLabel("to show that you mean it").fill("yes");
+    await prove();
+    await box().getByRole("button", { name: "Allow real orders" }).click();
+    await box().locator(".notice.bad", { hasText: "exactly" }).waitFor();
+    await box().getByLabel("to show that you mean it").fill("TRADE REAL MONEY");
+    await prove();
+    await box().getByRole("button", { name: "Allow real orders" }).click();
+    await page.locator(".banner.live_trading", { hasText: "REAL MONEY, ORDERS ON" }).waitFor();
+    await page.locator(".top .mode.bad").waitFor();
+    await page.screenshot({ path: `${shots}/broker-account.png`, fullPage: true });
+  });
+
+  await step("a real order shows everything, waits for the person, and leaves once", async () => {
+    await go("#/markets/RELIANCE.NS");
+    const form = card("New order");
+    await form.getByLabel("Account").selectOption({ index: 1 });
+    await form.getByLabel("Quantity").fill("10");
+    await form.getByLabel("Stop loss").fill("980");
+    await form.getByRole("button", { name: "Check risk and cost" }).click();
+    await page.locator("dialog.order").waitFor();
+    const text = await box().innerText();
+    for (const part of ["REAL MONEY, ORDERS ON", "Buy 10 RELIANCE.NS", "Upstox", "Family account", "₹10,051.00", "980.00", "Charges", "Loss at the stop", "The stop-loss is not sent with this order"]) check(text.includes(part), `the sheet does not show “${part}”: ${text}`);
+    const send = box().getByRole("button", { name: "Send this real order to Upstox" });
+    check(await send.isDisabled(), "the order can be sent before the person said that they looked");
+    check(await sent() === 0, "checking an order sent something");
+    await box().getByLabel("I have checked this order").check();
+    await send.dblclick();
+    await box().locator(".chip", { hasText: "Filled" }).waitFor();
+    check(await sent() === 1, "the order did not leave exactly once");
+    await page.screenshot({ path: `${shots}/broker-order.png` });
+  });
+
+  await step("the missing stop is placed as a second order, and can be cancelled", async () => {
+    await page.request.get(`${base}/test/broker?policy=open`);
+    await box().getByRole("button", { name: "Place the stop-loss" }).click();
+    await box().getByText("Sell 10 RELIANCE.NS").waitFor();
+    check((await box().innerText()).includes("Makes a position smaller"), "the stop is not described as closing");
+    await box().getByLabel("I have checked this order").check();
+    await box().getByRole("button", { name: "Send this real order to Upstox" }).click();
+    await box().locator(".chip", { hasText: "Open" }).waitFor();
+    await box().getByRole("button", { name: "Cancel this order" }).click();
+    await box().locator(".chip", { hasText: "Cancelled" }).waitFor();
+    await box().getByRole("button", { name: "Close", exact: true }).click();
+  });
+
+  await step("a refused order says why, with every check", async () => {
+    const form = card("New order");
+    await form.getByLabel("Quantity").fill("19");
+    await form.getByLabel("Stop loss").fill("980");
+    const before = await sent();
+    await form.getByRole("button", { name: "Check risk and cost" }).click();
+    await form.locator(".notice.bad", { hasText: "above the" }).waitFor();
+    await form.getByRole("button", { name: "See every check" }).click();
+    await box().getByText(/\d+ of \d+ checks failed/).waitFor();
+    await box().getByRole("button", { name: "Close", exact: true }).click();
+    check(await sent() === before, "a refused order left");
+  });
+
+  await step("the emergency stop covers the real account, and the permission can be ended", async () => {
+    await page.getByRole("button", { name: "Emergency stop" }).click();
+    await box().getByRole("button", { name: "Stop now" }).click();
+    await go("#/brokers");
+    await page.locator("a.account .chip", { hasText: "Stop is on" }).waitFor();
+    await page.screenshot({ path: `${shots}/brokers-stopped.png`, fullPage: true });
+    await card("Emergency stops").getByRole("button", { name: "Turn off" }).click();
+    await prove();
+    await box().getByRole("button", { name: "Turn the stop off" }).click();
+    await card("Emergency stops").getByText("No stop is on").waitFor();
+    await page.locator("a.account").click();
+    await page.getByRole("button", { name: "End it now" }).click();
+    await page.locator(".banner.live_read_only").waitFor();
+    await page.locator(".top .mode.warn").waitFor();
+  });
+
+  await step("a looser risk limit asks for proof and keeps its history", async () => {
+    await go("#/risk");
+    const limits = card("Your limits");
+    await limits.getByLabel("Open positions").fill("3");
+    await limits.getByRole("button", { name: "Save limits" }).click();
+    const kept = card("Earlier versions");
+    await kept.locator("tbody tr", { hasText: "Open positions 3" }).waitFor();
+    await settled();
+    await limits.getByLabel("Open positions").fill("6");
+    await limits.getByRole("button", { name: "Save limits" }).click();
+    await prove();
+    await box().getByRole("button", { name: "Save the limits" }).click();
+    await kept.locator("tbody tr .chip.warn", { hasText: "Open positions" }).waitFor();
   });
 
   await step("no page scrolls sideways on a phone, and the menu opens", async () => {

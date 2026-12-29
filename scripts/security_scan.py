@@ -24,6 +24,8 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Google API key", re.compile(r"AIza[0-9A-Za-z_\-]{35}")),
     ("GitHub token", re.compile(r"(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})")),
     ("AWS access key", re.compile(r"AKIA[0-9A-Z]{16}")),
+    ("Alpaca key", re.compile(r"\b(?:PK|AK)(?=[A-Z0-9]*[0-9])[A-Z0-9]{18}\b")),
+    ("Broker or sign-in token", re.compile(r"eyJ[\w\-]{20,}\.eyJ[\w\-]{20,}\.[\w\-]{20,}")),
     ("Private key", re.compile(r"-----BEGIN (RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----")),
 )
 

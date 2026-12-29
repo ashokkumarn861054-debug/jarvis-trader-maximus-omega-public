@@ -10,6 +10,8 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
+
 from core.configuration.settings import Settings
 from core.exceptions import ConfigurationError, RateLimitExceededError
 from core.observability import METRICS, get_logger
@@ -21,7 +23,8 @@ from services.agents.platform import AgentPlatform
 from services.agents.runner import AgentRunner
 from services.agents.supervisor import Supervisor
 from services.ai_gateway.gateway import AIGateway
-from services.execution.live_boundary import LiveExecutionBoundary
+from services.execution.gateway.assembly import assemble
+from services.execution.gateway.switches import KillSwitches
 from services.execution.paper import PaperTradingEngine
 from services.jobs.catalog import build_jobs
 from services.jobs.leases import JobLeases, process_name
@@ -42,6 +45,9 @@ from services.vision.screenshots import ScreenshotService
 
 log = get_logger(__name__)
 
+#: How often the worker looks at broker accounts with an open order. Quiet ones are looked at every few minutes.
+BROKER_SYNC_SECONDS = 15.0
+
 
 class AppContainer:
     """Every service of one running application. Tests build it with their own market data."""
@@ -52,6 +58,7 @@ class AppContainer:
         *,
         market_data: MarketDataService | Callable[[DatabaseManager], MarketDataService] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        broker_client: httpx.Client | None = None,
     ) -> None:
         self.settings = settings
         self.clock = clock
@@ -64,6 +71,7 @@ class AppContainer:
             self.market_data = market_data if isinstance(market_data, MarketDataService) else market_data(self.db)
         policy = RiskPolicy.from_json(settings.risk_policy_json) if settings.risk_policy_json.strip() else RiskPolicy()
         self.risk_authority = IndependentRiskAuthority(policy, jurisdiction=settings.jurisdiction)
+        self.switches = KillSwitches(self.db, clock)
         self.paper = PaperTradingEngine(
             self.db,
             self.market_data,
@@ -71,7 +79,12 @@ class AppContainer:
             currency=settings.paper_account_currency,
             starting_balance=settings.paper_starting_balance,
             clock=clock,
+            stopped=self.switches.covers,
         )
+        self.brokers = assemble(
+            self.db, settings, clock, self.market_data, self.risk_authority, self.switches, self.paper.user_limits,
+            client=broker_client,
+        )  # fmt: skip
         self.accounts = AccountService(self.db, settings, clock=clock)
         self.risk_dashboard = RiskDashboard(self.market_data, self.paper)
         self.monitoring = MonitoringService(self.db, self.market_data, clock=clock)
@@ -84,7 +97,6 @@ class AppContainer:
         self.lab = StrategyLab(self.db, self.market_data, clock=clock)
         self.price_files = PriceFiles(self.db, self.market_data, clock)
         self.price_stream = PriceStream(self.market_data)
-        self.live_boundary = LiveExecutionBoundary(settings)
         self.leases = JobLeases(self.db, process_name(), clock)
         self.forecasts = ForecastBook(self.db, self.market_data, clock)
         self.worker = BackgroundWorker(
@@ -97,7 +109,10 @@ class AppContainer:
                 storage_dir=settings.storage_dir,
                 retention_days=settings.data_retention_days,
                 interval_seconds=settings.worker_interval_seconds,
-                extra=(Job("forecast_scores", 3_600.0, 900.0, self._score_forecasts),),
+                extra=(
+                    Job("broker_accounts", BROKER_SYNC_SECONDS, 120.0, self.sync_brokers),
+                    Job("forecast_scores", 3_600.0, 900.0, self._score_forecasts),
+                ),
             ),
         )
         self._audit_lock = threading.Lock()
@@ -108,7 +123,7 @@ class AppContainer:
         self.agent_platform = AgentPlatform(
             settings=settings, db=self.db, market_data=self.market_data, paper=self.paper, lab=self.lab,
             monitoring=self.monitoring, notifications=self.notifications, accounts=self.accounts, leases=self.leases,
-            live_boundary=self.live_boundary, forecasts=self.forecasts, health=self.health,
+            brokers=self.brokers.overview, forecasts=self.forecasts, health=self.health,
             last_audit=lambda: self.last_audit, ai_status=self.ai.status, clock=clock, news=self.news,
         )  # fmt: skip
         self.agent_runner = AgentRunner()
@@ -117,6 +132,20 @@ class AppContainer:
     def _score_forecasts(self) -> str:
         found = self.forecasts.score_due()
         return f"{found['scored']} forecasts scored, {found['waiting']} waiting"
+
+    def sync_brokers(self) -> str:
+        """Compare every connected broker account that is due with the broker, and apply the emergency stops."""
+        looked = changed = differing = failed = 0
+        for account in self.brokers.accounts.connected():
+            if not self.brokers.sync.is_due(account):
+                continue
+            report = self.brokers.sync.sync(account)
+            looked += 1
+            changed += report.orders_changed
+            differing += bool(report.differences)
+            failed += not report.ok
+            self.brokers.gateway.enforce_stops(account)
+        return f"{looked} accounts compared, {changed} orders changed, {differing} with differences, {failed} failed"
 
     # Life cycle -----------------------------------------------------------------------------------------
 
@@ -143,6 +172,7 @@ class AppContainer:
     def stop(self) -> None:
         self.worker.stop()
         self.agent_runner.close()
+        self.brokers.accounts.close()
         self.ai.close()
         self.market_data.close()
         self.db.dispose()
@@ -203,7 +233,7 @@ class AppContainer:
             "app": self.settings.app_name,
             "version": self.settings.version,
             "env": self.settings.env,
-            "live_trading_enabled": False,
+            "live_trading_enabled": self.settings.live_trading_enabled,
             "database": database,
             "audit_chain_valid": audit.valid if audit is not None else None,
             "audit_checked_at": audit.verified_at.isoformat() if audit is not None else None,

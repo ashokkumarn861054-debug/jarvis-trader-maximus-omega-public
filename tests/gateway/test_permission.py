@@ -21,7 +21,7 @@ from core.exceptions import (
 from infrastructure.database.models import BrokerAccountRecord
 from services.brokers.accounts import MAX_ACCOUNTS
 from services.brokers.permits import PermitOffice
-from services.execution.gateway.authorizations import LiveBounds
+from services.execution.gateway.authorizations import PROOF, LiveBounds
 from tests.support.broker import KEY, RELIANCE, SECRET, TOKEN, make_broker_desk
 from tests.support.database import add_user
 from tests.support.trading import USER
@@ -64,7 +64,7 @@ def test_the_permission_makes_the_account_a_trading_account_and_says_what_it_cov
 def test_the_sentence_has_to_be_typed_exactly(phrase):
     desk = make_broker_desk(authorize=False)
     with pytest.raises(InvalidRequestError, match="Type TRADE REAL MONEY exactly"):
-        desk.trading.authorizations.grant(USER, desk.account_id, BOUNDS, phrase, "password")
+        desk.trading.authorizations.grant(USER, desk.account_id, BOUNDS, phrase, PROOF)
     assert mode(desk) is AccountMode.LIVE_READ_ONLY
 
 
@@ -211,7 +211,7 @@ def test_a_sandbox_token_that_opens_a_real_account_is_refused():
     desk = make_broker_desk(connect=False)
     with pytest.raises(BrokerRejectedError, match="opens a real Upstox account"):
         desk.trading.accounts.connect(USER, "upstox", Environment.PRACTICE, {"access_token": TOKEN})
-    assert desk.trading.accounts.listed(USER) == []
+    assert desk.trading.overview.accounts(USER) == []
 
 
 @pytest.mark.parametrize(
@@ -247,7 +247,7 @@ def test_an_account_with_an_open_order_cannot_be_disconnected_and_a_free_one_for
         desk.trading.accounts.disconnect(USER, desk.account_id)
     desk.gateway.cancel(USER, open_order["id"])
     desk.trading.accounts.disconnect(USER, desk.account_id)
-    assert desk.trading.accounts.listed(USER) == []
+    assert desk.trading.overview.accounts(USER) == []
     with desk.desk.db.read_session() as db:
         row = db.get_one(BrokerAccountRecord, desk.account_id)
         assert row.credentials_blob is None and row.holdings_json == [] and row.balances_json == {}

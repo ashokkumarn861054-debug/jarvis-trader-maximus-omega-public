@@ -3,8 +3,8 @@
 const CACHE = "apex-quantum-5.0.0";
 const SHELL = [
   "/", "/web/css/tokens.css", "/web/css/app.css", "/web/js/theme.js", "/web/js/api.js",
-  "/web/js/app.js", "/web/js/charts.js", "/web/js/frame.js", "/web/js/icons.js", "/web/js/orb.js",
-  "/web/js/palette.js", "/web/js/ui.js", "/web/assets/icon.svg", "/web/assets/fonts/geist-latin-wght-normal.woff2", "/web/assets/fonts/saira-latin-wght-normal.woff2",
+  "/web/js/app.js", "/web/js/brokerage.js", "/web/js/charts.js", "/web/js/frame.js", "/web/js/icons.js", "/web/js/orb.js",
+  "/web/js/palette.js", "/web/js/proof.js", "/web/js/ui.js", "/web/assets/icon.svg", "/web/assets/fonts/geist-latin-wght-normal.woff2", "/web/assets/fonts/saira-latin-wght-normal.woff2",
   "/web/manifest.webmanifest"
 ];
 

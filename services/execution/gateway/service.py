@@ -128,7 +128,11 @@ class OrderGateway:
                 .order_by(BrokerFillRecord.created_at, BrokerFillRecord.id)
             ).scalars()
             account = db.get(BrokerAccountRecord, order.account_id)
-            return full_view(order, account, self._sync.events_of(db, order_id), list(fills))
+            view = full_view(order, account, self._sync.events_of(db, order_id), list(fills))
+            if order.state == OrderState.DRAFT.value and order.confirm_by is not None:
+                # Counted here, because the clock of the person's own device may be minutes off.
+                view["seconds_left"] = max(0, int((order.confirm_by - self._clock()).total_seconds()))
+            return view
 
     # Preparing ------------------------------------------------------------------------------------------
 

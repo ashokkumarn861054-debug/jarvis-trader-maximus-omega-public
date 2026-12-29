@@ -57,7 +57,16 @@ class PreviousClose:
 class AccountBook:
     """The only place that changes a paper balance."""
 
-    def __init__(self, *, currency: str, starting_balance: float, zone: ZoneInfo, clock: Callable[[], datetime]):
+    def __init__(
+        self,
+        *,
+        currency: str,
+        starting_balance: float,
+        zone: ZoneInfo,
+        clock: Callable[[], datetime],
+        stopped: Callable[[Session, str, str | None], bool] = lambda db, user_id, strategy: False,
+    ) -> None:
+        self._stopped = stopped
         self._currency = currency
         self._starting_balance = starting_balance
         self._zone = zone
@@ -252,6 +261,7 @@ class AccountBook:
         venue_connected: bool = True,
         exclude: str | None = None,
         shocks: Mapping[str, float] | None = None,
+        strategy: str | None = None,
     ) -> AccountState:
         """The account as the risk authority sees it, valued inside the current transaction."""
         now = self._clock()
@@ -302,7 +312,7 @@ class AccountBook:
             equity=equity,
             peak_equity=account.peak_equity,
             day_start_equity=day_start if day_start is not None else float("nan"),
-            emergency_stop=account.emergency_stop,
+            emergency_stop=account.emergency_stop or self._stopped(db, account.user_id, strategy),
             reconciled=not self.discrepancies(db, account),
             venue_connected=venue_connected,
             positions=tuple(positions),

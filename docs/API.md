@@ -25,7 +25,7 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | GET | `/providers` | read | Every outside service, with its real state. "Connected" means a call worked within the last hour. |
 | GET | `/providers/diagnostics` | read | Price sources and the paper broker in one list, each with its state. |
 | POST | `/providers/test` | analyze | Make one real call to every configured price source and report what happened. |
-| GET | `/live/readiness` | read | Which conditions for real-money trading are met. This build never enables it, whatever they say. |
+| GET | `/live/readiness` | read | Which conditions for a real-money order are met. The answer opens nothing: every order is checked again. |
 | GET | `/audit/verify` | read | Recompute the audit chain. The answer is reused for 30 seconds. |
 | GET | `/audit/logs` | read | Your own events only. |
 | GET | `/admin/audit` | admin | Everyone's events, for administrators. |
@@ -41,6 +41,10 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | POST | `/auth/logout` | read | Forget this browser. With ``everywhere``, end every session of the account. |
 | GET | `/auth/me` | read | Who is calling, and what they may do. |
 | PUT | `/auth/password` | manage | Change the password and end every other session. |
+| GET | `/auth/second-step` | manage | Whether an authenticator app is set up. Real-money trading needs one. |
+| POST | `/auth/second-step` | manage | Begin to set up an authenticator app. The answer holds the key once, as text and as squares for a picture. |
+| POST | `/auth/second-step/confirm` | manage | Finish the setup with the first code from the app. |
+| POST | `/auth/second-step/remove` | manage | Stop using the authenticator app. Any permission for real money ends with it. |
 | DELETE | `/auth/account` | manage | Delete the account with all its data and stored images. This cannot be undone. |
 | GET | `/permissions` | read | Every permission, the roles that hold it, and what your API keys may ask for. |
 | GET | `/keys` | manage | Your API keys. The secret itself is never shown again. |
@@ -108,8 +112,40 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 |---|---|---|---|
 | GET | `/risk/policy` | read | The server's limits, your own, and the ones in force. Yours can only make them stricter. |
 | PUT | `/risk/limits` | manage | Replace your own limits. An API key cannot do this, so a leaked key cannot loosen them. |
+| GET | `/risk/limits/history` | read | Every version of your limits, newest first, with what was made looser and why. |
 | GET | `/risk/dashboard` | read | Exposure, possible losses, concentration, correlation, stress scenarios, and time to exit. |
 | POST | `/research/stress-test` | analyze | What sudden moves would do to one position, in the instrument's own currency. |
+
+## Brokers
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/brokers` | read | Every broker that was looked at, what its interface can do, and what this application can do with it. |
+| GET | `/brokers/accounts` | broker | Your broker accounts, each with its mode, its permission, and what stands in the way of orders. |
+| POST | `/brokers/accounts` | broker | Connect an account. Real accounts start read-only, and need your password, and a code if you use one. |
+| GET | `/brokers/accounts/{account_id}` | broker | One account with its holdings, its value day by day, and its latest orders. |
+| DELETE | `/brokers/accounts/{account_id}` | broker | Forget an account's keys. Its order history stays, and nothing changes at the broker. |
+| POST | `/brokers/accounts/{account_id}/sign-in` | broker | The address of the broker's own sign-in page. This application never sees that password. |
+| POST | `/brokers/sign-in` | broker | Finish a sign-in with what the broker added to the address of the return page. |
+| POST | `/brokers/accounts/{account_id}/sync` | broker | Compare holdings and orders with the broker's record now. |
+| POST | `/brokers/accounts/{account_id}/accept` | broker | Take the broker's record as the right one, after looking at the differences. |
+| POST | `/brokers/accounts/{account_id}/permission` | broker | Allow real-money orders in one account, for a few hours, up to amounts and instruments you name. |
+| DELETE | `/brokers/accounts/{account_id}/permission` | broker | End the permission now. Orders that were already sent stay at the broker until you cancel them. |
+
+## Broker orders
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/broker-orders` | broker | Your orders at brokers, newest first, drafts and refused ones included. |
+| POST | `/broker-orders` | broker | Check an order and show exactly what would be sent. Nothing leaves this computer. |
+| GET | `/broker-orders/{order_id}` | broker | One order with every check, every step it took, and its fills. |
+| POST | `/broker-orders/{order_id}/confirm` | broker | Send the order that was shown. Every check runs again first, and it is never sent twice. |
+| POST | `/broker-orders/{order_id}/cancel` | broker | Withdraw a draft, or ask the broker to cancel an order that is waiting there. |
+| POST | `/broker-orders/{order_id}/change` | broker | Change the price or the quantity of an order that is waiting, in the same two steps. |
+| POST | `/broker-orders/{order_id}/resolve` | broker | Say what you saw at the broker, when a sandbox cannot answer whether it has the order. |
+| GET | `/emergency-stops` | read | Every emergency stop that is on for you. |
+| POST | `/emergency-stops` | broker | Block new orders at once, then cancel the ones that would add risk. Positions stay as they are. |
+| POST | `/emergency-stops/{stop_id}/clear` | broker | Turn a stop off. This needs your password, and a code if you use one. |
 
 ## Alerts
 

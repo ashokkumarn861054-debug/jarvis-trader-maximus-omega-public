@@ -20,8 +20,13 @@ from sqlalchemy.orm import Session
 from core.configuration.settings import Settings
 from core.contracts.broker import AccountMode, Environment
 from core.contracts.schemas import OrderSide
-from core.exceptions import InvalidRequestError, LiveTradingDisabledError, NotFoundError
-from infrastructure.database.models import BrokerAccountRecord, LiveAuthorizationRecord, OrderIntentRecord
+from core.exceptions import InvalidRequestError, LiveTradingDisabledError, NotFoundError, StepUpRequiredError
+from infrastructure.database.models import (
+    BrokerAccountRecord,
+    LiveAuthorizationRecord,
+    OrderIntentRecord,
+    SecondFactorRecord,
+)
 from infrastructure.database.session import DatabaseManager
 from services.brokers.accounts import CONNECTED, BrokerAccounts
 from services.execution.gateway.states import OrderState
@@ -29,6 +34,8 @@ from services.execution.gateway.switches import KillSwitches
 from services.markets.instruments import get_instrument
 
 PHRASE = "TRADE REAL MONEY"
+#: How the owner has to prove who they are. A password alone can be guessed or stolen, so it is not enough here.
+PROOF = "password_and_code"
 MAX_HOURS = 12.0
 MAX_ORDERS = 50
 MAX_SYMBOLS = 20
@@ -226,9 +233,16 @@ class LiveAuthorizations:
             tuple(s for s in ("BUY", "SELL") if s in bounds.sides), bounds.hours,
         )  # fmt: skip
 
+    @staticmethod
+    def has_second_factor(db: Session, user_id: str) -> bool:
+        row = db.get(SecondFactorRecord, user_id)
+        return row is not None and row.confirmed_at is not None
+
     def obstacles(self, db: Session, user_id: str, account: BrokerAccountRecord) -> list[str]:
         """What has to change before a permission can be given."""
         found = []
+        if not self.has_second_factor(db, user_id):
+            found.append("Set up an authenticator app in Settings first. Real money needs the second step.")
         if not self._settings.live_trading_enabled:
             found.append(
                 "Real-money trading is off on this server. Its operator can allow it with APEX_LIVE_TRADING_ENABLED "
@@ -248,9 +262,11 @@ class LiveAuthorizations:
     def grant(
         self, user_id: str, account_id: str, bounds: LiveBounds, phrase: str, method: str
     ) -> LiveAuthorizationRecord:
-        """Record the owner's permission. The caller has already asked for the password, and a code if there is one."""
+        """Record the owner's permission. The caller has already asked for the password and the code."""
         if phrase.strip() != PHRASE:
             raise InvalidRequestError(f"Type {PHRASE} exactly, to show that you mean it.")
+        if method != PROOF:
+            raise StepUpRequiredError("Real money needs your password and a current code from your authenticator app.")
         checked = self._checked(bounds)
         now = self._clock()
         with self._db.session() as db:

@@ -441,14 +441,14 @@ def trading_permission_review(ctx: AgentContext, params: AgentParams) -> AgentOu
     user, keys, live = ctx.system("user"), ctx.system("keys"), ctx.system("live")
     trading = [k for k in keys if not k["revoked"] and "demo" in k["scopes"].split(",")]
     agents = any(set(spec.permissions) - _READ_OR_PREVIEW for spec in AGENTS.values())
-    locked = not live["live_trading_enabled"] and not live["ready"]
+    locked = not live["ready"]
     concerns = []
     if any(k["expires_at"] is None for k in trading):
         concerns.append("An API key that can trade never expires.")
     if agents:
         concerns.append("An agent has a permission it should not have.")
     if not locked:
-        concerns.append("The real-money lock is open.")
+        concerns.append("Real-money orders are open in at least one account. Each still needs your confirmation.")
     return AgentOutput(
         f"You can {'' if 'demo' in user['scopes'] else 'not '}place paper orders. Keys of yours that can: "
         f"{len(trading)}. {'An agent can' if agents else 'No agent can'}, and real money is "

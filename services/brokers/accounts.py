@@ -117,15 +117,16 @@ class BrokerAccounts:
         with self._db.read_session() as db:
             return self.row(db, user_id, account_id)
 
-    def listed(self, user_id: str) -> list[BrokerAccountRecord]:
-        with self._db.read_session() as db:
-            return list(
-                db.execute(
-                    select(BrokerAccountRecord)
-                    .where(BrokerAccountRecord.user_id == user_id, BrokerAccountRecord.status != DISCONNECTED)
-                    .order_by(BrokerAccountRecord.created_at, BrokerAccountRecord.id)
-                ).scalars()
-            )
+    @staticmethod
+    def rows(db: Session, user_id: str) -> list[BrokerAccountRecord]:
+        """Every account of a person that was not disconnected, oldest first."""
+        return list(
+            db.execute(
+                select(BrokerAccountRecord)
+                .where(BrokerAccountRecord.user_id == user_id, BrokerAccountRecord.status != DISCONNECTED)
+                .order_by(BrokerAccountRecord.created_at, BrokerAccountRecord.id)
+            ).scalars()
+        )
 
     def connected(self) -> list[BrokerAccountRecord]:
         """Every account that has a working sign-in, for the background check."""

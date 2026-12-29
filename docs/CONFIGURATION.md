@@ -121,17 +121,16 @@ New accounts get these; an existing account keeps its currency.
 | `APEX_LOG_JSON` | yes in staging and production | One JSON object per line. |
 | `APEX_METRICS_TOKEN` | none | Bearer token for `/api/v1/metrics` outside development. |
 
-## Broker
+## Real-money orders
 
-The application has no path that sends an order to a broker (see [BROKERS.md](BROKERS.md)). These only change what
-the system page reports.
+Broker accounts are connected on the Brokers page, never in the settings file. These settings are the operator's outer
+limits. See [LIVE_EXECUTION_POLICY.md](LIVE_EXECUTION_POLICY.md).
 
 | Variable | Default | What it is |
 |---|---|---|
-| `APEX_BROKER_PROVIDER` | `paper_simulator` | Name shown for the broker. |
-| `APEX_BROKER_API_KEY`, `APEX_BROKER_ACCOUNT_ID` | none | Reported as configured, not tested. |
-
-`APEX_LIVE_TRADING_ENABLED` does not exist as a setting: giving it a true value stops the server from starting.
+| `APEX_LIVE_TRADING_ENABLED` | no | Lets the owner of a connected account allow real orders for a few hours. It places no order by itself. |
+| `APEX_LIVE_MAX_ORDER_VALUE` | `50000` | Largest single real order that anyone may allow, in the account's currency. |
+| `APEX_LIVE_MAX_DAY_VALUE` | `200000` | Largest total that one permission may cover, in the account's currency. |
 
 ## Used by scripts and tests only
 

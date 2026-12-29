@@ -42,6 +42,8 @@ from core.security.guards import LoginGuard, safe_join_path
 from infrastructure.database.models import (
     ApiKeyRecord,
     Base,
+    LiveAuthorizationRecord,
+    OrderIntentRecord,
     RiskLimitVersionRecord,
     RiskSettingsRecord,
     ScreenshotRecord,
@@ -51,6 +53,7 @@ from infrastructure.database.models import (
 )
 from infrastructure.database.session import DatabaseManager
 from services.accounts.permissions import ROLES, Principal, parse_key_scopes, role_scopes, stored_key_scopes
+from services.execution.gateway.states import OPEN, UNRESOLVED
 from services.markets.instruments import get_instrument
 from services.risk.policy import RiskPolicy, validate_limits
 
@@ -225,10 +228,22 @@ class AccountService:
                 db.execute(update(ApiKeyRecord).where(ApiKeyRecord.id == key.id).values(last_used_at=now))
         return Principal(user.id, user.email, user.role, stored_key_scopes(key.scopes, user.role), "api_key", key.id)
 
+    def _end_sessions(self, db: Session, user: UserRecord, reason: str) -> None:
+        """Sign a person out everywhere. A permission for real money was given in one of those sessions, so it ends
+        too."""
+        user.session_version += 1
+        self._end_permissions(db, user.id, reason)
+
+    def _end_permissions(self, db: Session, user_id: str, reason: str) -> None:
+        db.execute(
+            update(LiveAuthorizationRecord)
+            .where(LiveAuthorizationRecord.user_id == user_id, LiveAuthorizationRecord.ended_at.is_(None))
+            .values(ended_at=self._clock(), end_reason=reason)
+        )
+
     def sign_out_everywhere(self, user_id: str) -> None:
         with self._db.session() as db:
-            user = self._user(db, user_id)
-            user.session_version += 1
+            self._end_sessions(db, self._user(db, user_id), "you signed out everywhere")
             self._db.append_audit_event(db, "USER_SESSIONS_REVOKED", user_id, {})
 
     def change_password(self, user_id: str, current: str, new: str, address: str) -> UserRecord:
@@ -240,18 +255,21 @@ class AccountService:
         with self._db.session() as db:
             user = self._user(db, user_id)
             user.password_hash = hashed
-            user.session_version += 1
+            self._end_sessions(db, user, "the password was changed")
             self._db.append_audit_event(db, "USER_PASSWORD_CHANGED", user_id, {})
         return user
 
-    def _confirm(self, user_id: str, password: str, address: str) -> None:
+    def _confirm(self, user_id: str, password: str, address: str, *, settled: bool = True) -> None:
+        """Check the password. ``settled`` is false when a code is still to come: wrong codes have to add up, and a
+        right password must not set their count back to nothing."""
         self._guard.check(address, user_id)
         with self._db.read_session() as db:
             stored = self._user(db, user_id).password_hash
         if not verify_password(password, stored):
             self._guard.failed(address, user_id)
             raise SecurityError("The password is not correct.", code="INVALID_CREDENTIALS")
-        self._guard.succeeded(address, user_id)
+        if settled:
+            self._guard.succeeded(address, user_id)
 
     @staticmethod
     def _user(db: Session, user_id: str) -> UserRecord:
@@ -329,6 +347,7 @@ class AccountService:
             if row is None:
                 return False
             db.delete(row)
+            self._end_permissions(db, user_id, "the authenticator app was removed")
             self._db.append_audit_event(db, "SECOND_FACTOR_OFF", user_id, {"by": by})
             return True
 
@@ -339,16 +358,17 @@ class AccountService:
         """
         if not password:
             raise StepUpRequiredError("Enter your password to continue.")
-        self._confirm(user_id, password, address)
+        self._confirm(user_id, password, address, settled=False)
         with self._db.session() as db:
             row = db.get(SecondFactorRecord, user_id)
-            if row is None or row.confirmed_at is None:
-                return "password"
-            correct = self._use_code(db, row, code)
+            needed = row is not None and row.confirmed_at is not None
+            correct = self._use_code(db, row, code) if row is not None and needed else True
         if not correct:
-            self._guard.failed(address, user_id)
+            if code.strip():
+                self._guard.failed(address, user_id)
             raise StepUpRequiredError("Enter the current code from your authenticator app. Each code works once.")
-        return "password_and_code"
+        self._guard.succeeded(address, user_id)
+        return "password_and_code" if needed else "password"
 
     # API keys -------------------------------------------------------------------------------------------
 
@@ -546,6 +566,17 @@ class AccountService:
         """Remove a person's data and files. Their audit events stay, and hold no personal details."""
         self._confirm(user_id, password, address)
         with self._db.session() as db:
+            waiting = db.execute(
+                select(func.count(OrderIntentRecord.id)).where(
+                    OrderIntentRecord.user_id == user_id,
+                    OrderIntentRecord.state.in_([state.value for state in OPEN | UNRESOLVED]),
+                )
+            ).scalar_one()
+            if waiting:
+                raise ConflictError(
+                    f"{waiting} orders at a broker are not finished. Cancel them, or wait for them to end, first. "
+                    "Without this account nobody would watch over them."
+                )
             files = list(
                 db.execute(
                     select(ScreenshotRecord.storage_filename).where(ScreenshotRecord.user_id == user_id)
@@ -596,7 +627,7 @@ class AccountService:
                 user.role = role
             if active is not None:
                 user.is_active = active
-            user.session_version += 1
+            self._end_sessions(db, user, "an administrator changed the account")
             self._db.append_audit_event(
                 db, "USER_UPDATED", actor_id, {"user_id": user_id, "role": user.role, "active": user.is_active}
             )
@@ -615,7 +646,7 @@ class AccountService:
         with self._db.session() as db:
             user = self._user(db, user_id)
             user.password_hash = hashed
-            user.session_version += 1
+            self._end_sessions(db, user, "the operator set a new password")
             self._db.append_audit_event(db, "USER_PASSWORD_RESET", user_id, {"by": "operator"})
 
 

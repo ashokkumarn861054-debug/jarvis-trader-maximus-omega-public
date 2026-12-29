@@ -13,7 +13,14 @@ The choices that shape this build, and why. Change one only with a reason at lea
 | Agents are functions with declared inputs, outputs, needs, and limits | Each can be tested on its own, and 130 of them do not need 130 models | Adding one takes a test and a description |
 | No agent or strategy can place an order or run text as code | Keeps the risk layer impossible to go around | An agent can only propose |
 | Every paper order needs a signed approval from the risk authority for that exact order | One door, checked by the execution side | An order cannot be edited after approval |
-| No code that sends a real order | The safest way to keep real money off | Live trading would need new code and your approval |
+| Real orders exist from 5.0.0 on, behind one gateway, off by default | The request of 29 December 2026 asks for the ability and forbids uncontrolled use. Until 4.4.0 there was no code for it | About 3,000 more lines whose faults could cost money, so they have the most tests |
+| A broker connection sends only with a signed permit for exactly that order, once, within 15 seconds | No other part of the program can send, even by mistake | Every path has to go through the gateway |
+| An order without a clear answer is never sent again, and blocks its account | Sending twice is worse than waiting | The owner may have to look at the broker's website |
+| Permission for real orders ends with the time, a restart, an update, a new sign-in, or a sign-out | A forgotten permission must not outlive the person's attention | It has to be given again, at most every 12 hours |
+| Market orders leave as limit orders near the price that was shown | A thin market cannot fill them far away | In a fast market they may stay open |
+| A person confirms each real order with a password-protected session, never a voice, a key, or an agent | Speech and keys can be copied or misheard | No unattended trading |
+| Broker passwords and PINs are never asked for | A token can be withdrawn, a password opens everything | Brokers that offer only that way (Angel One, IG) have no adapter |
+| The older boundary module and the OANDA sandbox adapter were replaced | `live_boundary.py` only said "no", and the adapter was not connected to anything. Their tests were carried over | None |
 | Prices come only from named sources or imported files; "no data" is a normal answer | The earlier release showed made-up prices as real | Some pages are empty until a source is set up |
 | Where a price bar does not say what happened first, assume the worse outcome | Results should err against the strategy | Back-tests look weaker |
 | The paper account and the back-tester share fill and fee rules | A tested strategy is then paper-traded on the same assumptions | A change affects both |

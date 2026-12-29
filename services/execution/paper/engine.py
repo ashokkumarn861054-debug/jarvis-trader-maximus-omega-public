@@ -108,14 +108,18 @@ class PaperTradingEngine:
         currency: str = "INR",
         starting_balance: float = 1_000_000.0,
         clock: Callable[[], datetime] | None = None,
+        stopped: Callable[[Session, str, str | None], bool] = lambda db, user_id, strategy: False,
     ) -> None:
+        """``stopped`` says whether an emergency stop outside the paper account covers a person and a strategy."""
         self._db = db
         self._authority = authority
         self._venue: ExecutionVenue = venue or PaperVenue(authority)
         self._clock = clock or (lambda: datetime.now(UTC))
         self._desk = PriceDesk(market_data, self._clock)
         zone = ZoneInfo(_ZONES.get(authority.jurisdiction, "UTC"))
-        self._book = AccountBook(currency=currency, starting_balance=starting_balance, zone=zone, clock=self._clock)
+        self._book = AccountBook(
+            currency=currency, starting_balance=starting_balance, zone=zone, clock=self._clock, stopped=stopped
+        )
         self.reports = PaperReports(db, self._book, self._desk, self._clock)
 
     # Accounts -------------------------------------------------------------------------------------------
@@ -208,9 +212,10 @@ class PaperTradingEngine:
         marks: Mapping[str, Mark],
         exclude: str | None = None,
         moves: SharedMoves | None = None,
+        strategy: str | None = None,
     ) -> AccountState:
         return self._book.state(
-            db, account, marks, venue_connected=self._venue.connected(), exclude=exclude,
+            db, account, marks, venue_connected=self._venue.connected(), exclude=exclude, strategy=strategy,
             shocks=moves.shocks if moves is not None else None,
         )  # fmt: skip
 
@@ -241,7 +246,9 @@ class PaperTradingEngine:
         marks, _ = self._desk.marks(active, currency)
         moves = self._moves(instrument, active, mark.is_simulated)
         with self._db.read_session() as db:
-            state = self._account_state(db, self._book.get(db, user_id), marks, moves=moves)
+            state = self._account_state(
+                db, self._book.get(db, user_id), marks, moves=moves, strategy=order.strategy_tag
+            )
         decision = self._authority.evaluate_order(
             user_id, order, instrument, self._market_state(mark, stats, moves), state, limits=limits, now=self._clock()
         )
@@ -308,7 +315,7 @@ class PaperTradingEngine:
             if account.currency != currency:
                 raise ConflictError("The account was reset while this order was being checked. Send it again.")
             now = self._clock()
-            state = self._account_state(db, account, marks, moves=moves)
+            state = self._account_state(db, account, marks, moves=moves, strategy=order.strategy_tag)
             decision = self._authority.evaluate_order(
                 user_id, order, instrument, self._market_state(mark, stats, moves), state, limits=limits, now=now
             )
@@ -1057,7 +1064,9 @@ class PaperTradingEngine:
             order,
             mark.instrument,
             market_state,
-            self._account_state(db, account, prices.account_marks, exclude=record.id, moves=prices.moves),
+            self._account_state(
+                db, account, prices.account_marks, exclude=record.id, moves=prices.moves, strategy=record.strategy_tag
+            ),
             limits=limits,
             now=self._clock(),
             triggered=True,

@@ -1,5 +1,6 @@
 // The frame around every page: navigation, search, market clocks, the price tape, the emergency stop, and the status line.
 import { api, query } from "./api.js";
+import { brokerAccounts, MODES, releaseStop, stopNow, stopTitle } from "./brokerage.js";
 import { spark } from "./charts.js";
 import { icon } from "./icons.js";
 import { palette } from "./palette.js";
@@ -9,7 +10,7 @@ import { button, confirm, dialog, facts, h, num, price, put, toast } from "./ui.
 export const PAGES = [
   ["Command", [
     ["dashboard", "Mission control", "dashboard home overview account"], ["markets", "Markets", "watchlist instruments heat map quotes"], ["charts", "Charts", "workspace candles indicators drawing"],
-    ["trade", "Paper trading", "orders positions buy sell fills journal"], ["portfolio", "Portfolio", "holdings allocation performance exposure"], ["risk", "Risk center", "limits drawdown stress value at risk"]]],
+    ["trade", "Paper trading", "orders positions buy sell fills journal"], ["brokers", "Brokers", "account real money live practice sandbox connect permission upstox zerodha alpaca oanda order"], ["portfolio", "Portfolio", "holdings allocation performance exposure"], ["risk", "Risk center", "limits drawdown stress value at risk"]]],
   ["Intelligence", [
     ["assistant", "Ask JARVIS", "assistant question chat ai"], ["agents", "Agents", "specialists run agent"], ["lab", "Strategy lab", "back-test backtest compare price range forecast"],
     ["news", "News and events", "calendar headlines"], ["screenshot", "Screenshot", "image picture chart reader"]]],
@@ -32,6 +33,7 @@ export function brand(version, link = false) {
 export function frame(app, ctx) {
   const links = new Map();
   const dockLinks = new Map();
+  let shell = null;
   const nav = h("nav", { "aria-label": "Pages" }, PAGES.map(([group, items]) => [h("h2", null, group), items.map(([id, title]) => {
     const link = h("a", { href: `#/${id}`, title }, icon(id), h("span", null, title));
     links.set(id, link);
@@ -57,17 +59,34 @@ export function frame(app, ctx) {
   const finder = h("button", { type: "button", class: "finder", "aria-haspopup": "dialog", on: { click: () => show() } }, icon("search"), h("span", null, "Find an instrument, page, or action"), h("kbd", null, "Ctrl K"));
 
   const clocks = h("div", { class: "clocks", role: "group", "aria-label": "Exchange clocks" });
-  const mode = h("a", { class: "mode", href: "#/trade", title: "Every order goes to the paper account. Nothing here reaches a broker." }, h("i", { class: "lamp on" }), "Paper", h("span", null, "trading"));
-  const kill = h("button", { type: "button", class: "kill", title: "Cancel waiting orders and block new ones", on: { click: () => stopSwitch() } }, icon("stop"), h("span", null, "Emergency stop"));
+  const mode = h("a", { class: "mode", href: "#/trade" });
+  // The strongest kind of money that an order could use right now, on every page.
+  const showMode = () => {
+    const rows = ctx.brokerAccounts || [];
+    const top = ["live_trading", "live_read_only", "practice"].find((m) => rows.some((a) => a.mode === m)) || "paper";
+    const [look, lamp, text, more, hint] = {
+      paper: ["", "on", "Paper", "trading", "Every order goes to the paper account. No broker is connected."],
+      practice: ["info", "on", "Practice", "account", "A broker's practice account is connected. No real money is used."],
+      live_read_only: ["warn", "warn", "Real", "read only", "A real account is connected. Real orders are blocked."],
+      live_trading: ["bad", "bad", "Real money", "orders on", "Real orders are allowed in one of your accounts. Each still needs your confirmation."],
+    }[top];
+    mode.className = `mode ${look}`;
+    mode.href = top === "paper" ? "#/trade" : "#/brokers";
+    mode.title = hint;
+    put(mode, h("i", { class: `lamp ${lamp}` }), text, h("span", null, more));
+    shell?.classList.toggle("live-money", top === "live_trading");
+  };
+  const kill = h("button", { type: "button", class: "kill", title: "Cancel waiting orders and block new ones", "aria-label": "Emergency stop", on: { click: () => stopSwitch() } }, icon("stop"), h("span", null, "Emergency stop"));
   const tape = h("div", { class: "tape", role: "group", "aria-label": "Latest prices" });
   tape.hidden = true;
   const main = h("main", { id: "content", tabindex: "-1" });
   const status = h("footer", { class: "status" });
   const dock = h("nav", { class: "dock", "aria-label": "Main pages" }, DOCK.map(([id, title]) => { const link = h("a", { href: `#/${id}` }, icon(id), title); dockLinks.set(id, link); return link; }));
-  const shell = h("div", { class: "shell" }, side,
+  shell = h("div", { class: "shell" }, side,
     h("div", { class: "body" }, h("div", { class: "deck" }, h("div", { class: "top" }, menu, finder, h("div", { class: "grow" }), clocks, mode, ctx.can("demo") ? kill : null), tape), main,
-      h("p", { class: "foot" }, "Research and paper trading only. Past results and calculated ranges do not predict the future."), status), dock);
+      h("p", { class: "foot" }, "Not investment advice. Past results and calculated ranges do not predict the future."), status), dock);
   put(app, shell);
+  showMode();
 
   function shrink(on) {
     shell.classList.toggle("slim", on);
@@ -77,37 +96,43 @@ export function frame(app, ctx) {
   }
   shrink(localStorage.getItem("slim") === "1");
 
-  // The emergency stop is in reach on every page. It asks first, because it cancels waiting orders.
+  // The emergency stop is in reach on every page. Stopping takes one confirmation, and going on again takes a password.
   let stopped = false;
   const showStop = (on) => {
     stopped = Boolean(on);
     kill.classList.toggle("on", stopped);
     kill.setAttribute("aria-pressed", String(stopped));
-    kill.lastChild.textContent = stopped ? "Emergency stop is on" : "Emergency stop";
+    const words = stopped ? "Emergency stop is on" : "Emergency stop";
+    kill.lastChild.textContent = words;
+    kill.setAttribute("aria-label", words); // on a phone only the picture shows
   };
+  const wide = (stop) => stop.scope === "all" || stop.scope === "server";
   async function stopSwitch() {
     try {
-      const now = await api.get("/demo/account");
-      showStop(now.emergency_stop);
-      if (now.emergency_stop) {
+      const [paper, stops] = await Promise.all([api.get("/demo/account"), api.get("/emergency-stops")]);
+      const mine = stops.find((stop) => stop.scope === "all");
+      const server = stops.find((stop) => stop.scope === "server");
+      showStop(paper.emergency_stop || mine || server);
+      if (mine) await releaseStop(mine, stopTitle(mine));
+      else if (server && !ctx.can("admin")) toast("An administrator stopped everyone on this server. Only an administrator can allow trading again.", "bad");
+      else if (server) await releaseStop(server, stopTitle(server));
+      else if (paper.emergency_stop) {
+        // A stop from an older version, or one that a program turned on for the paper account alone.
         if (!(await confirm("Turn off the emergency stop?", "New paper orders will be allowed again, after the usual risk check.", "Turn off"))) return;
         await api.post("/demo/emergency-stop", { active: false, reason: "Turned off on the page" });
-      } else {
-        if (!(await confirm("Stop all new trading?", "Waiting orders are cancelled and new positions are blocked. Open positions stay open, and you can close them.", "Stop now", "danger"))) return;
-        await api.post("/demo/emergency-stop", { active: true, reason: "Turned on on the page" });
-      }
-      showStop(!now.emergency_stop);
-      window.dispatchEvent(new Event("accountchange"));
+        window.dispatchEvent(new Event("accountchange"));
+      } else await stopNow(ctx);
+      await account();
     } catch (error) { toast(error.message, "bad"); }
   }
 
   async function shortcuts() {
     await dialog("Keyboard shortcuts", facts([
       [h("kbd", null, "Ctrl K"), "Find an instrument, a page, or an action, or ask a question"], [h("kbd", null, "/"), "The same, when you are not typing"],
-      [h("kbd", null, "G, then D"), "Mission control"], [h("kbd", null, "G, then M"), "Markets"], [h("kbd", null, "G, then C"), "Charts"], [h("kbd", null, "G, then T"), "Paper trading"], [h("kbd", null, "G, then R"), "Risk center"], [h("kbd", null, "G, then A"), "Ask JARVIS"],
+      [h("kbd", null, "G, then D"), "Mission control"], [h("kbd", null, "G, then M"), "Markets"], [h("kbd", null, "G, then C"), "Charts"], [h("kbd", null, "G, then T"), "Paper trading"], [h("kbd", null, "G, then B"), "Brokers"], [h("kbd", null, "G, then R"), "Risk center"], [h("kbd", null, "G, then A"), "Ask JARVIS"],
       [h("kbd", null, "["), "Show or hide the names in the menu"], ["On a chart", "Arrows read the bars, Shift and arrows move, + and − zoom, Delete removes a chosen drawing"]]), [["Close", null, "primary"]]);
   }
-  const JUMP = { d: "dashboard", m: "markets", c: "charts", t: "trade", r: "risk", a: "assistant", p: "portfolio", l: "lab", s: "system" };
+  const JUMP = { b: "brokers", d: "dashboard", m: "markets", c: "charts", t: "trade", r: "risk", a: "assistant", p: "portfolio", l: "lab", s: "system" };
   let armed = 0;
   const keys = (event) => {
     if (!ctx.user) return;
@@ -183,7 +208,7 @@ export function frame(app, ctx) {
         h("span", null, lamp(s.worker === "stopped" ? "bad" : "on"), s.worker === "stopped" ? "Background work stopped" : "Background work running"),
         h("span", null, lamp(s.audit_chain_valid === false ? "bad" : s.audit_chain_valid ? "on" : ""), s.audit_chain_valid === false ? "Audit log changed" : s.audit_chain_valid ? "Audit log sealed" : "Audit log not checked yet"),
         s.market_data.simulation_enabled ? h("span", null, lamp("warn"), "Practice prices allowed") : null,
-        h("span", { class: "push" }, "No live orders in this version"), utc, h("span", null, `v${s.version}`), h("a", { href: "/api/docs" }, "API"));
+        h("span", { class: "push" }, (ctx.brokerAccounts || []).some((a) => a.mode === "live_trading") ? "Real orders allowed" : "Real orders blocked"), utc, h("span", null, `v${s.version}`), h("a", { href: "/api/docs" }, "API"));
     } catch {
       put(status, h("span", null, h("i", { class: "lamp bad" }), "The server does not answer"), h("span", { class: "push" }), utc);
     }
@@ -196,12 +221,15 @@ export function frame(app, ctx) {
       unread.hidden = !count;
     } catch { /* The next check tries again. */ }
   };
-  const account = () => api.get("/demo/account").then((a) => showStop(a.emergency_stop)).catch(() => {});
+  const account = () => Promise.all([api.get("/demo/account"), api.get("/emergency-stops")]).then(([a, stops]) => showStop(a.emergency_stop || stops.some(wide))).catch(() => {});
+  const money = (fresh = true) => brokerAccounts(ctx, { fresh }).then(showMode).catch(() => {});
+  const moneyChanged = () => { showMode(); money().then(health); };
 
   tick();
-  const timers = [setInterval(tick, 1000), setInterval(() => { if (!document.hidden) { health(); openings(); account(); ctx.refreshCounts(); } }, 60000), setInterval(() => { if (!document.hidden) prices(); }, 45000)];
-  health(); openings(); prices(); account();
+  const timers = [setInterval(tick, 1000), setInterval(() => { if (!document.hidden) { health(); openings(); account(); money(); ctx.refreshCounts(); } }, 60000), setInterval(() => { if (!document.hidden) prices(); }, 45000)];
+  money().then(health); openings(); prices(); account();
   window.addEventListener("watchlistchange", prices);
+  window.addEventListener("brokerchange", moneyChanged);
 
   return {
     main, side, stopSwitch, find: show,
@@ -210,7 +238,7 @@ export function frame(app, ctx) {
       menu.setAttribute("aria-expanded", "false");
       for (const map of [links, dockLinks]) for (const [key, link] of map) { if (key === id) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); }
     },
-    stop() { timers.forEach(clearInterval); document.removeEventListener("keydown", keys); window.removeEventListener("watchlistchange", prices); },
+    stop() { timers.forEach(clearInterval); document.removeEventListener("keydown", keys); window.removeEventListener("watchlistchange", prices); window.removeEventListener("brokerchange", moneyChanged); },
   };
 }
 

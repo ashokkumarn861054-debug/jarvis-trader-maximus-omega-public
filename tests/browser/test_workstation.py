@@ -17,7 +17,8 @@ import uvicorn
 
 from core.contracts.market import OrderBookSnapshot
 from core.contracts.vocabulary import Timeframe
-from tests.support.server import SHARE, make_server
+from tests.support.broker import KEY
+from tests.support.server import SHARE, Server, make_server
 
 #: More instruments with prices, so that several can be shown beside each other: the newest close and the volume.
 OTHERS = {"TCS.NS": (3500.0, 900_000.0), "NIFTY50": (24_000.0, 0.0), "BANKNIFTY": (52_000.0, 0.0)}
@@ -33,9 +34,31 @@ def _browser_problem() -> str | None:
     return None if probe.returncode == 0 else "the 'playwright' package for Node.js is not installed"
 
 
+def _controls(server: Server) -> None:
+    """Two addresses that only this test has: one moves the scripted clock, the other instructs the pretend broker."""
+    app, broker = server.client.app, server.broker
+    assert broker is not None
+
+    @app.get("/test/clock")  # type: ignore[attr-defined]
+    def clock() -> dict[str, float]:
+        server.clock.advance(seconds=30)
+        # The prices of this moment, not of half a minute ago.
+        server.provider.set_price(SHARE, 999.9, 1000.1)
+        server.container.market_data.clear_cache()
+        return {"unix": server.clock.now.timestamp()}
+
+    @app.get("/test/broker")  # type: ignore[attr-defined]
+    def instruct(policy: str = "") -> dict[str, int]:
+        broker.policy = policy or broker.policy
+        return {"sent": broker.sent("POST")}
+
+
 @pytest.fixture
 def address(tmp_path: Path) -> Iterator[str]:
-    server = make_server(tmp_path)
+    server = make_server(tmp_path, with_broker=True, live_trading_enabled=True)
+    assert server.broker is not None
+    server.broker.prices[KEY] = (999.9, 1000.1)
+    _controls(server)
     for symbol, (price, volume) in OTHERS.items():
         server.provider.set_price(symbol, price * 0.9999, price * 1.0001)
         closes = [price * (0.95 + 0.05 * i / 399) for i in range(400)]
@@ -80,4 +103,4 @@ def test_the_workstation_works_in_a_browser(address: str, tmp_path: Path) -> Non
     steps = json.loads(done.stdout.strip().splitlines()[-1])
     failed = [f"{s['name']}: {s.get('detail')}" for s in steps if not s["ok"]]
     assert not failed, "\n".join(failed)
-    assert len(steps) >= 20
+    assert len(steps) >= 45

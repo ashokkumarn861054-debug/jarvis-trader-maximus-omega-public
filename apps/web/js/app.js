@@ -6,7 +6,7 @@ import { button, field, h, input, notice, problem, put } from "./ui.js";
 
 const app = document.getElementById("app");
 const ctx = {
-  user: null, prefs: {}, policy: {}, currency: "INR", lastSymbol: "", frame: null,
+  user: null, prefs: {}, policy: {}, currency: "INR", lastSymbol: "", frame: null, brokerAccounts: null,
   can: (scope) => ctx.user?.permissions.includes(scope) ?? false,
   applyTheme: () => window.applyTheme(),
   async refreshCounts() {},
@@ -18,6 +18,7 @@ function gate(options, message) {
   ctx.frame?.stop();
   ctx.frame = null;
   ctx.user = null;
+  ctx.brokerAccounts = null;
   let creating = options.registration_open && !localStorage.getItem("known");
   const canvas = h("canvas", { "aria-hidden": "true" });
   const place = h("div");
@@ -52,7 +53,7 @@ function gate(options, message) {
         }
       } } }, field("Email", email), field("Password", password, creating ? "At least 12 characters. A few unrelated words work well." : null), trouble, submit),
       options.registration_open ? button(creating ? "I already have an account" : "Create an account", () => { creating = !creating; draw(); }, "quiet") : h("p", { class: "small muted" }, "New accounts are closed on this server. Ask its administrator."),
-      h("p", { class: "small muted" }, "Your account stays on this server. Research and paper trading only: nothing here can place a real order.")));
+      h("p", { class: "small muted" }, "Your account stays on this server. It trades on paper. Real money stays out of reach until you connect a broker and allow it yourself.")));
     email.focus();
   };
   draw();

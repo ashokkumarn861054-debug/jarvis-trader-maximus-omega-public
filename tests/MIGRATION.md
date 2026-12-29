@@ -9,7 +9,7 @@ Paths are relative to `tests/`.
 | Earlier test | Checked now in | Deliberate change |
 |---|---|---|
 | `integration/test_api_e2e` full journey | `release/test_journey.py` | A repeated order returns the first order (`replayed`) instead of a refusal. |
-| `integration/test_oanda_sandbox` | `execution/test_broker_boundary.py` | An order now needs the risk authority's signed approval. |
+| `integration/test_oanda_sandbox` | `brokers/test_adapters.py`, `brokers/test_transport.py` | An order now needs a permit that only the order gateway can sign. |
 | `integration/test_reconciliation_and_workstation`: reconciliation | `execution/test_paper_account.py`, `api/test_trading_api.py` | |
 | same file: nine tabs and API paths wired | `release/test_web_and_scanner.py`, `browser/test_workstation.py` | Every call in the new pages is matched to a route and method. |
 | same file: backup checksum and restore | `release/test_operations.py` | |
@@ -21,7 +21,7 @@ Paths are relative to `tests/`.
 | `integration/test_v3`: migrations up and down | `data/test_database.py` | |
 | same file: outdated price refused | `risk/test_risk_authority.py`, `execution/test_paper_account.py` | A waiting order waits for a current price instead. |
 | same file: unconfigured adapters say so | `data/test_market_data_providers.py` | |
-| same file: risk limits and live boundary | `risk/test_risk_authority.py`, `execution/test_broker_boundary.py` | |
+| same file: risk limits and live boundary | `risk/test_risk_authority.py`, `gateway/`, `api/test_broker_api.py` | |
 | same file: keys, preferences, export, news, research, readiness, concurrency | `api/`, `data/test_news.py`, `release/test_journey.py` | Ten fixed specialists became the agent registry (`agents/`). |
 | `chaos`: event bus isolates a failing handler | none | The event bus had no publisher or subscriber left and was removed. |
 | `chaos`: invented prices caught, calibration | `ai/test_ai_gateway.py`, `agents/test_division_e.py` | |

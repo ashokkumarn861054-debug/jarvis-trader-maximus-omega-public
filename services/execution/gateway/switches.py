@@ -21,8 +21,9 @@ from infrastructure.database.session import DatabaseManager
 SCOPES = ("server", "all", "account", "strategy")
 
 OPEN_ORDER_POLICY = (
-    "New orders are blocked at once. Orders at a broker that have not filled are cancelled, and each cancellation is "
-    "checked. Positions stay open: the application never sells anything by itself. You can still close positions."
+    "New orders that would add risk are blocked at once. Orders at a broker that have not filled and would add risk are"
+    " cancelled, and each cancellation is checked. Orders that only make a position smaller, such as a stop-loss, stay "
+    "in place. Positions stay open: the application never sells anything by itself. You can still close positions."
 )
 
 
@@ -73,6 +74,11 @@ class KillSwitches:
             or (row.scope == "account" and row.target == account_id)
             or (row.scope == "strategy" and strategy is not None and row.target == strategy)
         ]
+
+    def covers(self, db: Session, user_id: str, strategy: str | None = None) -> bool:
+        """Whether a stop applies to the person's paper account too: one for the server, for all accounts, or for the
+        strategy."""
+        return bool(self.active(db, user_id, strategy=strategy))
 
     def listed(self, user_id: str) -> list[Stop]:
         """Every stop that is on for this person, whatever it applies to."""

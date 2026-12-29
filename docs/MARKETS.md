@@ -50,7 +50,7 @@ Support states: **paper trading** means prices, analysis, and simulated orders; 
 - **Regional limits:** Indian residents: Liberalised Remittance Scheme limits, no margin
 - **Cost:** Free: 800 calls a day on Twelve Data
 - **How it is tested:** Contract tests on recorded shapes; live check with the vendors' public demo keys
-- **Orders:** Paper only
+- **Orders:** Paper, and practice at Alpaca
 
 ### Indian equities (NSE and BSE)
 
@@ -64,7 +64,7 @@ Support states: **paper trading** means prices, analysis, and simulated orders; 
 - **Regional limits:** SEBI rules for API and algorithmic orders
 - **Cost:** Free
 - **How it is tested:** Contract tests on recorded shapes; live check against Upstox
-- **Orders:** Paper only
+- **Orders:** Paper, and your own account at Upstox or Zerodha
 
 ### International equities (London, Xetra, Tokyo, Hong Kong)
 
@@ -92,7 +92,7 @@ Support states: **paper trading** means prices, analysis, and simulated orders; 
 - **Regional limits:** Indian residents: RBI-authorised persons and platforms only
 - **Cost:** Free tiers available
 - **How it is tested:** Contract tests on recorded shapes; live check with the vendors' public demo keys
-- **Orders:** Paper only
+- **Orders:** Paper, and practice at OANDA
 
 ### Cryptocurrencies (spot)
 
@@ -105,7 +105,7 @@ Support states: **paper trading** means prices, analysis, and simulated orders; 
 - **Licensing:** Public market-data endpoints; each exchange's terms apply
 - **Regional limits:** India: providers must be registered with FIU-IND
 - **Cost:** Free
-- **How it is tested:** Contract tests on documented shapes; live connection not verified from the build environment
+- **How it is tested:** Contract tests on documented shapes; live check against Binance, Kraken, and Coinbase
 - **Orders:** Paper only, long only
 
 ### Commodities

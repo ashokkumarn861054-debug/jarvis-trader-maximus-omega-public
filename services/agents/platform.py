@@ -33,7 +33,7 @@ from infrastructure.database.models import AgentRunRecord, AuditLogRecord
 from infrastructure.database.session import DatabaseManager
 from services.accounts.service import AccountService
 from services.agents.framework import AccountData
-from services.execution.live_boundary import LiveExecutionBoundary, readiness_summary
+from services.execution.gateway.overview import BrokerOverview
 from services.execution.paper import PaperTradingEngine
 from services.jobs.leases import JobLeases
 from services.market_data.service import MAX_BARS, MarketDataService
@@ -99,7 +99,7 @@ class AgentPlatform:
     notifications: NotificationCenter
     accounts: AccountService
     leases: JobLeases
-    live_boundary: LiveExecutionBoundary
+    brokers: BrokerOverview
     forecasts: ForecastBook
     health: Callable[[], dict[str, Any]]
     last_audit: Callable[[], Any]
@@ -252,7 +252,7 @@ class PlatformData:
             "metrics": _metrics,
             "settings": lambda: settings_view(self.platform.settings),
             "live": self._live,
-            "broker": lambda: broker_view(self.platform.settings),
+            "broker": lambda: self.platform.brokers.for_agents(self.caller.user_id),
             "ai": self.platform.ai_status,
             "audit": self._audit,
             "audit_events": self._audit_events,
@@ -269,13 +269,7 @@ class PlatformData:
 
     def _live(self) -> dict[str, Any]:
         audit = self.platform.last_audit()
-        books = self.account.discrepancies()
-        check = self.platform.live_boundary.evaluate_readiness(
-            audit_chain_valid=bool(audit and audit.valid),
-            emergency_stop_active=bool(self.account.portfolio()["emergency_stop"]),
-            reconciled=bool(books["reconciled"]),
-        )
-        return readiness_summary(check, self.platform.live_boundary.broker_connection_procedure)
+        return self.platform.brokers.readiness(self.caller.user_id, audit_valid=audit.valid if audit else None)
 
     def _audit(self) -> dict[str, Any]:
         audit = self.platform.last_audit()
@@ -355,20 +349,6 @@ def settings_view(settings: Settings) -> dict[str, Any]:
         "database_is_sqlite": settings.database_url.startswith("sqlite"),
         "ai_keys": sorted(name for name, value in keys.items() if value),
         "private_data_use": settings.upstox_private_use,
-    }
-
-
-def broker_view(settings: Settings) -> dict[str, Any]:
-    if settings.broker_provider == "paper_simulator":
-        return {
-            "provider": "paper_simulator", "status": "paper_only",
-            "detail": "Only the built-in paper account is used.",
-        }  # fmt: skip
-    configured = bool(settings.broker_api_key and settings.broker_account_id)
-    return {
-        "provider": settings.broker_provider,
-        "status": "configured_not_tested" if configured else "not_configured",
-        "detail": "A practice account only. No order from this application reaches a real market.",
     }
 
 

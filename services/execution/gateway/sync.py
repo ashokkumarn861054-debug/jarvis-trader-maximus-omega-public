@@ -151,13 +151,13 @@ class AccountSync:
                 self._book.event(db, order, "looked_up", "reconciler", {"found": False, "times": order.checks_made})
             return OrderState(order.state)
 
-    def give_up_waiting(self, account_id: str, *, at_start: bool = False) -> int:
+    def give_up_waiting(self, account_id: str) -> int:
         """An order that is still "sending" long after the request must have ended has an unknown fate."""
         now, count = self._clock(), 0
         with self._db.session() as db:
             for order in self._book.in_states(db, account_id, {OrderState.SENDING}):
                 since = order.confirmed_at or order.created_at
-                if at_start or now - since >= SENDING_LIMIT:
+                if now - since >= SENDING_LIMIT:
                     reason = "The program stopped before the broker's answer was stored. The order is being looked up."
                     self._book.move(db, order, OrderState.UNCERTAIN, reason, "reconciler")
                     count += 1

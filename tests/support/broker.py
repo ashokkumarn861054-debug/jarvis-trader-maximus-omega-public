@@ -17,11 +17,11 @@ import httpx
 from core.configuration.settings import Settings
 from core.contracts.broker import BrokerOrderRequest, Environment
 from core.contracts.schemas import OrderSide, OrderType
-from infrastructure.database.models import BrokerAccountRecord
+from infrastructure.database.models import BrokerAccountRecord, SecondFactorRecord
 from services.execution.gateway.assembly import BrokerTrading, assemble
-from services.execution.gateway.authorizations import PHRASE, LiveBounds
+from services.execution.gateway.authorizations import PHRASE, PROOF, LiveBounds
 from services.execution.gateway.switches import KillSwitches
-from tests.support.market import NSE_OPEN
+from tests.support.market import NSE_OPEN, Clock
 from tests.support.trading import USER, Desk, make_desk
 
 RELIANCE, KEY = "RELIANCE.NS", "NSE_EQ|INE002A01018"
@@ -31,7 +31,7 @@ SECRET = "secret-for-tests-only"  # noqa: S105
 
 @dataclass
 class FakeUpstox:
-    desk: Desk
+    clock: Clock
     user: str = "4XAB12"
     active: bool = True
     cash: Decimal = Decimal(1_000_000)
@@ -187,7 +187,7 @@ class FakeUpstox:
         if key not in self.prices:
             return {}
         bid, ask = self.prices[key]
-        at = self.desk.clock.now - timedelta(seconds=self.quote_age)
+        at = self.clock.now - timedelta(seconds=self.quote_age)
         row: dict[str, Any] = {
             "instrument_token": key, "last_price": (bid + ask) / 2, "timestamp": at.isoformat(),
             "depth": {"buy": [{"price": bid, "quantity": 100}], "sell": [{"price": ask, "quantity": 100}]},
@@ -262,7 +262,7 @@ class BrokerDesk:
             "max_quantity": Decimal(20), "symbols": (RELIANCE,),
         }  # fmt: skip
         return self.trading.authorizations.grant(
-            USER, self.account_id, LiveBounds(**{**bounds, **changes}), PHRASE, "password"
+            USER, self.account_id, LiveBounds(**{**bounds, **changes}), PHRASE, PROOF
         )
 
     def wait(self, seconds: float) -> None:
@@ -285,8 +285,11 @@ def build(desk: Desk, settings: Settings, broker: FakeUpstox, process_id: str = 
 def make_broker_desk(*, live: bool = True, authorize: bool = True, connect: bool = True, **settings: Any) -> BrokerDesk:
     """A connected, compared, and (for a live account) authorized Upstox account, at 11:00 in Mumbai."""
     desk = make_desk(now=NSE_OPEN, currency="INR", balance=1_000_000.0, jurisdiction="IN")
+    with desk.db.session() as db:
+        # The owner has an authenticator app. Its codes are tested with the accounts, not here.
+        db.add(SecondFactorRecord(user_id=USER, secret_blob=b"sealed", confirmed_at=NSE_OPEN))
     options = Settings(env="test", **{"live_trading_enabled": True, **settings})
-    broker = FakeUpstox(desk)
+    broker = FakeUpstox(desk.clock)
     made = BrokerDesk(desk, broker, options, build(desk, options, broker))
     desk.history(RELIANCE, 1000.0)
     made.price(999.9, 1000.1)

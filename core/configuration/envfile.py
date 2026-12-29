@@ -29,12 +29,22 @@ def read_env_file(path: Path) -> dict[str, str]:
     return values
 
 
+#: The only setting whose old name is not carried over.
+_LIVE = "LIVE_TRADING_ENABLED"
+
+
 def current_names(values: Mapping[str, str]) -> dict[str, str]:
     """Settings under their present names. Before version 5 they began with ``JARVIS_``, and those still work.
 
     Where a setting has both names, the present one counts, unless it is empty.
     """
     old, new = "JARVIS_", "APEX_"
+    if values.get(f"{old}{_LIVE}", "").strip().lower() in ("1", "true", "yes", "on") and f"{new}{_LIVE}" not in values:
+        # In earlier versions this name stopped the start. An upgrade must never turn it into a permission.
+        raise ConfigurationError(
+            f"{old}{_LIVE} is not used any more. Remove it. To allow real-money trading, read "
+            f"docs/LIVE_EXECUTION_POLICY.md and set {new}{_LIVE} yourself."
+        )
     known = {new + name[len(old) :]: value for name, value in values.items() if name.startswith(old)}
     for name, value in values.items():
         if not name.startswith(old) and (value or name not in known):

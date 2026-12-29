@@ -18,7 +18,7 @@ export async function page(root, _params, ctx) {
       card("Price sources", { kind: "fact", actions: ctx.can("analyze") ? button("Test all now", async () => { const r = await api.post("/providers/test"); await showSources(r.results); }, "small") : null, note: "“Working” means that a real call succeeded within the last hour." }, sources),
       card("Price history on this server", { wide: "w7", kind: "fact" }, data),
       card("Background jobs", { wide: "w5" }, jobs),
-      card("Real-money trading: off", { wide: "w5", note: "This version contains no code that can send a real order." }, live),
+      card("Real-money orders", { wide: "w5", actions: h("a", { class: "button small", href: "#/brokers" }, "Brokers") }, live),
       card("Audit log", { wide: "w7", actions: button("Verify", () => showHealth(true), "small"), note: ctx.can("admin") ? "Everyone's events, because you are an administrator." : "Your events only." }, audit))));
 
   const showHealth = async (say) => {
@@ -55,7 +55,7 @@ export async function page(root, _params, ctx) {
   }, { keep: true });
 
   await Promise.all([showHealth(), showSources(), showData(),
-    load(live, () => api.get("/live/readiness"), (r) => h("ul", { class: "list small" }, r.gates.map((g) => h("li", null, chip(g.passed ? "Met" : "Not met", g.passed ? "good" : "plain"), ` ${g.requirement}`, g.passed ? null : h("div", { class: "muted" }, g.detail))))),
+    load(live, () => api.get("/live/readiness"), (r) => h("ul", { class: "list small" }, h("li", null, chip(r.ready ? "Possible, each with your confirmation" : "Blocked", r.ready ? "bad" : "good")), r.gates.map((g) => h("li", null, chip(g.passed ? "Met" : "Not met", g.passed ? "good" : "plain"), ` ${g.requirement}`, g.passed ? null : h("div", { class: "muted" }, g.detail))))),
     load(audit, () => api.get(ctx.can("admin") ? "/admin/audit?limit=40" : "/audit/logs?limit=40"), (rows) => table([{ title: "Time", tight: true, cell: (r) => when(r.created_at) }, { title: "Event", cell: (r) => words(r.event_type.toLowerCase()) }, { title: "Details", cell: (r) => h("code", { class: "wrap small" }, JSON.stringify(r.details).slice(0, 160)) }], rows, { empty: "No events yet.", caption: "Audit log", cards: true, tall: true })),
   ]);
   void notice;

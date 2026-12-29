@@ -145,7 +145,7 @@ Every agent declares what data it needs, how long it may run, and its limits. An
 | # | Agent | What it does | Needs | Limits |
 |---|---|---|---|---|
 | 100 | `order_validation` | Asks the risk layer whether an order would be allowed, and explains each reason against it. | price history, a previewed order | The answer holds for this moment. The order is checked again when you place it. |
-| 101 | `order_routing` | Says where an order for this instrument may go, and why real money is not one of the places. | the application's own state | The assessment of rules is a summary of public sources, not legal advice. |
+| 101 | `order_routing` | Says where an order for this instrument may go, and what still blocks real money. | the application's own state | The assessment of rules is a summary of public sources, not legal advice. |
 | 102 | `execution_planning` | Chooses how an order should be worked: at once, with a limit, or spread over the day. | price history, a current price | This is a plan. Nothing is sent, and the paper account has no automatic slicing. |
 | 103 | `vwap_execution` | Splits an order so that each part follows the usual volume of its time of day. | price history | The volume of today can differ a lot from the average. This is a plan. Nothing is sent, and the paper account has no automatic slicing. |
 | 104 | `twap_execution` | Splits an order into equal parts over a period, at slightly irregular times. | only your input | Ignores how volume changes during the day. This is a plan. Nothing is sent, and the paper account has no automatic slicing. |

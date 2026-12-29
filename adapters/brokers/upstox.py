@@ -46,8 +46,9 @@ from services.markets.instruments import Instrument
 API, ORDERS, SANDBOX = "api.upstox.com", "api-hft.upstox.com", "api-sandbox.upstox.com"
 _IST = ZoneInfo("Asia/Kolkata")
 
-_ORDERING = frozenset({Capability.PLACE, Capability.MODIFY, Capability.CANCEL})
-_EVERYTHING = _ORDERING | {
+#: The sandbox takes, changes, and cancels orders, and answers no question about them.
+SANDBOX_CAPABILITIES = frozenset({Capability.PLACE, Capability.MODIFY, Capability.CANCEL})
+CAPABILITIES = SANDBOX_CAPABILITIES | {
     Capability.PROFILE,
     Capability.BALANCES,
     Capability.POSITIONS,
@@ -163,7 +164,7 @@ class UpstoxAdapter(BrokerAdapter):
         self._token = credentials.get("access_token", "")
         live = environment is Environment.LIVE
         super().__init__(
-            account_id, environment, _EVERYTHING if live else _ORDERING, office,
+            account_id, environment, CAPABILITIES if live else SANDBOX_CAPABILITIES, office,
             transport(client, (self._token, credentials.get("api_secret", ""))),
         )  # fmt: skip
         self._orders = ORDERS if live else SANDBOX

@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DIVISIONS = sorted((ROOT / "services" / "agents" / "divisions").glob("*.py"))
 FORBIDDEN = (
     "adapters", "apps", "httpx", "infrastructure", "requests", "services.accounts", "services.ai_gateway",
-    "services.execution.live_boundary", "services.execution.paper", "services.jobs", "services.market_data",
+    "services.brokers", "services.execution.gateway", "services.execution.paper", "services.jobs",
+    "services.market_data",
     "services.monitoring", "socket", "sqlalchemy", "subprocess", "urllib", "websockets", "os", "shutil",
 )  # fmt: skip
 

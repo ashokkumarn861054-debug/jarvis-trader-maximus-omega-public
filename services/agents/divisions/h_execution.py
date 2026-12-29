@@ -10,10 +10,10 @@ import numpy as np
 from pydantic import Field
 
 from core.contracts.vocabulary import DataClass, EvidenceLabel, Timeframe
-from core.exceptions import ApexError, InsufficientDataError
+from core.exceptions import InsufficientDataError
 from services.agents.framework import AgentContext, AgentOutput, AgentParams, Division, Need, NeedsInput, NotApplicable
 from services.agents.tools import counted, last, log_returns, percent
-from services.markets.compliance import assess
+from services.markets.compliance import assess, live_routes
 from services.quantitative.indicators import atr
 from services.quantitative.microstructure import square_root_impact
 from services.quantitative.statistics import newey_west_variance
@@ -98,15 +98,16 @@ def order_validation(ctx: AgentContext, params: CheckedOrder) -> AgentOutput:
 @H.agent(
     "order_routing",
     "Order routing",
-    purpose="Says where an order for this instrument may go, and why real money is not one of the places.",
-    method="Checks the instrument's support state, the rules of your country, and the state of the live-trading lock",
+    purpose="Says where an order for this instrument may go, and what still blocks real money.",
+    method="Checks the instrument's support state, the rules of your country, and the eight conditions for real orders",
     needs=(Need.SYSTEM,),
     outputs={
         "route": "paper account, or none",
         "reasons": "Why",
         "rules": "Assessment for your country with its sources",
-        "practice_broker": "State of the broker's practice connection",
-        "real_money": "Always false in this version",
+        "broker_accounts": "Connected broker accounts, their mode, and whether their records agree",
+        "real_money_routes": "Whether the loaded rules allow real-money orders for this instrument, broker by broker",
+        "real_money": "Whether a real-money order could be prepared now. The owner still has to confirm each one.",
     },
     limits=("The assessment of rules is a summary of public sources, not legal advice.",),
 )
@@ -117,12 +118,15 @@ def order_routing(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     paper = rules.get("support", item.support.value) == "paper_trading"
     reasons = [f"{item.name} is {str(rules.get('support', item.support.value)).replace('_', ' ')} here."]
     reasons += [str(g["detail"]) for g in live["gates"] if not g["passed"]][:2]
+    routes = live_routes(item, settings["jurisdiction"])
+    open_now = bool(live["ready"]) and any(r["permitted"] for r in routes)
+    met = f"{sum(bool(g['passed']) for g in live['gates'])} of {len(live['gates'])} conditions are met"
     return AgentOutput(
-        f"Orders for {item.symbol} {'go to the paper account' if paper else 'are not accepted'}. Real money is locked: "
-        f"{sum(bool(g['passed']) for g in live['gates'])} of {len(live['gates'])} conditions are met.",
+        f"Orders for {item.symbol} {'go to the paper account' if paper else 'are not accepted'}. "
+        + (f"Real money is open: {met}." if open_now else f"Real money is locked: {met}."),
         {
-            "route": "paper" if paper else None, "reasons": reasons, "rules": rules, "practice_broker": broker,
-            "real_money": False,
+            "route": "paper" if paper else None, "reasons": reasons, "rules": rules, "broker_accounts": broker,
+            "real_money_routes": routes, "real_money": open_now,
         },
     )  # fmt: skip
 
@@ -571,7 +575,7 @@ def duplicate_order_prevention(ctx: AgentContext, params: OrderParams) -> AgentO
         "differences": "What does not match",
         "ledger_total": "Balance recomputed from the ledger entries",
         "balance": "Balance shown by the account",
-        "practice_broker": "State of the broker's practice connection",
+        "broker_accounts": "Connected broker accounts, their mode, and whether their records agree",
     },
     limits=("Without a connected broker there is only one set of books to check.",),
 )
@@ -587,10 +591,10 @@ def broker_reconciliation(ctx: AgentContext, params: AgentParams) -> AgentOutput
     problems = list(found["discrepancies"])
     if total is not None and abs(total - balance) > 0.005 * max(1, len(amounts)) ** 0.5 + 0.01:
         problems.append(f"The ledger adds up to {total:,.2f}, but the balance is {balance:,.2f}.")
-    try:
-        broker = ctx.system("broker")
-    except ApexError as exc:
-        broker = {"status": "failing", "detail": exc.message}
+    broker = ctx.system("broker")
+    unclear = [a for a in broker["accounts"] if a["status"] == "connected" and not a["reconciled"]]
+    if unclear:
+        problems.append(f"{counted(len(unclear), 'broker account')} not in agreement with the broker's record.")
     return AgentOutput(
         f"The books agree. Checked: {counted(found['orders_checked'], 'order')} and "
         f"{counted(len(entries), 'ledger entry', 'ledger entries')}."
@@ -598,7 +602,7 @@ def broker_reconciliation(ctx: AgentContext, params: AgentParams) -> AgentOutput
         else f"The books do not agree. {problems[0]}",
         {
             "agrees": not problems, "differences": problems, "ledger_total": total, "balance": balance,
-            "practice_broker": broker,
+            "broker_accounts": broker,
         },
         warnings=["Stop trading in this account until the difference is explained."] if problems else [],
     )  # fmt: skip

@@ -64,7 +64,8 @@ CAPABILITIES = frozenset(
         Capability.ATTACHED_STOPS,
     }
 )
-_EXCHANGES = ("XNAS", "XNYS")
+#: How the instrument list names the listed shares and funds of the United States.
+_EXCHANGE = "US"
 
 _STATUS: Mapping[str, BrokerOrderStatus] = {
     "accepted": BrokerOrderStatus.PENDING,
@@ -125,7 +126,7 @@ class AlpacaAdapter(BrokerAdapter):
         self._host = LIVE if environment is Environment.LIVE else PAPER
 
     def symbol_for(self, instrument: Instrument) -> str:
-        if instrument.exchange not in _EXCHANGES or "." in instrument.symbol:
+        if instrument.exchange != _EXCHANGE or "." in instrument.symbol:
             raise BrokerCannotError(f"Alpaca orders are available for shares listed in the United States, not for "
                                     f"{instrument.symbol}.")  # fmt: skip
         return instrument.symbol
@@ -301,7 +302,7 @@ def _order_type(kind: OrderType) -> str:
 
 def _is_known(symbol: str) -> bool:
     try:
-        return get_instrument(symbol).exchange in _EXCHANGES
+        return get_instrument(symbol).exchange == _EXCHANGE
     except InvalidRequestError:
         return False
 

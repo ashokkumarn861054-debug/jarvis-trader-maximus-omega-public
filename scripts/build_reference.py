@@ -1,8 +1,9 @@
-"""Write the API, database, and market reference pages from the code.
+"""Write the API, broker, database, and market reference pages from the code.
 
     python scripts/build_reference.py
 
-Outputs ``docs/API.md``, ``docs/DATABASE.md``, and ``docs/MARKETS.md``. A test fails when they are out of date.
+Outputs ``docs/API.md``, ``docs/BROKERS.md``, ``docs/DATABASE.md``, and ``docs/MARKETS.md``. A test fails when they are
+out of date.
 """
 
 from __future__ import annotations
@@ -16,7 +17,9 @@ sys.path.insert(0, str(ROOT))
 
 from apps.api.deps import Requires  # noqa: E402
 from apps.api.main import ROUTERS  # noqa: E402
+from core.contracts.broker import Capability, Environment  # noqa: E402
 from infrastructure.database.models import Base  # noqa: E402
+from services.brokers.catalog import BROKERS, CHECKED_ON  # noqa: E402
 from services.market_data.providers.crypto import BinanceProvider, CoinbaseProvider, KrakenProvider  # noqa: E402
 from services.market_data.providers.keyed import (  # noqa: E402
     AlphaVantageProvider,
@@ -185,8 +188,101 @@ def markets_page() -> str:
     return "\n".join(lines) + "\n"
 
 
+def brokers_page() -> str:
+    """The capability matrix, from the same catalog that the Brokers page shows."""
+    lines = [
+        "# Brokers",
+        "",
+        _HEADER,
+        "",
+        "How an order may reach a broker is in [LIVE_EXECUTION_POLICY.md](LIVE_EXECUTION_POLICY.md). This page says "
+        "what each broker's interface offers and what this application can do with it.",
+        "",
+        f"Read in each broker's own documentation on {CHECKED_ON}. **No adapter has been connected to a real account, "
+        "a practice account, or a sandbox**, because that needs an account of your own. Mocks prove the adapter's "
+        "logic only. They do not prove a connection.",
+        "",
+        "Evidence levels: L0 checked without any connection, L1 tested together with stand-ins, L2 tested in the "
+        "broker's sandbox or practice system, L3 read a real account, L4 sent a real order that its owner authorized.",
+        "",
+        "## Matrix",
+        "",
+        "| Broker | Region | Adapter | Practice system | Real account here | Evidence |",
+        "|---|---|---|---|---|---|",
+    ]
+    for info in BROKERS.values():
+        practice, live = (info.systems.get(e) for e in (Environment.PRACTICE, Environment.LIVE))
+        adapter = " and ".join(
+            [name for name, entry in (("practice", practice), ("real", live)) if entry is not None]
+        )  # fmt: skip
+        lines.append(
+            f"| [{info.title}](#{info.id.replace('_', '-')}) | {_cell(info.region)} | {adapter or 'none'} | "
+            f"{_cell(info.practice)} | {_cell(info.permission)} | {info.evidence.partition(':')[0]} |"
+        )
+    lines += [
+        "",
+        "What the adapters can do, by the names that the code uses:",
+        "",
+        "| Broker | System | Can do | Cannot do |",
+        "|---|---|---|---|",
+    ]
+    for info in BROKERS.values():
+        for environment, entry in info.systems.items():
+            can = ", ".join(sorted(c.value.replace("_", " ") for c in entry.capabilities))
+            cannot = ", ".join(sorted(c.value.replace("_", " ") for c in Capability if c not in entry.capabilities))
+            system = "practice" if environment is Environment.PRACTICE else "real"
+            lines.append(f"| {info.title} | {system} | {can} | {cannot or 'nothing in this list'} |")
+    for info in BROKERS.values():
+        lines += ["", f'<a id="{info.id.replace("_", "-")}"></a>', f"## {info.title}", ""]
+        for label, value in (
+            ("Documentation", f"<{info.documentation}>, read on {CHECKED_ON}"),
+            ("Region", info.region),
+            ("Accounts", info.account_types),
+            ("Markets", info.markets),
+            ("Sign-in", info.sign_in),
+            ("How long a sign-in lasts", info.session_life),
+            ("Order types", info.order_types),
+            ("Practice system", info.practice),
+            ("Streaming", info.streaming),
+            ("Limits", info.limits),
+            ("Price data", info.data),
+            ("Real money for residents of India", info.permission),
+            ("Terms", info.terms),
+            ("Adapter", "yes" if info.systems else "no"),
+            ("Evidence", info.evidence),
+        ):
+            lines.append(f"- **{label}:** {value}")
+        lines += [f"- **Limitation:** {limit}" for limit in info.limitations]
+        for environment, entry in info.systems.items():
+            system = "practice" if environment is Environment.PRACTICE else "real"
+            lines += ["", f"To connect a {system} account:", ""]
+            lines += [f"{number}. {step}" for number, step in enumerate(entry.steps, 1)]
+            lines.append(
+                f"{len(entry.steps) + 1}. On the Brokers page, choose {info.title} and enter what it asks for."
+            )
+    lines += [
+        "",
+        "## Adding a broker",
+        "",
+        "1. Read its official documentation and terms, and add a dated entry to `services/brokers/catalog.py`.",
+        "2. Write an adapter in `adapters/brokers/` that fulfils `BrokerAdapter` (`services/brokers/adapter.py`). It "
+        "translates only. It has no limits, no retries of its own, and no way to skip the gateway: sending needs a "
+        "signed permit that works once.",
+        "3. Declare what it can do. The gateway refuses what an adapter does not declare.",
+        "4. Copy message shapes from the documentation into `tests/brokers/` and run the shared contract tests on it.",
+        "5. Add the rules for its route to `services/markets/compliance.py`. Without a rule, real money stays blocked.",
+        "6. Say in the catalog what was proved. L2 needs its sandbox, and L4 a real order that the owner authorized.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def pages() -> dict[str, str]:
-    return {"docs/API.md": api_page(), "docs/DATABASE.md": database_page(), "docs/MARKETS.md": markets_page()}
+    return {
+        "docs/API.md": api_page(),
+        "docs/BROKERS.md": brokers_page(),
+        "docs/DATABASE.md": database_page(),
+        "docs/MARKETS.md": markets_page(),
+    }
 
 
 def main() -> int:

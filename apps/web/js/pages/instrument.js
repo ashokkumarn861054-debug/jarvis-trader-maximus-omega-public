@@ -50,7 +50,7 @@ export async function page(root, [symbol], ctx) {
       h("div", { class: "w4" }, side)));
 
   put(side,
-    card("Paper order", { kind: "account" }, form || notice("", "Prices only", "Paper trading is not available for this instrument.")),
+    card("New order", { kind: "account" }, form || notice("", "Prices only", "Paper trading is not available for this instrument.")),
     card("Trading hours", {}, facts([
       ["Now", chip(info.calendar.is_open ? "Open" : "Closed", info.calendar.is_open ? "good" : "plain")],
       info.calendar.never_closes ? ["Hours", "All day, every day"] : ["Next opening", when(info.calendar.next_open)],

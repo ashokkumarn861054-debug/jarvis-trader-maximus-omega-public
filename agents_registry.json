@@ -3039,6 +3039,10 @@
      "result": "passed"
     },
     {
+     "test": "tests.agents.test_division_e::test_a_computer_that_cannot_load_xgboost_does_without_it",
+     "result": "passed"
+    },
+    {
      "test": "tests.agents.test_contracts::test_contract[model_evaluation]",
      "result": "passed"
     },
@@ -3161,6 +3165,10 @@
    "test_evidence": [
     {
      "test": "tests.agents.test_division_e::test_xgboost_shows_how_much_it_memorised",
+     "result": "passed"
+    },
+    {
+     "test": "tests.agents.test_division_e::test_a_computer_that_cannot_load_xgboost_does_without_it",
      "result": "passed"
     },
     {
@@ -5270,8 +5278,8 @@
    "division": "H",
    "division_title": "Execution",
    "title": "Order routing",
-   "purpose": "Says where an order for this instrument may go, and why real money is not one of the places.",
-   "method": "Checks the instrument's support state, the rules of your country, and the state of the live-trading lock",
+   "purpose": "Says where an order for this instrument may go, and what still blocks real money.",
+   "method": "Checks the instrument's support state, the rules of your country, and the eight conditions for real orders",
    "data_needed": [
     "system"
    ],
@@ -5287,8 +5295,9 @@
     "route": "paper account, or none",
     "reasons": "Why",
     "rules": "Assessment for your country with its sources",
-    "practice_broker": "State of the broker's practice connection",
-    "real_money": "Always false in this version"
+    "broker_accounts": "Connected broker accounts, their mode, and whether their records agree",
+    "real_money_routes": "Whether the loaded rules allow real-money orders for this instrument, broker by broker",
+    "real_money": "Whether a real-money order could be prepared now. The owner still has to confirm each one."
    },
    "limitations": [
     "The assessment of rules is a summary of public sources, not legal advice."
@@ -5899,7 +5908,7 @@
     "differences": "What does not match",
     "ledger_total": "Balance recomputed from the ledger entries",
     "balance": "Balance shown by the account",
-    "practice_broker": "State of the broker's practice connection"
+    "broker_accounts": "Connected broker accounts, their mode, and whether their records agree"
    },
    "limitations": [
     "Without a connected broker there is only one set of books to check."

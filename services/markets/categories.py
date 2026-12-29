@@ -33,7 +33,7 @@ class CategoryAssessment:
     execution: str
 
 
-_NO_BROKER = "No broker is connected. The paper account is the only execution venue."
+_NO_BROKER = "None in this application. The paper account is the only place for orders."
 
 ASSESSMENTS: tuple[CategoryAssessment, ...] = (
     CategoryAssessment(
@@ -48,12 +48,12 @@ ASSESSMENTS: tuple[CategoryAssessment, ...] = (
         "Alpha Vantage free keys return the latest 100 days; Twelve Data returns up to 5,000 bars per call",
         "Real time on Twelve Data, end of day on a free Alpha Vantage key",
         "Free keys are for personal or internal use",
-        _NO_BROKER,
+        "Alpaca: a practice account, and a real account for reading. Real orders are blocked for residents of India",
         "Indian residents: Liberalised Remittance Scheme limits, no margin",
         "API key",
         "Free: 800 calls a day on Twelve Data",
         "Contract tests on recorded shapes; live check with the vendors' public demo keys",
-        "Paper only",
+        "Paper, and practice at Alpaca",
     ),
     CategoryAssessment(
         MarketCategory.INDIAN_EQUITIES,
@@ -68,12 +68,12 @@ ASSESSMENTS: tuple[CategoryAssessment, ...] = (
         "Intraday bars during the session, end of day otherwise",
         "Upstox allows private use only, including paper trading, and expects an Upstox account. NSE's website "
         "terms prohibit automated collection and any virtual-trading use, so no NSE downloader is included",
-        _NO_BROKER,
+        "Upstox and Zerodha, once you connect your own account. Real orders stay off until you allow them",
         "SEBI rules for API and algorithmic orders",
         "None for Upstox history; private-use confirmation in settings",
         "Free",
         "Contract tests on recorded shapes; live check against Upstox",
-        "Paper only",
+        "Paper, and your own account at Upstox or Zerodha",
     ),
     CategoryAssessment(
         MarketCategory.INTERNATIONAL_EQUITIES,
@@ -106,12 +106,12 @@ ASSESSMENTS: tuple[CategoryAssessment, ...] = (
         "Daily history on all three; intraday on Twelve Data",
         "Real time on Twelve Data, daily from the European Central Bank",
         "Central-bank reference rates are not dealing prices",
-        _NO_BROKER,
+        "OANDA: a practice account only",
         "Indian residents: RBI-authorised persons and platforms only",
         "API key, or none for European Central Bank rates",
         "Free tiers available",
         "Contract tests on recorded shapes; live check with the vendors' public demo keys",
-        "Paper only",
+        "Paper, and practice at OANDA",
     ),
     CategoryAssessment(
         MarketCategory.CRYPTOCURRENCIES,
@@ -129,7 +129,7 @@ ASSESSMENTS: tuple[CategoryAssessment, ...] = (
         "India: providers must be registered with FIU-IND",
         "None for public data",
         "Free",
-        "Contract tests on documented shapes; live connection not verified from the build environment",
+        "Contract tests on documented shapes; live check against Binance, Kraken, and Coinbase",
         "Paper only, long only",
     ),
     CategoryAssessment(

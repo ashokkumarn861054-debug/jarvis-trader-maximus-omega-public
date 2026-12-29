@@ -4,7 +4,9 @@ What this application does not do, does only roughly, or has not been checked. R
 
 ## The largest
 
-- It trades on paper only. There is no code that can send a real order.
+- **No broker connection has ever been used with a real account, a practice account, or a sandbox.** The adapters for
+  Upstox, Zerodha, Alpaca, and OANDA were tested with message shapes copied from the brokers' documentation. The first
+  real order you confirm is also the first real test, so make it the smallest one your broker accepts.
 - No forecast here is certain, and a good back-test is not a promise about the future.
 - The price sources have been used for hours, not weeks. Binance, Kraken, Coinbase, and the European Central Bank's
   rates were tried on 29 December 2026, and Upstox on 28 and 29 December. Twelve Data and Alpha Vantage were called
@@ -69,13 +71,25 @@ What this application does not do, does only roughly, or has not been checked. R
 - News tone comes from a word list, which misses irony and context.
 - Reading a chart screenshot reports what is in the picture and never gives a direction.
 - An agent that runs out of time is reported as timed out, but its calculation stops only when it next checks.
-- The OANDA practice-account adapter is not connected to any page or route and has never been used with a real
-  account.
+
+## Broker accounts
+
+- Upstox and Zerodha accept orders through their interfaces only from a static internet address that you register with
+  them (a SEBI rule since 1 April 2026). Most home connections have a changing address.
+- Upstox and Zerodha end every sign-in in the early morning, so you sign in again each day.
+- Neither can attach a stop-loss to an order. The application prepares it as a second order after the fill. Until you
+  confirm that one, nothing limits the loss.
+- Shares only at Upstox, Zerodha, and Alpaca, and currency pairs only at OANDA. No futures or options.
+- Real orders for United States shares are blocked for residents of India until someone qualified has confirmed the
+  route. Other countries of residence are blocked altogether.
+- Prices and order states are asked for every 15 seconds. The brokers' live streams are not used.
+- An order placed in the broker's own app counts here once it fills, and shows as a difference that you accept.
 
 ## Accounts, security, and operations
 
-- Email addresses are not verified, there is no two-factor sign-in, and there is no password reset by email. The
-  server's owner can reset a password from the command line.
+- Email addresses are not verified, and there is no password reset by email. The server's owner can reset a password
+  from the command line. An authenticator app protects real orders, looser limits, and turning off a stop, not the
+  sign-in itself.
 - Signing out clears the sign-in from that browser only. A token copied elsewhere keeps working until it expires
   (8 hours unless you change it) or you choose **Sign out everywhere** on the Settings page.
 - Sign-in protection and request limits are counted in each server process. Running several copies multiplies the

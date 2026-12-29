@@ -228,9 +228,12 @@ class Settings:
     def __post_init__(self) -> None:
         if not isinstance(self.live_trading_enabled, bool):
             raise ConfigurationError("live_trading_enabled must be true or false.")
-        for name, value in (("ORDER", self.live_max_order_value), ("DAY", self.live_max_day_value)):
+        for name, value in (
+            ("APEX_LIVE_MAX_ORDER_VALUE", self.live_max_order_value),
+            ("APEX_LIVE_MAX_DAY_VALUE", self.live_max_day_value),
+        ):
             if not 1.0 <= value <= 10_000_000.0:
-                raise ConfigurationError(f"APEX_LIVE_MAX_{name}_VALUE must be between 1 and 10,000,000.")
+                raise ConfigurationError(f"{name} must be between 1 and 10,000,000.")
         if self.live_max_order_value > self.live_max_day_value:
             raise ConfigurationError("APEX_LIVE_MAX_ORDER_VALUE cannot be above APEX_LIVE_MAX_DAY_VALUE.")
         if len(self.encryption_key) != 32:

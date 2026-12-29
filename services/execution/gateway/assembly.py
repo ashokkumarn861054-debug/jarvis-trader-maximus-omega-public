@@ -19,6 +19,7 @@ from services.execution.gateway.book import OrderBook
 from services.execution.gateway.facts import FactDesk
 from services.execution.gateway.judge import Judge
 from services.execution.gateway.locks import AccountLocks
+from services.execution.gateway.overview import BrokerOverview
 from services.execution.gateway.service import OrderGateway
 from services.execution.gateway.standing import Standing
 from services.execution.gateway.switches import KillSwitches
@@ -35,6 +36,7 @@ class BrokerTrading:
     switches: KillSwitches
     gateway: OrderGateway
     sync: AccountSync
+    overview: BrokerOverview
 
 
 def assemble(
@@ -60,4 +62,5 @@ def assemble(
     gateway = OrderGateway(
         db, clock, accounts, office, authority, switches, book, desk, judge, sync, locks, limits
     )  # fmt: skip
-    return BrokerTrading(accounts, authorizations, switches, gateway, sync)
+    overview = BrokerOverview(db, settings, clock, authorizations, switches)
+    return BrokerTrading(accounts, authorizations, switches, gateway, sync, overview)

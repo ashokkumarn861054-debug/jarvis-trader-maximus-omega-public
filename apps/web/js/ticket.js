@@ -1,7 +1,8 @@
-// The order form for the paper account. It always shows the risk check and the charges before an order is sent.
+// The order form. It starts on the paper account every time, and it always shows the checks and the charges first.
 import { api } from "./api.js";
+import { brokerAccounts, modeBadge, MODES, newKey, openOrder } from "./brokerage.js";
 import { symbolBox } from "./symbolbox.js";
-import { amount, button, chip, facts, field, freshness, h, input, money, notice, num, pct, price, problem, put, signed, sourceName, tabs, toast, words } from "./ui.js";
+import { amount, button, chip, facts, field, freshness, h, input, money, notice, num, pct, price, problem, put, select, signed, sourceName, tabs, toast, words } from "./ui.js";
 
 const TYPES = [["MARKET", "Market"], ["LIMIT", "Limit"], ["STOP", "Stop entry"]];
 
@@ -39,6 +40,37 @@ export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, o
   const place = button("Place paper order", () => send(), "primary");
   place.hidden = true;
   let checked = null;
+
+  // Which account the order is for. Paper is chosen again on every visit, so that a real order is always a decision.
+  let accounts = [];
+  let account = null;
+  const badge = h("div", { class: "order-head" }, modeBadge("paper"));
+  const where = select([["", "Paper account"]], "");
+  const whereField = field("Account", where);
+  whereField.hidden = true;
+  const product = select([["delivery", "Delivery"], ["intraday", "Closed the same day"]], "delivery");
+  const valid = select([["DAY", "Today"], ["GTC", "Until cancelled"]], "DAY");
+  const atBroker = h("div", { class: "fields" }, field("Kind of trade", product), field("Valid", valid));
+  const sizer = ctx.can("analyze") ? button("Size it by risk", () => size(), "small quiet", { title: "The quantity that loses 1% of the account at the stop, within your limits" }) : null;
+  const pickAccount = () => {
+    account = accounts.find((a) => a.id === where.value) || null;
+    const mode = account?.mode || "paper";
+    form.dataset.mode = mode;
+    put(badge, modeBadge(mode), account ? h("span", { class: "small muted" }, MODES[mode].text) : null);
+    atBroker.hidden = !account;
+    if (sizer) sizer.hidden = Boolean(account);
+    buttons[1].textContent = account ? "Sell" : "Sell short";
+    forget();
+  };
+  where.addEventListener("change", pickAccount);
+  const offer = (list) => {
+    accounts = list.filter((a) => a.status === "connected");
+    whereField.hidden = !accounts.length;
+    const chosen = account?.id || "";
+    put(where, h("option", { value: "" }, "Paper account"), accounts.map((a) => h("option", { value: a.id, disabled: a.mode === "live_read_only" }, `${a.mode === "live_trading" ? "REAL MONEY: " : a.mode === "practice" ? "Practice: " : ""}${a.label} ${a.hint}${a.mode === "live_read_only" ? " (read only)" : ""}`)));
+    where.value = accounts.some((a) => a.id === chosen && a.mode !== "live_read_only") ? chosen : "";
+    if (where.value !== chosen || account) pickAccount();
+  };
 
   const showEntry = () => { entryField.hidden = kind === "MARKET"; };
   const value = (box) => (box.value === "" ? undefined : Number(box.value));
@@ -79,7 +111,8 @@ export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, o
     place.hidden = true;
     const order = body();
     // The key is made here, so a double click or a lost answer never places the order twice.
-    order.idempotency_key = crypto.randomUUID?.() || `web-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    order.idempotency_key = newKey();
+    if (account) return checkAtBroker(order);
     try {
       const view = await api.post("/demo/orders/preview", order);
       checked = order;
@@ -89,6 +122,18 @@ export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, o
     } catch (error) {
       put(result, problem(error));
     }
+  }
+
+  /** For an account at a broker the check stores a draft, and the person confirms it in its own dialog. */
+  async function checkAtBroker(order) {
+    try {
+      const draft = await api.post("/broker-orders", { ...order, account_id: account.id, product: product.value, time_in_force: valid.value });
+      put(result);
+      openOrder(ctx, draft, { onChange: (done) => { if (done && !["draft", "withdrawn", "refused"].includes(done.state)) { quantity.value = ""; forget(); onPlaced(done); } } });
+    } catch (error) {
+      put(result, problem(error), error.body?.order_id ? button("See every check", () => openOrder(ctx, error.body.order_id), "small") : null);
+    }
+    return undefined;
   }
 
   function preview(view, kind) {
@@ -123,13 +168,19 @@ export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, o
   }
 
   const form = h(
-    "form", { class: "stack ticket", on: { submit: (event) => { event.preventDefault(); check(); }, input: forget } },
-    fixed ? null : field("Instrument", place_),
+    "form", { class: "stack ticket", data: { mode: "paper" }, on: { submit: (event) => { event.preventDefault(); check(); }, input: forget } },
+    badge, whereField, fixed ? null : field("Instrument", place_),
     h("div", { class: "sides", role: "group", "aria-label": "Side" }, buttons), types,
     h("div", { class: "fields" }, field("Quantity", quantity), entryField, field("Stop loss", stop), field("Take profit", target)),
-    h("div", { class: "row" }, h("button", { type: "submit" }, "Check risk and cost"), ctx.can("analyze") ? button("Size it by risk", size, "small quiet", { title: "The quantity that loses 1% of the account at the stop, within your limits" }) : null, place),
+    atBroker,
+    h("div", { class: "row" }, h("button", { type: "submit" }, "Check risk and cost"), sizer, place),
     result,
   );
+  atBroker.hidden = true;
+  brokerAccounts(ctx).then(offer).catch(() => {});
+  // The list may change while the form is open: a permission ends by itself.
+  const again = () => { if (form.isConnected) brokerAccounts(ctx, { fresh: true }).then(offer).catch(() => {}); else window.removeEventListener("brokerchange", again); };
+  window.addEventListener("brokerchange", again);
   choose(side);
   showEntry();
   form.fill = (values) => { if (values.stop) stop.value = values.stop; if (values.symbol) instrument.value = values.symbol; if (values.quantity) quantity.value = values.quantity; if (values.target) target.value = values.target; forget(); };

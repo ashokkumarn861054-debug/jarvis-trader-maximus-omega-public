@@ -16,7 +16,7 @@ from core.exceptions import PermissionDeniedError
 from core.observability import METRICS
 from infrastructure.database.models import AuditLogRecord
 from services.accounts.permissions import ADMIN, ANALYZE, READ, Principal
-from services.execution.live_boundary import readiness_summary
+from services.brokers.catalog import broker_info
 
 router = APIRouter(prefix="/api/v1", tags=["System"])
 
@@ -52,7 +52,7 @@ def metrics(request: Request) -> str:
             raise PermissionDeniedError("The metrics token is missing or wrong.")
     elif settings.is_strict:
         raise PermissionDeniedError("Set APEX_METRICS_TOKEN to read metrics on this server.")
-    METRICS.gauge("live_trading_enabled", 0.0)
+    METRICS.gauge("live_trading_enabled", float(settings.live_trading_enabled))
     return METRICS.render_prometheus()
 
 
@@ -76,8 +76,8 @@ def providers(request: Request, caller: Reader) -> dict[str, Any]:
     container = get_container(request)
     return {
         "market_data": container.market_data.summary(),
-        "broker": container.live_boundary.broker_connection_procedure(),
-        "live_trading_enabled": False,
+        "brokers": container.brokers.overview.for_agents(caller.user_id),
+        "live_trading_enabled": container.settings.live_trading_enabled,
     }
 
 
@@ -104,7 +104,17 @@ def provider_diagnostics(request: Request, caller: Reader) -> dict[str, Any]:
             "detail": "Fills are simulated by this application. No order leaves it.",
         }
     )
-    return {"live_trading_enabled": False, "providers": entries}
+    for account in container.brokers.overview.for_agents(caller.user_id)["accounts"]:
+        entries.append(
+            {
+                "name": account["broker"],
+                "title": broker_info(account["broker"]).title,
+                "category": "execution",
+                "state": str(account["mode"]).upper(),
+                "detail": f"Connection: {account['status'].replace('_', ' ')}.",
+            }
+        )
+    return {"live_trading_enabled": container.settings.live_trading_enabled, "providers": entries}
 
 
 @router.post("/providers/test")
@@ -117,16 +127,10 @@ def test_providers(request: Request, caller: Analyst) -> dict[str, Any]:
 
 @router.get("/live/readiness")
 def live_readiness(request: Request, caller: Reader) -> dict[str, Any]:
-    """Which conditions for real-money trading are met. This build never enables it, whatever they say."""
+    """Which conditions for a real-money order are met. The answer opens nothing: every order is checked again."""
     container = get_container(request)
     audit = container.check_audit(max_age_seconds=60.0)
-    account = container.paper.ensure_account(caller.user_id)
-    check = container.live_boundary.evaluate_readiness(
-        audit_chain_valid=audit.valid,
-        emergency_stop_active=bool(account["emergency_stop"]),
-        reconciled=bool(container.paper.reports.reconcile(caller.user_id)["reconciled"]),
-    )
-    return readiness_summary(check, container.live_boundary.broker_connection_procedure)
+    return container.brokers.overview.readiness(caller.user_id, audit_valid=audit.valid)
 
 
 @router.get("/audit/verify")

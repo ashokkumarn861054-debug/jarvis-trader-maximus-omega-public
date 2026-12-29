@@ -19,7 +19,7 @@ This describes what the code does and what it does not. No outside party has tes
 | Role | Permissions |
 |---|---|
 | viewer | `read`, `manage` |
-| trader | `read`, `analyze`, `demo`, `manage` |
+| trader | `read`, `analyze`, `demo`, `manage`, `broker` |
 | admin | all, including `admin` |
 
 API keys (`jrv_…`) are stored only as SHA-256 hashes, shown once, can expire, and can be revoked at once. A key can
@@ -55,7 +55,17 @@ Secrets are removed from log lines. `GET /api/v1/security/sbom` lists every inst
 
 ## Trading safety
 
-Real-money trading cannot be switched on: see [RISK.md](RISK.md#real-money). Agents cannot place orders.
+Real orders are off until the operator and the owner of the account have both allowed them, and a person confirms each
+one: see [LIVE_EXECUTION_POLICY.md](LIVE_EXECUTION_POLICY.md). Agents, strategies, AI apps, and API keys cannot place
+one. The permission `broker`, which connects accounts and confirms orders, is never given to a key.
+
+- An authenticator app (six-digit codes, RFC 6238) can be set up in the settings. It is needed for the permission to
+  trade real money. Once it is set up, looser risk limits and turning off an emergency stop ask for it too. A code works
+  once, and wrong codes are limited like wrong passwords.
+- Broker keys and tokens are encrypted with AES-256-GCM, bound to their account, and never returned or logged. A broker
+  password is never asked for.
+- Broker connections go only to the fixed hosts of the four brokers, refuse redirects, and send an order only with a
+  signed permit that works once.
 
 ## Checks that run on every change
 
@@ -67,8 +77,8 @@ existed on 28 December 2026.
 
 ## Not there yet
 
-- No second sign-in factor, no email verification, and no password reset by email (an administrator resets with
-  `python -m scripts.manage_users reset-password`).
+- The sign-in itself has no second factor, there is no email verification, and no password reset by email (an
+  administrator resets with `python -m scripts.manage_users reset-password`).
 - Rate limits and lockouts are counted per server process.
 - TLS is not built in: put a reverse proxy or a host's HTTPS in front before opening the server to a network.
 - Secrets come from environment variables; there is no key management service or automatic rotation.

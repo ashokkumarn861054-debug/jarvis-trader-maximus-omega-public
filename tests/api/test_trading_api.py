@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 from collections.abc import Iterator
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import pytest
@@ -188,14 +189,20 @@ def test_a_price_file_is_imported_once_and_then_used(server: Server) -> None:
     assert person.get("/data/datasets").json()[0]["dataset_id"] == first["dataset_id"]
 
 
-def test_real_money_trading_cannot_be_reached(server: Server) -> None:
+def test_a_new_installation_cannot_reach_real_money(server: Server) -> None:
+    """Out of the box there is no real account, the operator's switch is off, and nothing else can turn it on."""
     person = server.person("dreamer")
     readiness = person.get("/live/readiness").json()
-    assert readiness["ready"] is False
-    assert readiness["live_trading_enabled"] is False
-    assert readiness["blocking_reasons"]
+    assert readiness["ready"] is False and readiness["live_trading_enabled"] is False
+    assert readiness["accounts_open_for_orders"] == [] and readiness["blocking_reasons"]
+    assert {k for k, passed in readiness["checks"].items() if passed} == {"no_emergency_stop", "audit_log"}
+    assert person.get("/brokers/accounts").json() == []
+    # The switch is in the operator's settings file only. No route writes it, and settings cannot be changed at run
+    # time.
     paths = server.client.get("/api/openapi.json").json()["paths"]
-    assert not [p for p in paths if "live" in p and p != "/api/v1/live/readiness"]
+    assert not [p for p, how in paths.items() if "live" in p and set(how) != {"get"}]
+    with pytest.raises(FrozenInstanceError):
+        server.container.settings.live_trading_enabled = True  # type: ignore[misc]
 
 
 # Live prices --------------------------------------------------------------------------------------------------

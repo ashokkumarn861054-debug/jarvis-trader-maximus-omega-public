@@ -18,6 +18,7 @@ from apps.api.main import create_app
 from core.configuration.settings import Settings
 from core.contracts.vocabulary import DataClass, Timeframe
 from services.market_data.service import MarketDataService
+from tests.support.broker import FakeUpstox
 from tests.support.market import NSE_OPEN, Clock, ScriptedProvider
 
 PASSWORD = "correct horse battery"  # noqa: S105
@@ -30,6 +31,8 @@ class Server:
     container: AppContainer
     clock: Clock
     provider: ScriptedProvider
+    #: The pretend Upstox, when the test asked for one.
+    broker: FakeUpstox | None = None
     _count: Iterator[int] = field(default_factory=lambda: itertools.count(1))
 
     def person(self, name: str = "alice", role: str | None = None) -> Person:
@@ -99,7 +102,12 @@ test_settings.__test__ = False  # type: ignore[attr-defined]
 
 
 def make_server(
-    folder: Path, *, now: datetime = NSE_OPEN, data_class: DataClass = DataClass.LIVE, **changes: Any
+    folder: Path,
+    *,
+    now: datetime = NSE_OPEN,
+    data_class: DataClass = DataClass.LIVE,
+    with_broker: bool = False,
+    **changes: Any,
 ) -> Server:
     """The application and its scripted prices, before it starts."""
     settings = test_settings(folder, **changes)
@@ -108,14 +116,16 @@ def make_server(
     provider.set_price(SHARE, 999.9, 1000.1)
     closes = [1000.0 * (1 + 0.005 * (1 if i % 2 else -1) + 0.0002 * i) for i in range(400)]
     provider.set_closes(SHARE, Timeframe.D1, closes, volume=2_000_000.0)
+    broker = FakeUpstox(clock) if with_broker else None
     container = AppContainer(
         settings,
         market_data=lambda db: MarketDataService(
             [provider], db=db, stale_after_seconds=60, clock=clock, monotonic=clock.monotonic
         ),
         clock=clock,
+        broker_client=broker.client() if broker else None,
     )
-    return Server(TestClient(create_app(container=container)), container, clock, provider)
+    return Server(TestClient(create_app(container=container)), container, clock, provider, broker)
 
 
 @contextmanager

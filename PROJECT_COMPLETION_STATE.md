@@ -117,7 +117,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 | DAT-05 | P2 | Real calls to Binance, Kraken, Coinbase, and the European Central Bank's rates, including the exchange stream and order books. | VERIFIED |
 | MKT-01 | P2 | All thirteen market categories with their instruments, sources, limits, and a clear support state. | VERIFIED |
 | MKT-02 | P0 | Data, account, and order connections are separate, and nothing is called connected without proof. | VERIFIED |
-| MKT-03 | P1 | An OANDA practice-account adapter that cannot reach the live service. | VERIFIED |
+| MKT-03 | P1 | An OANDA practice-account adapter that reaches the practice system and no other address. | VERIFIED |
 | MKT-04 | P2 | Use the practice adapter with a real practice account. | BLOCKED_EXTERNAL |
 | MKT-05 | P0 | Jurisdiction rules for a person in India, with unavailable markets marked. | VERIFIED |
 
@@ -142,7 +142,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 | RSK-04 | P0 | Stale or invalid prices are refused and do not set off stops. | VERIFIED |
 | RSK-05 | P0 | An emergency stop. | VERIFIED |
 | RSK-06 | P0 | A tamper-evident audit log. | VERIFIED |
-| RSK-07 | P0 | Real-money trading is off and cannot be reached. | VERIFIED |
+| RSK-07 | P0 | Real-money trading is off until the operator allows it and the owner gives a permission with narrow bounds. | VERIFIED |
 | RSK-08 | P1 | Portfolio risk figures: value at risk, shortfall, stress, drawdown, correlation, and time to exit. | VERIFIED |
 | RSK-09 | P0 | Paper accounting that books every rupee, with real charges. | VERIFIED |
 

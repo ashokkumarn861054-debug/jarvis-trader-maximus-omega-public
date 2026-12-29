@@ -6,10 +6,12 @@ import sys
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
+import segno
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
 from apps.api.deps import SESSION_COOKIE, Requires, caller_address, get_container, request_is_https
+from apps.api.proof import Proof
 from apps.mcp.address import is_this_computer
 from apps.mcp.bundle import build_bundle, manifest
 from core.exceptions import InvalidRequestError, ProviderUnavailableError
@@ -38,6 +40,10 @@ class PasswordChange(BaseModel):
 
 class PasswordConfirmation(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
+
+
+class FactorCode(BaseModel):
+    code: str = Field(min_length=6, max_length=12)
 
 
 class KeyRequest(BaseModel):
@@ -86,7 +92,7 @@ def sign_in_options(request: Request) -> dict[str, Any]:
         "registration_open": container.accounts.can_register(),
         "app": container.settings.app_name,
         "version": container.settings.version,
-        "live_trading_enabled": False,
+        "live_trading_enabled": container.settings.live_trading_enabled,
         "simulation_enabled": container.settings.simulation_enabled,
     }
 
@@ -118,7 +124,7 @@ def sign_out(request: Request, response: Response, caller: Reader, everywhere: b
 
 
 @router.get("/auth/me")
-def me(caller: Reader) -> dict[str, Any]:
+def me(request: Request, caller: Reader) -> dict[str, Any]:
     """Who is calling, and what they may do."""
     return {
         "user_id": caller.user_id,
@@ -126,7 +132,7 @@ def me(caller: Reader) -> dict[str, Any]:
         "role": caller.role,
         "permissions": sorted(caller.scopes),
         "signed_in_with": caller.method,
-        "live_trading_enabled": False,
+        "live_trading_enabled": get_container(request).settings.live_trading_enabled,
     }
 
 
@@ -136,6 +142,35 @@ def change_password(body: PasswordChange, request: Request, response: Response, 
     accounts = get_container(request).accounts
     user = accounts.change_password(caller.user_id, body.current_password, body.new_password, caller_address(request))
     return _session_response(request, response, user, body.cookie)
+
+
+@router.get("/auth/second-step")
+def second_step(request: Request, caller: Owner) -> dict[str, Any]:
+    """Whether an authenticator app is set up. Real-money trading needs one."""
+    return get_container(request).accounts.second_factor(caller.user_id)
+
+
+@router.post("/auth/second-step")
+def start_second_step(body: PasswordConfirmation, request: Request, caller: Owner) -> dict[str, Any]:
+    """Begin to set up an authenticator app. The answer holds the key once, as text and as squares for a picture."""
+    made = get_container(request).accounts.start_second_factor(caller.user_id, body.password, caller_address(request))
+    code = segno.make(made["address"], error="m", micro=False)
+    return {**made, "squares": ["".join("1" if dark else "0" for dark in row) for row in code.matrix]}
+
+
+@router.post("/auth/second-step/confirm")
+def confirm_second_step(body: FactorCode, request: Request, caller: Owner) -> dict[str, Any]:
+    """Finish the setup with the first code from the app."""
+    return get_container(request).accounts.confirm_second_factor(caller.user_id, body.code, caller_address(request))
+
+
+@router.post("/auth/second-step/remove")
+def remove_second_step(body: Proof, request: Request, caller: Owner) -> dict[str, str]:
+    """Stop using the authenticator app. Any permission for real money ends with it."""
+    get_container(request).accounts.remove_second_factor(
+        caller.user_id, body.password, body.code, caller_address(request)
+    )
+    return {"status": "removed"}
 
 
 @router.delete("/auth/account")

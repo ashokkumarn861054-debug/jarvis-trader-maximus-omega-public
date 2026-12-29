@@ -45,6 +45,27 @@ def test_migrate_then_manage_accounts(tmp_path: Path) -> None:
     assert weak.returncode == 1
 
 
+def test_a_lost_authenticator_can_be_removed_at_the_command_line(tmp_path: Path) -> None:
+    (tmp_path / "data").mkdir()
+    created = tool(
+        tmp_path, "scripts.manage_users", "create", "a@example.test", APEX_NEW_PASSWORD="long enough words 7"
+    )
+    assert created.returncode == 0, created.stderr
+    none = tool(tmp_path, "scripts.manage_users", "clear-authenticator", "a@example.test")
+    assert none.returncode == 0 and "has no authenticator" in none.stdout
+    now = "2026-12-29 10:00:00.000000"
+    with closing(sqlite3.connect(tmp_path / "data" / "app.db")) as db, db:
+        db.execute(
+            "INSERT INTO second_factors (user_id, secret_blob, confirmed_at, last_step, created_at) "
+            "SELECT id, ?, ?, 0, ? FROM users", (b"sealed", now, now),
+        )  # fmt: skip
+    gone = tool(tmp_path, "scripts.manage_users", "clear-authenticator", "a@example.test")
+    assert gone.returncode == 0 and "Real orders are blocked" in gone.stdout, gone.stderr
+    with closing(sqlite3.connect(tmp_path / "data" / "app.db")) as db:
+        assert db.execute("SELECT count(*) FROM second_factors").fetchone() == (0,)
+        assert db.execute("SELECT count(*) FROM audit_logs WHERE event_type = 'SECOND_FACTOR_OFF'").fetchone() == (1,)
+
+
 def test_backup_restores_the_database_and_pictures(tmp_path: Path) -> None:
     data = tmp_path / "data"
     (data / "uploads").mkdir(parents=True)

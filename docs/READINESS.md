@@ -9,8 +9,8 @@ Linux, Python 3.11). No valuation of the software is given.
 |---|---|
 | Research and paper trading on your own computer | Yes, with the gaps below |
 | A server for you alone, behind HTTPS | Not tried on a real host |
-| A server for other people | No. Free data plans are for personal use, and there is no email check or two-factor sign-in |
-| Real-money trading | No. There is no code that can send a real order |
+| A server for other people | No. Free data plans are for personal use, and email addresses are not checked |
+| Real orders | Built and switched off. Tested against a pretend broker only, never with a real account. See [LIVE_EXECUTION_POLICY.md](LIVE_EXECUTION_POLICY.md) |
 
 ## What works
 
@@ -47,7 +47,7 @@ Linux, Python 3.11). No valuation of the software is given.
 | Binance, Kraken, Coinbase | Real calls on 29 December 2026: every listed pair and bar length, quotes, order books, trades, and Binance's live stream |
 | European Central Bank, through Frankfurter | Real calls on 29 December 2026: daily rates for 18 currency pairs |
 | Anthropic, OpenAI, Gemini, Ollama | Not called; tested against stand-ins |
-| OANDA practice account | Not used; tested against a stand-in and not connected to any page |
+| Upstox, Zerodha, Alpaca, OANDA as brokers | Not used; tested against stand-ins only |
 
 ## Tried on real prices
 

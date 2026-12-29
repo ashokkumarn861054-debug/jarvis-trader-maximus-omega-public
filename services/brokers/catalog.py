@@ -15,7 +15,7 @@ from typing import Any, Protocol
 import httpx
 
 from adapters.brokers import alpaca, oanda, upstox, zerodha
-from core.contracts.broker import Environment
+from core.contracts.broker import Capability, Environment
 from core.exceptions import InvalidRequestError
 from services.brokers.adapter import BrokerAdapter
 from services.brokers.permits import PermitOffice
@@ -51,6 +51,8 @@ class AdapterEntry:
 
     make: Callable[..., BrokerAdapter]
     fields: tuple[CredentialField, ...]
+    #: What the adapter can do on this system.
+    capabilities: frozenset[Capability]
     sign_in: type[SignIn] | None = None
     transport: Callable[..., BrokerTransport] | None = None
     #: What to do at the broker before connecting.
@@ -98,6 +100,7 @@ class BrokerInfo:
                     "fields": [
                         {"name": f.name, "label": f.label, "help": f.help, "secret": f.secret} for f in entry.fields
                     ],
+                    "capabilities": sorted(c.value for c in entry.capabilities),
                     "signs_in_on_broker_page": entry.sign_in is not None,
                     "steps": list(entry.steps),
                 }
@@ -110,7 +113,7 @@ _FIXTURES = (
     "L1: tested against message shapes copied from the official documentation. Never connected to a real account or "
     "sandbox, because that needs one."
 )
-_READ_ONLY_RESEARCH = "L0: the documentation was read. There is no code for it."
+_READ_ONLY_RESEARCH = "None: the documentation was read. There is no code for it."
 _STATIC_IP = (
     "Since 1 April 2026, orders through an interface are accepted only from a static internet address that is "
     "registered with the broker, and more than ten orders a second need a registered strategy."
@@ -143,6 +146,7 @@ _BROKERS = (
         systems={
             Environment.PRACTICE: AdapterEntry(
                 make=upstox.UpstoxAdapter,
+                capabilities=upstox.SANDBOX_CAPABILITIES,
                 fields=(CredentialField("access_token", "Sandbox access token"),),
                 steps=(
                     "Sign in at account.upstox.com/developer/apps and open the Sandbox tab.",
@@ -151,6 +155,7 @@ _BROKERS = (
             ),
             Environment.LIVE: AdapterEntry(
                 make=upstox.UpstoxAdapter,
+                capabilities=upstox.CAPABILITIES,
                 fields=(
                     CredentialField("api_key", "API key", secret=False),
                     CredentialField("api_secret", "API secret"),
@@ -192,6 +197,7 @@ _BROKERS = (
         systems={
             Environment.LIVE: AdapterEntry(
                 make=zerodha.ZerodhaAdapter,
+                capabilities=zerodha.CAPABILITIES,
                 fields=(
                     CredentialField("api_key", "API key", secret=False),
                     CredentialField("api_secret", "API secret"),
@@ -233,6 +239,7 @@ _BROKERS = (
         systems={
             Environment.PRACTICE: AdapterEntry(
                 make=alpaca.AlpacaAdapter,
+                capabilities=alpaca.CAPABILITIES,
                 fields=(
                     CredentialField("key_id", "API key ID", secret=False),
                     CredentialField("secret_key", "Secret key"),
@@ -244,6 +251,7 @@ _BROKERS = (
             ),
             Environment.LIVE: AdapterEntry(
                 make=alpaca.AlpacaAdapter,
+                capabilities=alpaca.CAPABILITIES,
                 fields=(
                     CredentialField("key_id", "API key ID", secret=False),
                     CredentialField("secret_key", "Secret key"),
@@ -275,6 +283,7 @@ _BROKERS = (
         systems={
             Environment.PRACTICE: AdapterEntry(
                 make=oanda.OandaAdapter,
+                capabilities=oanda.CAPABILITIES,
                 fields=(
                     CredentialField("access_token", "Practice access token"),
                     CredentialField("account_number", "Practice account number", "Such as 101-001-1234567-001"),

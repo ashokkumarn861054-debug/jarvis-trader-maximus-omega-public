@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from apps.api.deps import Requires, get_container
+from apps.api.proof import Proof, prove
 from core.contracts.vocabulary import Timeframe
 from services.accounts.permissions import ANALYZE, MANAGE, READ, Principal
 from services.risk.analytics import position_stress
@@ -19,10 +20,13 @@ Analyst = Annotated[Principal, Depends(Requires(ANALYZE))]
 Owner = Annotated[Principal, Depends(Requires(MANAGE))]
 
 
-class LimitsRequest(BaseModel):
+class LimitsRequest(Proof):
+    """Making a limit looser needs the password, and a code once an authenticator app is set up."""
+
     model_config = ConfigDict(allow_inf_nan=False)
 
     limits: dict[str, float]
+    reason: str = Field(default="", max_length=300)
 
 
 class PositionStressRequest(BaseModel):
@@ -53,11 +57,21 @@ def set_limits(body: LimitsRequest, request: Request, caller: Owner) -> dict[str
     container = get_container(request)
     # JSON has one kind of number. Whole ones become integers, which count limits need.
     limits = {k: int(v) if float(v).is_integer() else v for k, v in body.limits.items()}
-    container.accounts.set_risk_limits(caller.user_id, limits)
+    loosened = container.accounts.loosened_limits(caller.user_id, limits, container.risk_authority.policy)
+    if loosened:
+        prove(request, caller, body)
+    container.accounts.set_risk_limits(caller.user_id, limits, loosened=loosened, reason=body.reason)
     return {
         "yours": container.accounts.risk_limits(caller.user_id),
         "in_force": container.paper.user_limits(caller.user_id).as_dict(),
+        "loosened": loosened,
     }
+
+
+@router.get("/risk/limits/history")
+def limit_history(request: Request, caller: Reader) -> list[dict[str, Any]]:
+    """Every version of your limits, newest first, with what was made looser and why."""
+    return get_container(request).accounts.risk_limit_versions(caller.user_id)
 
 
 @router.get("/risk/dashboard")

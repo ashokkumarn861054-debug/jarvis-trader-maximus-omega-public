@@ -233,6 +233,14 @@ const TITLES = {
   NO_MARKET_DATA: "No price is available",
   INSUFFICIENT_DATA: "There is not enough price history",
   RISK_REJECTED: "The risk check refused this order",
+  ORDER_REFUSED: "This order was refused before it left",
+  STEP_UP_REQUIRED: "Show that it is you",
+  LIVE_TRADING_DISABLED: "Real-money orders are not open",
+  BROKER_SIGN_IN_NEEDED: "Sign in to the broker again",
+  BROKER_CANNOT: "This broker cannot do that",
+  BROKER_NOT_REACHED: "The broker was not reached",
+  BROKER_REJECTED: "The broker refused this",
+  BROKER_UNAVAILABLE: "The broker does not answer",
   PERMISSION_DENIED: "You do not have permission for this",
   RATE_LIMIT_EXCEEDED: "Too many requests",
   OFFLINE: "You are offline",
@@ -307,6 +315,31 @@ export function dialog(title, body, buttons) {
     const close = (value) => { box.close(); box.remove(); resolve(value); };
     add(box, [h("h2", null, title), body, h("div", { class: "buttons" }, buttons.map(([label, value, kind]) =>
       h("button", { type: "button", class: kind || "", on: { click: () => close(typeof value === "function" ? value() : value) } }, label)))]);
+    box.addEventListener("cancel", (event) => { event.preventDefault(); close(null); });
+    document.body.append(box);
+    box.showModal();
+  });
+}
+/** A dialog with a form. It stays open until ``run`` succeeds, and resolves with what ``run`` gave, or null. */
+export function formDialog(title, body, { label = "Save", kind = "primary", style = "", run }) {
+  return new Promise((resolve) => {
+    const box = h("dialog", { "aria-label": title, class: style });
+    const close = (value) => { box.close(); box.remove(); resolve(value); };
+    const trouble = h("div", { "aria-live": "assertive" });
+    const send = h("button", { type: "submit", class: kind }, label);
+    box.append(h("h2", null, title), h("form", { class: "stack", on: { submit: async (event) => {
+      event.preventDefault();
+      if (send.disabled) return;
+      send.disabled = true;
+      put(trouble);
+      try {
+        close((await run()) ?? true);
+      } catch (error) {
+        put(trouble, problem(error));
+        trouble.scrollIntoView({ block: "nearest" });
+        if (!error.status && !error.code && !error.plain) console.error(error);
+      } finally { send.disabled = false; }
+    } } }, body, trouble, h("div", { class: "buttons" }, h("button", { type: "button", on: { click: () => close(null) } }, "Cancel"), send)));
     box.addEventListener("cancel", (event) => { event.preventDefault(); close(null); });
     document.body.append(box);
     box.showModal();

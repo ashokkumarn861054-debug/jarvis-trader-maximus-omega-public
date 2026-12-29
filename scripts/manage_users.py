@@ -5,6 +5,7 @@ python -m scripts.manage_users create EMAIL [--role admin|trader|viewer]
 python -m scripts.manage_users reset-password EMAIL
 python -m scripts.manage_users set-role EMAIL ROLE
 python -m scripts.manage_users disable EMAIL   (or enable)
+python -m scripts.manage_users clear-authenticator EMAIL   (when someone has lost the app)
 
 A new password is asked for at the terminal, or read from APEX_NEW_PASSWORD. It is never taken as an argument,
 because arguments are visible to other users of the machine.
@@ -44,7 +45,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     create = commands.add_parser("create")
     create.add_argument("email")
     create.add_argument("--role", choices=sorted(ROLES))
-    for name in ("reset-password", "disable", "enable"):
+    for name in ("reset-password", "disable", "enable", "clear-authenticator"):
         commands.add_parser(name).add_argument("email")
     role = commands.add_parser("set-role")
     role.add_argument("email")
@@ -69,6 +70,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.command == "reset-password":
                 accounts.set_password(user.id, _password())
                 print("Password changed. Existing sessions are signed out.")
+            elif args.command == "clear-authenticator":
+                gone = accounts.clear_second_factor(user.id)
+                print("Authenticator removed. Real orders are blocked until a new one is set up." if gone
+                      else "This account has no authenticator.")  # fmt: skip
             else:
                 changes = {"role": args.role} if args.command == "set-role" else {"active": args.command == "enable"}
                 result = accounts.update_user("operator", user.id, **changes)

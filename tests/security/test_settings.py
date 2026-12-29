@@ -20,6 +20,13 @@ def strict(**changes: str) -> dict[str, str]:
     return {"APEX_ENV": "production", "APEX_SECRET_KEY": SECRET, "APEX_ENCRYPTION_KEY_B64": KEY, **changes}
 
 
+def test_only_the_operator_can_allow_real_money_and_only_by_name() -> None:
+    assert Settings().live_trading_enabled is False
+    assert Settings.from_env(strict()).live_trading_enabled is False
+    allowed = Settings.from_env(strict(APEX_LIVE_TRADING_ENABLED="true", APEX_LIVE_MAX_ORDER_VALUE="1000"))
+    assert allowed.live_trading_enabled is True and allowed.live_max_order_value == 1000.0
+
+
 def test_production_starts_with_real_secrets_and_keeps_registration_closed() -> None:
     settings = Settings.from_env(strict())
     assert settings.encryption_key == bytes(range(32))
@@ -39,7 +46,11 @@ def test_production_starts_with_real_secrets_and_keeps_registration_closed() -> 
         ({"APEX_ENCRYPTION_KEY_B64": base64.b64encode(b"short").decode()}, "exactly 32 bytes"),
         ({"APEX_SIMULATION_ENABLED": "true"}, "Simulated market data"),
         ({"APEX_CORS_ORIGINS": "*"}, "cannot be"),
-        ({"APEX_LIVE_TRADING_ENABLED": "true"}, "cannot trade real money"),
+        ({"APEX_LIVE_TRADING_ENABLED": "perhaps"}, "true or false"),
+        ({"JARVIS_LIVE_TRADING_ENABLED": "true"}, "not used any more"),
+        ({"APEX_LIVE_MAX_ORDER_VALUE": "0"}, "between 1 and 10,000,000"),
+        ({"APEX_LIVE_MAX_DAY_VALUE": "99999999999"}, "between 1 and 10,000,000"),
+        ({"APEX_LIVE_MAX_ORDER_VALUE": "5000", "APEX_LIVE_MAX_DAY_VALUE": "4000"}, "cannot be above"),
         ({"APEX_PORT": "eighty"}, "whole number"),
         ({"APEX_WORKER_ENABLED": "maybe"}, "true or false"),
         ({"APEX_TRUSTED_PROXIES": "the-proxy"}, "not an IP"),
@@ -97,7 +108,8 @@ def test_settings_from_before_the_new_name_still_work(tmp_path: Path) -> None:
     assert environment({"JARVIS_PORT": "9400", "APEX_ENV_FILE": str(file)})["APEX_PORT"] == "9400"
     settings = Settings.from_env({"JARVIS_DATA_DIR": str(tmp_path), "JARVIS_PORT": "9500"})
     assert settings.port == 9500 and settings.data_dir == tmp_path
-    with pytest.raises(ConfigurationError, match="cannot trade real money"):
+    # A switch from an old settings file never becomes a permission in the new version.
+    with pytest.raises(ConfigurationError, match="not used any more"):
         Settings.from_env({"JARVIS_DATA_DIR": str(tmp_path), "JARVIS_LIVE_TRADING_ENABLED": "true"})
 
 

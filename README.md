@@ -4,7 +4,9 @@ Market research and paper trading that you run on your own computer. It shows pr
 130 analysis agents, back-tests strategies with charges and spread included, and keeps a paper account behind an
 independent risk layer. It was called JARVIS TRADER before version 5; JARVIS is still the name of its assistant.
 
-**It cannot trade real money**, and nothing in it can predict prices. What it shows is research, not financial advice.
+**It trades made-up money on paper unless you decide otherwise.** Real orders exist as a feature and are switched off:
+they need your own broker account, a setting, a permission that ends after some hours, and your confirmation for every
+single order. Nothing in it can predict prices. What it shows is research, not financial advice.
 
 ## Quick start
 
@@ -36,6 +38,8 @@ RELIANCE and previews a paper order from the command line.
 - **Strategy lab**: 14 built-in strategies and your own rules, tested on data kept unseen, with costs. A price range
   follows how nervous the market is now and shows how often such a range held before.
 - **Paper trading** in rupees or dollars with a ledger, charges, stops, a journal, and an emergency stop.
+- **Broker accounts**: Upstox, Zerodha, Alpaca, and OANDA practice, behind one order gateway with 50 checks. Tested
+  with stand-ins only, because a real test needs your account.
 - **Alerts**, news you add yourself, chart screenshot reading, and a signed audit log.
 - **Use it from Claude**: an MCP connection gives the Claude app the prices, agents, back-tests, and your paper
   account as tools, without an API key from Anthropic. It has no tool that places an order.
@@ -50,7 +54,7 @@ RELIANCE and previews a paper order from the command line.
 | Crypto, and one currency rate a day | Nothing |
 | US shares, and currencies during the day | A free Twelve Data or Alpha Vantage key |
 | AI-written answers | An API key from Anthropic (`APEX_ANTHROPIC_API_KEY`), OpenAI, or Google, or a local Ollama |
-| Real-money trading | Not available in this version |
+| Real orders | Your own account at Upstox or Zerodha, an authenticator app, and [these steps](docs/LIVE_EXECUTION_POLICY.md). Never tried on a real account yet |
 
 ## How far it is verified
 
@@ -65,6 +69,7 @@ what is missing, and [PROJECT_COMPLETION_STATE.md](PROJECT_COMPLETION_STATE.md) 
 | [Architecture](docs/ARCHITECTURE.md), [Database](docs/DATABASE.md), [API](docs/API.md) | How it is built |
 | [Markets and sources](docs/MARKETS.md) | What prices exist and their terms |
 | [Agents](docs/AGENTS.md), [AI models](docs/AI_MODELS.md), [Claude and other AI apps](docs/MCP.md) | The 130 agents, optional models, and the MCP connection |
-| [Strategies](docs/STRATEGIES.md), [Risk](docs/RISK.md), [Brokers](docs/BROKERS.md) | Back-testing, limits, execution |
+| [Strategies](docs/STRATEGIES.md), [Risk](docs/RISK.md) | Back-testing, limits |
+| [Brokers](docs/BROKERS.md), [Live execution policy](docs/LIVE_EXECUTION_POLICY.md) | What each broker offers, and how an order may reach one |
 | [Security](docs/SECURITY.md), [Testing](docs/TESTING.md), [Development](docs/DEVELOPMENT.md) | Quality |
 | [Deployment](docs/DEPLOYMENT.md), [Operations](docs/OPERATIONS.md) | Servers, backups, upgrades, problems |

@@ -978,7 +978,7 @@
    "evidence": [
     "tests/ai/test_ai_gateway.py::test_a_key_alone_is_never_reported_as_connected",
     "tests/data/test_market_data_service.py::test_connection_test_reports_success_and_failure",
-    "tests/execution/test_broker_boundary.py::test_only_the_practice_host_is_accepted"
+    "tests/brokers/test_adapters.py::test_practice_and_real_systems_use_their_own_addresses"
    ],
    "status": "VERIFIED",
    "remaining": "",
@@ -987,17 +987,17 @@
   {
    "id": "MKT-03",
    "area": "Markets and data",
-   "description": "An OANDA practice-account adapter that cannot reach the live service.",
+   "description": "An OANDA practice-account adapter that reaches the practice system and no other address.",
    "priority": "P1",
    "depends_on": [
     "MKT-02"
    ],
    "implementation": [
-    "adapters/brokers/oanda_sandbox.py"
+    "adapters/brokers/oanda.py"
    ],
    "acceptance": "Its requests are checked against a stand-in.",
    "evidence": [
-    "file:tests/execution/test_broker_boundary.py"
+    "tests/brokers/test_transport.py::test_only_the_brokers_own_address_is_ever_called"
    ],
    "status": "VERIFIED",
    "remaining": "",
@@ -1012,7 +1012,7 @@
     "MKT-03"
    ],
    "implementation": [
-    "adapters/brokers/oanda_sandbox.py"
+    "adapters/brokers/oanda.py"
    ],
    "acceptance": "A practice order is sent and reconciled.",
    "evidence": [],
@@ -1281,16 +1281,17 @@
   {
    "id": "RSK-07",
    "area": "Risk and execution safety",
-   "description": "Real-money trading is off and cannot be reached.",
+   "description": "Real-money trading is off until the operator allows it and the owner gives a permission with narrow bounds.",
    "priority": "P0",
    "depends_on": [],
    "implementation": [
-    "services/execution/live_boundary.py"
+    "services/execution/gateway/overview.py",
+    "services/execution/gateway/judge.py"
    ],
-   "acceptance": "No route sends a real order and readiness is never granted.",
+   "acceptance": "A new installation cannot reach real money, and every way around the permission is refused.",
    "evidence": [
-    "tests/execution/test_broker_boundary.py::test_live_trading_is_never_ready_even_when_everything_checkable_passes",
-    "tests/api/test_trading_api.py::test_real_money_trading_cannot_be_reached",
+    "tests/api/test_broker_api.py::test_real_money_stays_shut_until_the_operator_allows_it",
+    "tests/api/test_trading_api.py::test_a_new_installation_cannot_reach_real_money",
     "tests/risk/test_risk_authority.py::test_real_money_orders_are_never_evaluated"
    ],
    "status": "VERIFIED",
@@ -1588,7 +1589,7 @@
    "evidence": [
     "tests/release/test_web_and_scanner.py::test_no_secret_is_committed",
     "tests/security/test_settings.py::test_secrets_are_never_shown",
-    "tests/execution/test_broker_boundary.py::test_errors_never_reveal_the_token_or_account"
+    "tests/brokers/test_adapters.py::test_an_adapter_never_shows_its_keys"
    ],
    "status": "VERIFIED",
    "remaining": "",
