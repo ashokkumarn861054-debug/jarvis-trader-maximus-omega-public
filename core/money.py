@@ -1,4 +1,4 @@
-"""Money rounding helpers.
+"""Money rounding, and numbers as text.
 
 Paper-account amounts are stored as floats rounded to the currency's minor unit. Rounding goes through
 :class:`decimal.Decimal` so that repeated additions reconcile to the cent.
@@ -33,3 +33,12 @@ def sum_money(amounts: Iterable[float], currency: str = "USD") -> float:
 
 def money_equal(a: float, b: float, currency: str = "USD") -> bool:
     return round_money(a, currency) == round_money(b, currency)
+
+
+def plain(value: float) -> str:
+    """A price or quantity as people write it: every digit that counts, without an exponent or trailing zeros.
+
+    ``:g`` keeps six digits only. It would print 123456.75 as 123457, 0.00001 as 1e-05, and 5333937 as 5.33394e+06.
+    """
+    text = format(Decimal(f"{value + 0.0:.12g}"), ",f")
+    return text.rstrip("0").rstrip(".") if "." in text else text

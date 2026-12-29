@@ -1,7 +1,7 @@
 import { api, query } from "../api.js";
 import { lineChart, meter } from "../charts.js";
 import { positionColumns } from "../ticket.js";
-import { ago, card, chip, evidence, freshness, h, load, money, notice, num, pageHead, pct, price, put, share, signed, stat, stats, table, words } from "../ui.js";
+import { ago, card, chip, evidence, freshness, h, load, money, notice, num, pageHead, pct, price, put, share, signed, sourceName, stat, stats, table } from "../ui.js";
 
 export async function page(root, _params, ctx) {
   const top = h("div");
@@ -46,7 +46,7 @@ export async function page(root, _params, ctx) {
       { title: "Instrument", cell: (q) => h("a", { href: `#/markets/${encodeURIComponent(q.instrument)}` }, q.instrument) },
       { title: "Last", right: true, cell: (q) => (q.error ? h("span", { title: q.detail }, "No price") : price(q.last)) },
       { title: "Bid / ask", right: true, minor: true, cell: (q) => (q.error ? "–" : [`${price(q.bid)} / ${price(q.ask)}`, q.spread_is_estimated ? h("span", { class: "sub" }, "Estimated spread") : null]) },
-      { title: "Source", cell: (q) => (q.error ? h("span", { class: "muted small" }, q.detail) : [freshness(q), h("span", { class: "sub" }, `${words(q.provider)}, ${ago(q.timestamp)}`)]) },
+      { title: "Source", cell: (q) => (q.error ? h("span", { class: "muted small" }, q.detail) : [freshness(q), h("span", { class: "sub" }, `${sourceName(q.provider)}, ${ago(q.timestamp)}`)]) },
     ], rows, { empty: "Your watchlist is empty. Add instruments on the Markets page.", caption: "Watchlist" }), { keep: true });
 
   await Promise.all([

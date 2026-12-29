@@ -1,13 +1,11 @@
 import { api, query, streamPrice } from "../api.js";
 import { priceChart } from "../charts.js";
 import { ticket } from "../ticket.js";
-import { ago, button, card, check, chip, dataClass, day, facts, freshness, h, load, notice, num, pageHead, pct, price, put, table, tabs, toast, when, words } from "../ui.js";
+import { ago, amount, button, card, check, chip, dataClass, day, facts, freshness, h, load, notice, num, pageHead, pct, price, put, sourceName, table, tabs, toast, when, words } from "../ui.js";
 import { supportChip } from "./markets.js";
 
 const FRAMES = [["M5", "5 min"], ["M15", "15 min"], ["H1", "1 hour"], ["D1", "Day"], ["W1", "Week"]];
 const OVERLAYS = [["ema20", "Average, 20 bars", "series-1", true], ["ema50", "Average, 50 bars", "series-2", true], ["ema200", "Average, 200 bars", "series-7", false], ["supertrend", "Supertrend", "series-4", false]];
-
-const amount = (v) => num(v, v % 1 ? 4 : 0);
 
 export async function page(root, [symbol], ctx) {
   const live = h("div");
@@ -56,7 +54,7 @@ export async function page(root, [symbol], ctx) {
       ["Exchange", info.calendar.name], ["Time zone", info.calendar.timezone]]),
       info.calendar.holiday_table_covers_today ? null : notice("warn", null, "The holiday table does not cover today, so check the exchange's own calendar.")),
     card("Contract", {}, facts([
-      ["Smallest price step", num(info.tick_size, info.precision)], ["Quantity step", `${num(info.lot_step, info.lot_step % 1 ? 3 : 0)} ${info.quantity_unit}`],
+      ["Smallest price step", num(info.tick_size, info.precision)], ["Quantity step", `${amount(info.lot_step)} ${info.quantity_unit}`],
       ["Units per lot", num(info.contract_size, 0)], ["Highest leverage", `${num(info.max_leverage, 0)}×`],
       ["Can be sold short", info.short_selling_allowed ? "Yes" : "No"], ["Sector", info.sector], ["ISIN", info.isin]]),
       info.notes.length ? h("ul", { class: "plain small muted" }, info.notes.map((n) => h("li", null, n))) : null),
@@ -77,7 +75,7 @@ export async function page(root, [symbol], ctx) {
     put(chart, priceChart({ symbol: info.symbol, candles, overlays, bands, references, indicator, timeFormat: time }), source(snapshot?.data));
   }
 
-  const source = (data) => data && h("div", { class: "small muted row" }, dataClass(data.data_class), `${data.bars} completed bars from ${words(data.source)}, last one ${time(data.last_bar)}. Data quality ${data.quality.score} of 100.`,
+  const source = (data) => data && h("div", { class: "small muted row" }, dataClass(data.data_class), `${data.bars} completed bars from ${sourceName(data.source)}, last one ${time(data.last_bar)}. Data quality ${data.quality.score} of 100.`,
     data.quality.issues.length || data.notes.length ? h("details", null, h("summary", null, "Notes"), h("ul", { class: "plain" }, [...data.quality.issues, ...data.notes].map((n) => h("li", null, n)))) : null);
 
   function loadChart() {
@@ -134,7 +132,7 @@ export async function page(root, [symbol], ctx) {
     last = q.last;
     return [h("div", { class: "row", style: { alignItems: "baseline" } },
       h("span", { class: `num ${move > 0 ? "up" : move < 0 ? "down" : ""}`, style: { fontSize: "30px", fontWeight: "650" } }, price(q.last)), h("span", { class: "muted" }, q.currency || info.quote_currency),
-      freshness(q), h("span", { class: "small muted" }, `Bid ${price(q.bid)}, ask ${price(q.ask)}${q.spread_is_estimated ? " (estimated spread)" : ""}. ${words(q.provider || q.source)}, ${ago(q.timestamp)}.`)),
+      freshness(q), h("span", { class: "small muted" }, `Bid ${price(q.bid)}, ask ${price(q.ask)}${q.spread_is_estimated ? " (estimated spread)" : ""}. ${sourceName(q.provider || q.source)}, ${ago(q.timestamp)}.`)),
     q.stale_reason ? h("p", { class: "small muted" }, q.stale_reason) : null];
   };
   await Promise.all([
@@ -144,11 +142,13 @@ export async function page(root, [symbol], ctx) {
       if (book.error) return h("p", { class: "muted" }, book.error.message);
       const most = Math.max(...book.bids.map((l) => l[1]), ...book.asks.map((l) => l[1]));
       const rows = book.bids.map((bid, i) => ({ bid, ask: book.asks[i] }));
+      // The same number of decimals in the whole column, as many as the smallest tradable quantity has.
+      const size = (v) => num(v, Math.max(0, Math.round(-Math.log10(info.lot_step))));
       return h("div", { class: "depth" }, table([
-        { title: "Buy quantity", right: true, cell: (r) => [h("i", { style: { right: 0, width: `${(r.bid[1] / most) * 100}%`, left: "auto", background: "var(--series-6)" } }), amount(r.bid[1])] },
+        { title: "Buy quantity", right: true, cell: (r) => [h("i", { style: { right: 0, width: `${(r.bid[1] / most) * 100}%`, left: "auto", background: "var(--series-6)" } }), size(r.bid[1])] },
         { title: "Bid", right: true, cell: (r) => price(r.bid[0]) }, { title: "Ask", right: true, cell: (r) => (r.ask ? price(r.ask[0]) : "–") },
-        { title: "Sell quantity", right: true, cell: (r) => (r.ask ? [h("i", { style: { left: 0, width: `${(r.ask[1] / most) * 100}%`, right: "auto", background: "var(--series-8)" } }), amount(r.ask[1])] : "–") },
-      ], rows, { caption: "Order book" }), h("p", { class: "small muted" }, `${words(book.source)}, ${ago(book.timestamp)}`));
+        { title: "Sell quantity", right: true, cell: (r) => (r.ask ? [h("i", { style: { left: 0, width: `${(r.ask[1] / most) * 100}%`, right: "auto", background: "var(--series-8)" } }), size(r.ask[1])] : "–") },
+      ], rows, { caption: "Order book" }), h("p", { class: "small muted" }, `${sourceName(book.source)}, ${ago(book.timestamp)}`));
     }),
   ]);
   stops.push(streamPrice(info.symbol, (event) => {

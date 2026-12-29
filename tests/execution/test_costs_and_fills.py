@@ -10,6 +10,7 @@ from hypothesis import strategies as st
 
 from core.contracts.schemas import OHLCVCandle, OrderSide, OrderType
 from core.exceptions import InvalidRequestError
+from core.money import plain
 from services.execution.costs import (
     Product,
     assumed_spread,
@@ -27,6 +28,20 @@ BUY, SELL = OrderSide.BUY, OrderSide.SELL
 
 def bar(o: float, h: float, low: float, c: float) -> OHLCVCandle:
     return OHLCVCandle(timestamp=datetime(2026, 6, 10, tzinfo=UTC), open=o, high=h, low=low, close=c, volume=1.0)
+
+
+# Numbers in messages --------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (0.00001, "0.00001"), (5_333_937.0, "5,333,937"), (123_456.75, "123,456.75"), (1e16, "10,000,000,000,000,000"),
+        (100.0, "100"), (0.1 + 0.2, "0.3"), (0.0, "0"), (-0.0, "0"), (-2.50, "-2.5"), (1_000_000.0, "1,000,000"),
+    ],
+)  # fmt: skip
+def test_numbers_in_messages_keep_every_digit_that_counts(value: float, text: str) -> None:
+    assert plain(value) == text
 
 
 # Indian charges -------------------------------------------------------------------------------------------

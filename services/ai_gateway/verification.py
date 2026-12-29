@@ -7,6 +7,8 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from core.money import plain
+
 _NUMBER = re.compile(r"(?<![\w.])[-+−]?\d[\d,]*(?:\.\d+)?(?![\w])")
 #: Promises that no analysis can keep.
 _PROMISES = re.compile(
@@ -74,7 +76,7 @@ def problems_in(text: str, evidence: Any) -> list[str]:
     found = []
     missing = unsupported_numbers(text, evidence)
     if missing:
-        shown = ", ".join(f"{v:g}" for v in missing[:4])
+        shown = ", ".join(plain(v) for v in missing[:4])
         found.append(f"It contains numbers that are not in the evidence ({shown}).")
     promise = _PROMISES.search(text)
     if promise:

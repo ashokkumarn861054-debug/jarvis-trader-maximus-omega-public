@@ -1,5 +1,5 @@
 import { api, query } from "../api.js";
-import { ago, button, card, chip, freshness, h, input, load, pageHead, price, put, select, table, toast, words } from "../ui.js";
+import { ago, button, card, chip, freshness, h, input, load, pageHead, price, put, select, sourceName, table, toast, words } from "../ui.js";
 
 const SUPPORT = {
   live_verified: ["good", "Live"], paper_trading: ["good", "Paper trading"], data_only: ["fact", "Prices only"],
@@ -31,7 +31,7 @@ export async function page(root, _params, ctx) {
     { title: "Bid", right: true, minor: true, cell: (q) => price(q.bid) },
     { title: "Ask", right: true, minor: true, cell: (q) => [price(q.ask), q.spread_is_estimated ? h("span", { class: "sub" }, "Estimated spread") : null] },
     { title: "Currency", minor: true, cell: (q) => q.currency || "–" },
-    { title: "Source", cell: (q) => (q.error ? h("span", { class: "muted small" }, q.detail) : [freshness(q), h("span", { class: "sub" }, `${words(q.provider)}, ${ago(q.timestamp)}`)]) },
+    { title: "Source", cell: (q) => (q.error ? h("span", { class: "muted small" }, q.detail) : [freshness(q), h("span", { class: "sub" }, `${sourceName(q.provider)}, ${ago(q.timestamp)}`)]) },
     { title: "", cell: (q) => button("Remove", () => saveList(ctx.prefs.watchlist.filter((s) => s !== q.instrument)), "small quiet") },
   ], rows, { empty: "Add instruments from the list below.", caption: "Watchlist prices" }), { keep: true });
 
@@ -56,6 +56,6 @@ export async function page(root, _params, ctx) {
     for (const c of rows) category.append(h("option", { value: c.category }, c.title));
     return h("div", null, rows.map((c) => h("details", { class: "small" }, h("summary", null, `${c.title} (${c.instrument_count})`),
       h("div", { class: "row" }, Object.keys(c.support_states).map(supportChip)),
-      h("dl", { class: "facts" }, [["Prices from", c.data_providers.map(words).join(", ") || "None"], ["History", c.history], ["Delay", c.latency], ["Terms", c.licensing], ["Cost", c.api_cost], ["Broker", c.broker_availability], ["Rules", c.regional_restrictions]].flatMap(([k, v]) => [h("dt", null, k), h("dd", null, v)])))));
+      h("dl", { class: "facts" }, [["Prices from", c.data_providers.map(sourceName).join(", ") || "None"], ["History", c.history], ["Delay", c.latency], ["Terms", c.licensing], ["Cost", c.api_cost], ["Broker", c.broker_availability], ["Rules", c.regional_restrictions]].flatMap(([k, v]) => [h("dt", null, k), h("dd", null, v)])))));
   })]);
 }

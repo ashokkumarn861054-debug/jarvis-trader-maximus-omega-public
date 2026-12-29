@@ -30,6 +30,7 @@ from core.contracts.schemas import (
 )
 from core.contracts.vocabulary import DataClass
 from core.exceptions import LiveTradingDisabledError, PermissionDeniedError
+from core.money import plain
 from services.markets.compliance import effective_support
 from services.markets.instruments import Instrument, SupportState
 from services.risk.policy import RiskPolicy
@@ -513,13 +514,13 @@ class IndependentRiskAuthority:
             distance = entry - order.stop_loss if buying else order.stop_loss - entry
             if distance <= 0:
                 side = "below" if buying else "above"
-                report.add("stop_loss", False, f"The stop-loss must be {side} the entry price of {entry:g}.")
+                report.add("stop_loss", False, f"The stop-loss must be {side} the entry price of {plain(entry)}.")
                 risk = 0.0
             else:
                 report.add(
                     "stop_loss",
                     distance >= spread,
-                    f"The stop-loss is {distance:g} from the entry."
+                    f"The stop-loss is {plain(distance)} from the entry."
                     if distance >= spread
                     else "The stop-loss is closer than the spread, so it would be hit at once.",
                     distance,
@@ -534,7 +535,7 @@ class IndependentRiskAuthority:
                 gain > 0,
                 "The take-profit is on the right side of the entry."
                 if gain > 0
-                else f"The take-profit must be {side} the entry price of {entry:g}.",
+                else f"The take-profit must be {side} the entry price of {plain(entry)}.",
             )
         if account.equity > 0:
             share = risk / account.equity

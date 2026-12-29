@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from core.contracts.schemas import OrderSide, OrderStatus
 from core.contracts.vocabulary import DataClass
-from core.money import money_equal, round_money, sum_money
+from core.money import money_equal, plain, round_money, sum_money
 from infrastructure.database.models import (
     AccountLedgerRecord,
     DemoAccountRecord,
@@ -370,7 +370,9 @@ class AccountBook:
             closed = sum(f.quantity for f in fills if f.kind == "close")
             held = order.quantity_lots if order.status == OPEN else 0.0
             if abs(opened - closed - held) > 1e-8:
-                found.append(f"Order {order.id}: its fills leave {opened - closed:g} but the position is {held:g}.")
+                found.append(
+                    f"Order {order.id}: its fills leave {plain(opened - closed)} but the position is {plain(held)}."
+                )
             commission = sum_money((f.commission for f in fills), account.currency)
             if not money_equal(commission, order.commission_cost, account.currency):
                 found.append(f"Order {order.id}: its commission does not match its fills.")

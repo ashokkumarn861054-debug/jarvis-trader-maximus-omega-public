@@ -1,7 +1,7 @@
 // Ask the supervisor. It suggests at most a paper order, and only the person can place it.
 import { api } from "../api.js";
 import { lean, sourcesTable, statusChip } from "../agentview.js";
-import { button, card, check, chip, evidence, facts, field, h, input, load, money, notice, num, pageHead, pct, price, problem, put, select, table, when, words } from "../ui.js";
+import { amount, button, card, check, chip, evidence, facts, field, h, input, load, money, notice, num, pageHead, pct, price, problem, put, select, table, when, words } from "../ui.js";
 import { ticket } from "../ticket.js";
 
 const FRAMES = [["D1", "Daily"], ["W1", "Weekly"], ["H4", "4 hours"], ["H1", "1 hour"], ["M15", "15 minutes"], ["M5", "5 minutes"]];
@@ -29,7 +29,7 @@ function proposalView(proposal, ctx) {
   return h("div", { class: "stack" },
     h("h3", null, "A paper order to consider"),
     facts([
-      ["Order", `${order.side === "BUY" ? "Buy" : "Sell"} ${num(order.quantity_lots, order.quantity_lots % 1 ? 4 : 0)} ${order.instrument} at the market price`],
+      ["Order", `${order.side === "BUY" ? "Buy" : "Sell"} ${amount(order.quantity_lots)} ${order.instrument} at the market price`],
       ["Estimated price", price(proposal.estimated_fill_price)],
       ["Stop loss", price(order.stop_loss)],
       ["Take profit", price(order.take_profit)],

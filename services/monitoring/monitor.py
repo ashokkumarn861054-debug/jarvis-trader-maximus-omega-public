@@ -19,6 +19,7 @@ from core.contracts.market import CandleSeries, Timeframe
 from core.contracts.schemas import MarketQuote
 from core.contracts.vocabulary import DataClass
 from core.exceptions import InvalidRequestError, JarvisError, NotFoundError
+from core.money import plain
 from core.observability import METRICS, get_logger
 from infrastructure.database.models import MonitorRuleRecord, NotificationRecord
 from infrastructure.database.session import DatabaseManager
@@ -126,7 +127,8 @@ class MonitoringService:
             raise InvalidRequestError(f"Unknown condition '{condition_type}'. Choose from {', '.join(CONDITIONS)}.")
         if not condition.minimum <= target <= condition.maximum:
             raise InvalidRequestError(
-                f"The target for '{condition.title}' must be between {condition.minimum:g} and {condition.maximum:g}."
+                f"The target for '{condition.title}' must be between {plain(condition.minimum)} and "
+                f"{plain(condition.maximum)}."
             )
         symbol = self._md.resolve(instrument).symbol
         tf = Timeframe.parse(timeframe)
@@ -280,7 +282,7 @@ class MonitoringService:
     @staticmethod
     def _title(rule: MonitorRuleRecord) -> str:
         condition = CONDITIONS.get(rule.condition_type)
-        return f"{condition.title if condition else rule.condition_type} {rule.target_price:g}"
+        return f"{condition.title if condition else rule.condition_type} {plain(rule.target_price)}"
 
     # Judging one rule -----------------------------------------------------------------------------------
 

@@ -1,5 +1,5 @@
 // How one agent's result is shown. Used by the Agents and Assistant pages.
-import { chip, dataClass, evidence, facts, h, num, pct, table, when, words } from "./ui.js";
+import { chip, dataClass, evidence, facts, h, num, pct, sourceName, table, when, words } from "./ui.js";
 
 const STATUS = {
   ok: ["Done", "good"], no_data: ["No data", "warn"], needs_input: ["Needs input", "plain"],
@@ -42,7 +42,7 @@ export function figures(data, depth = 0) {
 export function sourcesTable(sources) {
   return table([
     { title: "Instrument", cell: (s) => s.symbol || "–" },
-    { title: "Source", cell: (s) => s.source || "–" },
+    { title: "Source", cell: (s) => (s.source ? sourceName(s.source) : "–") },
     { title: "Kind", cell: (s) => (s.data_class ? dataClass(s.data_class) : "–") },
     { title: "Newest price", cell: (s) => when(s.price_time || s.last_bar) },
   ], sources, { empty: "No price was used.", caption: "Prices used" });

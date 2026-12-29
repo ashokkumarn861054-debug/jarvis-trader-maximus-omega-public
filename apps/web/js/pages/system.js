@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { ago, button, card, chip, confirm, day, facts, field, h, input, load, notice, num, pageHead, put, select, stat, stats, table, toast, when, words } from "../ui.js";
+import { ago, button, card, chip, confirm, day, facts, field, h, input, load, notice, num, pageHead, put, select, sourceName, stat, stats, table, toast, when, words } from "../ui.js";
 
 const STATE = {
   connected: ["Working", "good"], idle: ["Worked earlier", "fact"], not_tested: ["Not used yet", "fact"], paused: ["Paused after errors", "warn"],
@@ -43,7 +43,7 @@ export async function page(root, _params, ctx) {
     const file = input({ type: "file", accept: ".csv,.zip,.gz,text/csv" });
     const fileSymbol = input({ type: "text", placeholder: "Leave empty for a daily exchange file", maxlength: "40" });
     return h("div", { class: "stack" },
-      table([{ title: "Instrument", cell: (r) => [r.symbol, h("span", { class: "sub" }, `${r.timeframe} from ${words(r.source)}`)] }, { title: "Bars", right: true, cell: (r) => num(r.bars, 0) }, { title: "From", cell: (r) => day(r.first_bar) }, { title: "To", cell: (r) => day(r.last_bar) }], rows.slice(0, 60), { empty: "No history is stored yet. It is saved when you open a chart, if the source allows it.", caption: "Stored history" }),
+      table([{ title: "Instrument", cell: (r) => [r.symbol, h("span", { class: "sub" }, `${r.timeframe} from ${sourceName(r.source)}`)] }, { title: "Bars", right: true, cell: (r) => num(r.bars, 0) }, { title: "From", cell: (r) => day(r.first_bar) }, { title: "To", cell: (r) => day(r.last_bar) }], rows.slice(0, 60), { empty: "No history is stored yet. It is saved when you open a chart, if the source allows it.", caption: "Stored history" }),
       ctx.can("analyze") ? [
         h("details", null, h("summary", null, "Download history"), h("div", { class: "fields" }, field("Instrument", symbol), field("Bar size", frame), field("Bars", count), button("Download", async () => { const r = await api.post("/data/backfill", { instrument: symbol.value.trim(), timeframe: frame.value, bars: Number(count.value) }); toast(`Stored ${num(r.stored ?? r.bars ?? r.rows ?? 0, 0)} bars.`); await showData(); }, "primary"))),
         h("details", null, h("summary", null, "Import a price file"), h("p", { class: "small muted" }, "A CSV with date, open, high, low, close, and volume columns, or an NSE or BSE daily file. Use only files you have the right to use."), h("div", { class: "fields" }, field("File", file), field("Instrument", fileSymbol), button("Import", async () => {

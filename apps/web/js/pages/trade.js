@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { bars, lineChart } from "../charts.js";
 import { positionColumns, ticket } from "../ticket.js";
-import { button, card, check, chip, confirm, dataClass, dialog, field, h, input, load, money, notice, num, pageHead, pct, price, put, select, signed, stat, stats, table, tabs, toast, when, words } from "../ui.js";
+import { amount, button, card, check, chip, confirm, dataClass, dialog, field, h, input, load, money, notice, num, pageHead, pct, price, put, select, signed, stat, stats, table, tabs, toast, when, words } from "../ui.js";
 
 const STATUS = { PENDING: ["Waiting", "warn"], FILLED: ["Open", "good"], CLOSED: ["Closed", "plain"], REJECTED: ["Refused", "bad"], CANCELLED: ["Cancelled", "plain"] };
 export const statusChip = (s) => { const [text, kind] = STATUS[s] || [words(s), "plain"]; return chip(text, kind); };
@@ -51,7 +51,7 @@ export async function page(root, _params, ctx) {
       const cash = (v) => money(v, p.currency);
       put(open, table(positionColumns(ctx, refresh), p.positions, { empty: "No open positions.", caption: "Open positions" }));
       put(waiting, table([
-        { title: "Instrument", cell: (o) => [o.instrument, h("span", { class: "sub" }, `${words(o.order_type.toLowerCase())} ${o.side === "BUY" ? "buy" : "sell"} ${num(o.quantity_lots, o.quantity_lots % 1 ? 2 : 0)}`)] },
+        { title: "Instrument", cell: (o) => [o.instrument, h("span", { class: "sub" }, `${words(o.order_type.toLowerCase())} ${o.side === "BUY" ? "buy" : "sell"} ${amount(o.quantity_lots)}`)] },
         { title: "Level", right: true, cell: (o) => price(o.limit_price ?? o.stop_price) },
         { title: "Stop / target", right: true, cell: (o) => [price(o.stop_loss), h("span", { class: "sub" }, price(o.take_profit))] },
         { title: "Placed", cell: (o) => when(o.created_at) },
@@ -68,7 +68,7 @@ export async function page(root, _params, ctx) {
   async function records() {
     if (view === "orders") return load(history, () => api.get("/demo/orders?limit=100"), (rows) => table([
       { title: "Placed", cell: (o) => when(o.created_at) },
-      { title: "Order", cell: (o) => [o.instrument, h("span", { class: "sub" }, `${o.side === "BUY" ? "Buy" : "Sell"} ${num(o.initial_quantity, o.initial_quantity % 1 ? 2 : 0)}, ${words(o.order_type.toLowerCase()).toLowerCase()}`)] },
+      { title: "Order", cell: (o) => [o.instrument, h("span", { class: "sub" }, `${o.side === "BUY" ? "Buy" : "Sell"} ${amount(o.initial_quantity)}, ${words(o.order_type.toLowerCase()).toLowerCase()}`)] },
       { title: "Status", cell: (o) => [statusChip(o.status), o.rejection_reason || o.close_reason ? h("span", { class: "sub wrap" }, words(o.rejection_reason || o.close_reason)) : null] },
       { title: "In", right: true, cell: (o) => price(o.fill_price) }, { title: "Out", right: true, cell: (o) => price(o.close_price) },
       { title: "Charges", right: true, cell: (o) => money(o.commission_cost, ctx.currency) },

@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { bars, lineChart } from "../charts.js";
-import { button, card, check, chip, dataClass, day, dialog, evidence, facts, field, h, input, load, money, notice, num, pageHead, pct, price, problem, put, select, signed, stat, stats, table, tabs, toast, when, words } from "../ui.js";
+import { button, card, check, chip, dataClass, day, dialog, evidence, facts, field, h, input, load, money, notice, num, pageHead, pct, price, problem, put, select, signed, sourceName, stat, stats, table, tabs, toast, when, words } from "../ui.js";
 
 const FRAMES = [["D1", "Daily"], ["W1", "Weekly"], ["H4", "4 hours"], ["H1", "1 hour"], ["M15", "15 minutes"], ["M5", "5 minutes"]];
 const VERDICT = { strong: "good", moderate: "good", promising: "good", weak: "warn", none: "bad" };
@@ -102,7 +102,7 @@ export async function page(root, _params, ctx) {
         h("details", null, h("summary", null, "By market state"), table([{ title: "State", cell: (x) => words(x[0]) }, { title: "Trades", right: true, cell: (x) => num(x[1].trades, 0) }, { title: "Result", right: true, cell: (x) => signed(x[1].net_profit, (v) => num(v, 0)) }], Object.entries(r.regimes || {}))),
         h("details", null, h("summary", null, `Trades (${r.trades.length})`), table([{ title: "In", cell: (t) => time(t.entry_time) }, { title: "Out", cell: (t) => time(t.exit_time) }, { title: "Side", cell: (t) => words(t.side) }, { title: "Prices", right: true, cell: (t) => `${price(t.entry_price)} → ${price(t.exit_price)}` }, { title: "Result", right: true, cell: (t) => signed(t.net_profit, (v) => num(v, 0)) }, { title: "Why it ended", cell: (t) => words(t.reason) }], r.trades.slice(-200).reverse())),
         h("details", null, h("summary", null, "How this was tested"), h("dl", { class: "facts small" }, Object.entries(r.disclosure).filter(([, v]) => typeof v === "string" || Array.isArray(v)).flatMap(([k, v]) => [h("dt", null, words(k)), h("dd", null, Array.isArray(v) ? v.join(" ") : v)]))),
-        h("div", { class: "small muted row" }, dataClass(r.disclosure.data.data_class), `${r.disclosure.data.bars} bars from ${words(r.disclosure.data.source)}, ${day(r.disclosure.data.first_bar)} to ${day(r.disclosure.data.last_bar)}. Test ${r.run_id}.`)));
+        h("div", { class: "small muted row" }, dataClass(r.disclosure.data.data_class), `${r.disclosure.data.bars} bars from ${sourceName(r.disclosure.data.source)}, ${day(r.disclosure.data.first_bar)} to ${day(r.disclosure.data.last_bar)}. Test ${r.run_id}.`)));
   }
 
   function comparison(r) {

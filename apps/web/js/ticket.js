@@ -1,8 +1,15 @@
 // The order form for the paper account. It always shows the risk check and the charges before an order is sent.
 import { api } from "./api.js";
-import { button, chip, facts, field, freshness, h, input, money, notice, num, pct, price, problem, put, select, signed, toast, words } from "./ui.js";
+import { amount, button, chip, facts, field, freshness, h, input, money, notice, num, pct, price, problem, put, select, signed, sourceName, toast, words } from "./ui.js";
 
 const TYPES = [["MARKET", "Market"], ["LIMIT", "Limit"], ["STOP", "Stop entry"]];
+
+/** What an accepted order waits for when it cannot fill at once. */
+function waitsFor(quote, kind) {
+  if (kind !== "MARKET") return "It would wait until the price reaches your level.";
+  if (quote?.data_class === "end_of_day") return "There is no live price, only one for each day. It would fill at the opening price of the next trading day.";
+  return "It would wait until the market opens.";
+}
 
 export function ticket(ctx, { symbol = "", onPlaced = () => {}, side = "BUY" } = {}) {
   if (!ctx.can("demo")) return notice("", "Read-only account", "Your role can view the paper account but cannot trade in it.");
@@ -44,7 +51,7 @@ export function ticket(ctx, { symbol = "", onPlaced = () => {}, side = "BUY" } =
     try {
       const view = await api.post("/demo/orders/preview", order);
       checked = order;
-      put(result, preview(view));
+      put(result, preview(view, order.order_type));
       place.hidden = !view.decision.approved;
       if (!place.hidden) place.focus();
     } catch (error) {
@@ -52,13 +59,13 @@ export function ticket(ctx, { symbol = "", onPlaced = () => {}, side = "BUY" } =
     }
   }
 
-  function preview(view) {
+  function preview(view, kind) {
     const { decision, estimated_costs: costs } = view;
     const failed = decision.checks.filter((c) => !c.passed);
     return h(
       "div", { class: "stack" },
       decision.approved
-        ? notice("good", "Passes the risk check", view.would_fill_now ? "It would fill at about the price below." : "It would wait until the price reaches your level or the market opens.")
+        ? notice("good", "Passes the risk check", view.would_fill_now ? "It would fill at about the price below." : waitsFor(view.quote, kind))
         : notice("bad", "The risk check refuses this order", h("ul", { class: "plain" }, (decision.reasons.length ? decision.reasons : failed.map((c) => c.detail)).map((r) => h("li", null, r)))),
       facts([
         ["Estimated price", [price(view.estimated_fill_price), " ", view.quote?.currency || ""]],
@@ -66,7 +73,7 @@ export function ticket(ctx, { symbol = "", onPlaced = () => {}, side = "BUY" } =
         ["Loss at the stop", decision.computed_risk_amount ? `${money(decision.computed_risk_amount, decision.account_currency)} (${pct(decision.computed_risk_pct * 100)} of the account)` : "Not limited: no stop"],
         ["Target for each unit at risk", view.reward_to_risk != null ? `${num(view.reward_to_risk, 2)} to 1` : "No target"],
         ["Charges", costs ? [money(costs.total, costs.currency), costs.assumed ? " (assumed rates)" : ""] : "–"],
-        ["Price used", view.quote ? [freshness(view.quote), ` ${words(view.quote.provider)}`] : "–"],
+        ["Price used", view.quote ? [freshness(view.quote), ` ${sourceName(view.quote.provider)}`] : "–"],
       ]),
       h("details", { class: "small" }, h("summary", null, `${decision.checks.length} risk checks`),
         h("ul", { class: "plain" }, decision.checks.map((c) => h("li", null, chip(c.passed ? "Passed" : "Failed", c.passed ? "good" : "bad"), ` ${words(c.control)}: ${c.detail}`)))),
@@ -77,7 +84,7 @@ export function ticket(ctx, { symbol = "", onPlaced = () => {}, side = "BUY" } =
     if (!checked) return;
     const order = await api.post("/demo/orders", checked);
     const waiting = order.status === "PENDING";
-    toast(waiting ? `Order placed. It waits: ${words(order.order_type).toLowerCase()} ${num(order.quantity_lots, 0)} ${order.instrument}.` : `${order.side === "BUY" ? "Bought" : "Sold"} ${num(order.quantity_lots, 2)} ${order.instrument} at ${price(order.fill_price)} in the paper account.`);
+    toast(waiting ? `Order placed. It waits: ${words(order.order_type).toLowerCase()} ${amount(order.quantity_lots)} ${order.instrument}.` : `${order.side === "BUY" ? "Bought" : "Sold"} ${amount(order.quantity_lots)} ${order.instrument} at ${price(order.fill_price)} in the paper account.`);
     forget();
     quantity.value = "";
     onPlaced(order);
@@ -98,14 +105,14 @@ export function ticket(ctx, { symbol = "", onPlaced = () => {}, side = "BUY" } =
 export function positionColumns(ctx, refresh) {
   const act = (label, run, kind = "small") => button(label, async () => { await run(); await refresh(); }, kind);
   return [
-    { title: "Instrument", cell: (p) => [h("a", { href: `#/markets/${encodeURIComponent(p.instrument)}` }, p.instrument), h("span", { class: "sub" }, `${p.side === "BUY" ? "Long" : "Short"} ${num(p.quantity_lots, p.quantity_lots % 1 ? 2 : 0)}`)] },
+    { title: "Instrument", cell: (p) => [h("a", { href: `#/markets/${encodeURIComponent(p.instrument)}` }, p.instrument), h("span", { class: "sub" }, `${p.side === "BUY" ? "Long" : "Short"} ${amount(p.quantity_lots)}`)] },
     { title: "Entry", right: true, cell: (p) => price(p.fill_price) },
     { title: "Now", right: true, cell: (p) => (p.current_price === null ? h("span", { title: p.price_problem || "" }, "No price") : [price(p.current_price), p.price_is_stale ? h("span", { class: "sub" }, "Last known") : null]) },
     { title: "Profit or loss", right: true, cell: (p) => signed(p.unrealized_pnl, (v) => money(v, ctx.currency)) },
     { title: "Stop / target", right: true, cell: (p) => [price(p.stop_loss), h("span", { class: "sub" }, price(p.take_profit))] },
     { title: "", cell: (p) => !ctx.can("demo") ? null : h("div", { class: "row" },
       p.hold_reason ? act("Confirm price", () => api.post(`/demo/orders/${p.order_id}/release`)) : null,
-      act("Close", async () => { const done = await api.post(`/demo/orders/${p.order_id}/close`); toast(done.status === "CLOSED" ? `Closed ${p.instrument} at ${price(done.close_price)}.` : `${p.instrument} will close when its market opens.`); }),
+      act("Close", async () => { const done = await api.post(`/demo/orders/${p.order_id}/close`); toast(done.status === "CLOSED" ? `Closed ${p.instrument} at ${price(done.close_price)}.` : `${p.instrument} will close at the next price from its market.`); }),
       button("Move stop", () => moveStop(p, refresh), "small quiet")) },
   ];
 }

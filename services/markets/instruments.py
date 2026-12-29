@@ -19,6 +19,7 @@ from typing import Any
 
 from core.contracts.schemas import MarketClass
 from core.exceptions import InvalidRequestError
+from core.money import plain
 from services.markets.calendars import TradingCalendar, get_calendar
 
 
@@ -115,12 +116,12 @@ class Instrument:
         errors: list[str] = []
         unit = self.quantity_unit
         if quantity < self.min_quantity - 1e-12:
-            errors.append(f"Quantity {quantity:g} is below the minimum of {self.min_quantity:g} {unit}.")
+            errors.append(f"Quantity {plain(quantity)} is below the minimum of {plain(self.min_quantity)} {unit}.")
         if quantity > self.max_quantity + 1e-12:
-            errors.append(f"Quantity {quantity:g} is above the maximum of {self.max_quantity:g} {unit}.")
+            errors.append(f"Quantity {plain(quantity)} is above the maximum of {plain(self.max_quantity)} {unit}.")
         steps = quantity / self.lot_step
         if abs(steps - round(steps)) > 1e-6:
-            errors.append(f"Quantity {quantity:g} is not a multiple of the {self.lot_step:g} {unit} step.")
+            errors.append(f"Quantity {plain(quantity)} is not a multiple of the {plain(self.lot_step)} {unit} step.")
         return errors
 
     def as_dict(self) -> dict[str, Any]:
@@ -215,7 +216,7 @@ def _fx(base: str, quote: str, spread_pips: float, max_leverage: float = 30.0) -
         provider_symbols={
             "twelve_data": f"{base}/{quote}",
             "alpha_vantage": symbol,
-            "frankfurter": f"{base}/{quote}",
+            "ecb": f"{base}/{quote}",
         },
         cost_model="fx_retail",
         notes=(

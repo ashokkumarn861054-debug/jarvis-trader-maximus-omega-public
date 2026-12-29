@@ -63,11 +63,17 @@ export function money(value, currency = "INR", digits = 2) {
     return `${num(value, digits)} ${currency}`;
   }
 }
-/** A price keeps as many decimals as it needs: 1,230.45 but 1.08754 and 0.00001234. */
+/** A price keeps as many decimals as it needs: 1,230.45 but 156.123, 93.4975, 1.08754, and 0.04737. */
 export function price(value) {
   if (!known(value)) return NONE;
   const size = Math.abs(Number(value));
-  return num(value, size >= 100 ? 2 : size >= 1 ? 4 : 6);
+  const most = size >= 1000 ? 2 : size >= 100 ? 3 : size >= 10 ? 4 : size >= 0.01 || size === 0 ? 5 : 8;
+  return Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: most });
+}
+/** A quantity shows every digit that counts: 150 shares, 0.25 lots, 0.00012 bitcoin. */
+export function amount(value) {
+  if (!known(value)) return NONE;
+  return Number(value).toLocaleString("en-IN", { maximumFractionDigits: 8 });
 }
 export function pct(value, digits = 2, { sign = false } = {}) {
   if (!known(value)) return NONE;
@@ -106,6 +112,9 @@ export const words = (name) => {
   const text = String(name ?? "").replaceAll("_", " ").trim();
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
+/** A price source by its proper name. The European Central Bank asks to be named wherever its rates are shown. */
+const SOURCES = { ecb: "European Central Bank", twelve_data: "Twelve Data", alpha_vantage: "Alpha Vantage" };
+export const sourceName = (id) => SOURCES[id] || words(id);
 
 // Pieces of a page --------------------------------------------------------------------------------------------
 

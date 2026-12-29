@@ -141,6 +141,10 @@ class StructureEvent(BaseModel):
     description: str
 
 
+#: Larger orders are refused before the risk check looks at them.
+MAX_ORDER_QUANTITY = 10_000_000.0
+
+
 class DemoOrderRequest(BaseModel):
     """A paper order. ``quantity_lots`` is lots for currencies and units, shares, or coins elsewhere."""
 
@@ -148,7 +152,7 @@ class DemoOrderRequest(BaseModel):
 
     instrument: str = Field(min_length=1, max_length=32)
     side: OrderSide
-    quantity_lots: float = Field(gt=0.0, le=10_000_000.0)
+    quantity_lots: float = Field(gt=0.0, le=MAX_ORDER_QUANTITY)
     order_type: OrderType = OrderType.MARKET
     limit_price: float | None = Field(default=None, gt=0.0)
     stop_price: float | None = Field(default=None, gt=0.0)

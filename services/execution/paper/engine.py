@@ -20,7 +20,7 @@ from core.exceptions import (
     ProviderUnavailableError,
     RiskRejectionError,
 )
-from core.money import round_money, sum_money
+from core.money import plain, round_money, sum_money
 from core.observability import METRICS
 from infrastructure.database.models import (
     DemoAccountRecord,
@@ -636,7 +636,7 @@ class PaperTradingEngine:
             record = self._open_position(db, user_id, order_id)
             wanted = record.quantity_lots if quantity is None else quantity
             if not math.isfinite(wanted) or not 0 < wanted <= record.quantity_lots + 1e-12:
-                raise InvalidRequestError(f"The quantity must be above 0 and at most {record.quantity_lots:g}.")
+                raise InvalidRequestError(f"The quantity must be above 0 and at most {plain(record.quantity_lots)}.")
             if wanted < record.quantity_lots:
                 left = round(record.quantity_lots - wanted, 10)
                 errors = mark.instrument.quantity_errors(wanted) or mark.instrument.quantity_errors(left)
@@ -695,13 +695,13 @@ class PaperTradingEngine:
             price = prices.mark.exit_price(OrderSide(record.side))
             if stop_loss is not None:
                 if (price - stop_loss) * sign <= 0:
-                    raise InvalidRequestError(f"The stop-loss is on the wrong side of the price ({price:g}).")
+                    raise InvalidRequestError(f"The stop-loss is on the wrong side of the price ({plain(price)}).")
                 if record.stop_loss is not None and (stop_loss - record.stop_loss) * sign < 0:
                     raise InvalidRequestError("A stop-loss can be moved closer to the price, not further away.")
                 record.stop_loss = stop_loss
             if take_profit is not None:
                 if (take_profit - price) * sign <= 0:
-                    raise InvalidRequestError(f"The take-profit is on the wrong side of the price ({price:g}).")
+                    raise InvalidRequestError(f"The take-profit is on the wrong side of the price ({plain(price)}).")
                 record.take_profit = take_profit
             # The new levels apply from now on, not to bars from before the change.
             record.evaluated_until = self._clock()
@@ -933,9 +933,9 @@ class PaperTradingEngine:
         if max(gap, adjusted) < _SPLIT_SUSPECT_GAP:
             return False
         record.hold_reason = (
-            f"{record.instrument} is now at {price:g}, and the position was opened at {entry:g}. That looks like a "
-            "share split or bonus issue, so the stop-loss was not applied. Adjust the position for the split, or "
-            "turn automatic stops back on if the price change is real."
+            f"{record.instrument} is now at {plain(price)}, and the position was opened at {plain(entry)}. That looks "
+            "like a share split or bonus issue, so the stop-loss was not applied. Adjust the position for the split, "
+            "or turn automatic stops back on if the price change is real."
         )
         db.flush()
         self._db.append_audit_event(
@@ -1061,7 +1061,7 @@ class PaperTradingEngine:
             record.user_id,
             "info",
             f"{record.instrument} order filled",
-            f"{record.side} {record.quantity_lots:g} at {record.fill_price:g}.",
+            f"{record.side} {plain(record.quantity_lots)} at {plain(record.fill_price or 0.0)}.",
         )
         return {"event": "filled", "order_id": record.id, "instrument": record.instrument}
 
@@ -1074,7 +1074,7 @@ class PaperTradingEngine:
                 record.user_id,
                 "alert" if (record.close_reason or "").startswith("stop") else "info",
                 f"{record.instrument} position closed",
-                f"{label} at {record.close_price:g}. Result: {record.realized_pnl or 0.0:,.2f} {currency}.",
+                f"{label} at {plain(record.close_price or 0.0)}. Result: {record.realized_pnl or 0.0:,.2f} {currency}.",
             )
         return {
             "event": "closed" if closed else "reduced",
