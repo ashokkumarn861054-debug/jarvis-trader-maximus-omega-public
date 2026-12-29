@@ -122,7 +122,7 @@ ASSESSMENTS: tuple[CategoryAssessment, ...] = (
         "US dollars or Tether, which are treated as different currencies",
         "One coin",
         ("bars", "bid and ask", "order book", "trades", "streaming"),
-        "Long on Binance; the latest 720 bars on Kraken; 300 bars per call on Coinbase",
+        "Long on Binance; the latest 720 bars on Kraken; Coinbase gives 300 bars at a time, which are joined",
         "Real time",
         "Public market-data endpoints; each exchange's terms apply",
         _NO_BROKER,

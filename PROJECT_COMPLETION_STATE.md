@@ -10,11 +10,11 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 | Measure | Count |
 |---|---|
 | Total requirements | 98 |
-| Verified | 89 |
+| Verified | 90 |
 | In progress | 0 |
 | Implemented but unverified | 2 |
 | Not started | 0 |
-| Blocked by something outside the repository | 4 |
+| Blocked by something outside the repository | 3 |
 | Deferred, with a reason | 3 |
 
 - **Critical unresolved defects:** None known.
@@ -25,7 +25,6 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 ## Waiting on something outside the repository
 
 - **AI-08** Live calls to a language model. Needs: An API key for Anthropic, OpenAI, or Gemini, or a local Ollama model.
-- **DAT-05** Real calls to Binance, Kraken, Coinbase, and Frankfurter, including the exchange stream and order books. Needs: This build environment's network policy refuses these hosts.
 - **MKT-04** Use the practice adapter with a real practice account. Needs: An OANDA practice account and token, and your approval to send orders to it.
 - **PLT-05** Run it on a hosted server so no laptop has to stay on. Needs: Your approval to deploy and a hosting account; the Render setup described costs money.
 
@@ -115,7 +114,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 | DAT-02 | P1 | History import, normalisation, validation, duplicates, stale data, quality score, and storage. | VERIFIED |
 | DAT-03 | P2 | A live price stream to the page. | VERIFIED |
 | DAT-04 | P1 | Real calls to Upstox, Twelve Data, and Alpha Vantage. | VERIFIED |
-| DAT-05 | P2 | Real calls to Binance, Kraken, Coinbase, and Frankfurter, including the exchange stream and order books. | BLOCKED_EXTERNAL |
+| DAT-05 | P2 | Real calls to Binance, Kraken, Coinbase, and the European Central Bank's rates, including the exchange stream and order books. | VERIFIED |
 | MKT-01 | P2 | All thirteen market categories with their instruments, sources, limits, and a clear support state. | VERIFIED |
 | MKT-02 | P0 | Data, account, and order connections are separate, and nothing is called connected without proof. | VERIFIED |
 | MKT-03 | P1 | An OANDA practice-account adapter that cannot reach the live service. | VERIFIED |

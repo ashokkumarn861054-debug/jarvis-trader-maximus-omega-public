@@ -51,7 +51,7 @@ Every agent declares what data it needs, how long it may run, and its limits. An
 | # | Agent | What it does | Needs | Limits |
 |---|---|---|---|---|
 | 31 | `statistical_analysis` | Describes how returns are distributed and whether past returns say anything about the next one. | price history | Describes the past sample. Markets change their behaviour. |
-| 32 | `probability_modeling` | Estimates how likely the price is to rise by one amount before it falls by another. | price history | Assumes no drift, so it shows the shape of the odds and not a forecast. Uses closing prices only. |
+| 32 | `probability_modeling` | Estimates how likely the price is to rise by one amount before it falls by another. | price history | Assumes no trend, so it shows the shape of the odds and not a forecast. A stop can fill at a worse price. |
 | 33 | `bayesian_inference` | Updates a cautious starting belief about rising bars and average return with the evidence. | price history | The starting belief is that there is no edge, so short histories barely move it. |
 | 34 | `hypothesis_testing` | Tests popular claims, such as 'Mondays are weak', and keeps only the ones that survive the test. | price history | Calendar effects that others know about tend to disappear. |
 | 35 | `correlation` | Shows which similar instruments move together with this one, and which could spread risk. | price history, history of several instruments | Correlation rises in market falls, just when spreading risk is needed. |
@@ -118,7 +118,7 @@ Every agent declares what data it needs, how long it may run, and its limits. An
 | 81 | `options_strategy` | Compares four classic option positions: cost, largest loss, break-even, and chance of profit. | price history | There is no free history of option prices, so option strategies cannot be back-tested here. Real premiums are usually higher than the ones from past volatility, which hurts buyers. |
 | 82 | `futures_strategy` | Shows what one futures contract really means: its size, fair price, leverage, and distance to ruin. | price history | No free source for Indian futures prices is connected, so the market price is not compared. |
 | 83 | `pairs_trading_strategy` | Back-tests trading the gap between this instrument and a partner, with costs on both sides. | price history, history of several instruments | Shares cannot be sold short overnight in the Indian cash market. One instrument is one history. A strategy that worked once can stop working. |
-| 84 | `portfolio_strategy` | Compares ways to spread money over the group: equal parts, by risk, or with least movement. | price history, history of several instruments | The group is made of companies that are large today, which flatters every method. The best method of the past is often not the best one later. |
+| 84 | `portfolio_strategy` | Compares ways to spread money over the group: equal parts, by risk, or with least movement. | price history, history of several instruments | The group is made of instruments that are large today, which flatters every method. The best method of the past is often not the best one later. |
 
 ## G. Portfolio and risk
 

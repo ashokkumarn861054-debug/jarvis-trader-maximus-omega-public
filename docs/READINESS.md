@@ -41,11 +41,42 @@ Linux, Python 3.11). No valuation of the software is given.
 
 | Service | Checked |
 |---|---|
-| Upstox | Real calls on 28 December 2026 |
+| Upstox | Real calls on 28 and 29 December 2026, the second day while the exchange was open |
 | Twelve Data, Alpha Vantage | Real calls on 28 December 2026, with their public demo keys |
-| Binance, Kraken, Coinbase, Frankfurter | Not reached: the build machine's network refuses them |
+| Binance, Kraken, Coinbase | Real calls on 29 December 2026: every listed pair and bar length, quotes, order books, trades, and Binance's live stream |
+| European Central Bank, through Frankfurter | Real calls on 29 December 2026: daily rates for 18 currency pairs |
 | Anthropic, OpenAI, Gemini, Ollama | Not called; tested against stand-ins |
 | OANDA practice account | Not used; tested against a stand-in and not connected to any page |
+
+## Tried on real prices
+
+On 29 December 2026, by hand, against the running application.
+
+| What | Result |
+|---|---|
+| Price sources | 193 calls to Binance, Kraken, Coinbase, and the European Central Bank's rates, none failed. Daily closes on Kraken and Coinbase usually differ by less than 0.04%, and at most by 0.25% |
+| Live stream | Three coins on Binance, 25 updates each in 25 seconds |
+| Agents | All 130 on two coins and one currency pair. None failed; those without the data they need said so |
+| Paper orders | Bitcoin, Dogecoin, Reliance, and TCS: bought, partly sold, stops moved, and closed. Charges, profit, exposure, and cash matched a calculation by hand |
+| Orders that must be refused | Too large, more than held, short selling of Indian shares, a stop on the wrong side, and closing twice: all refused, with the reason |
+| Risk figures | 95% value at risk of 2,130 rupees against 2,133 from a separate calculation; expected shortfall 3,406 against 3,377 |
+| Alerts | Three fired when their condition was met, and the fourth, whose condition was not met, stayed quiet |
+| Back-tests | Single, portfolio, pair, and comparison tests on up to 5,000 real bars |
+
+The same work found faults that made-up prices had hidden. The largest: several agents took luck for a pattern. On
+prices made by pure chance, they claimed one this often:
+
+| Agent | Before | Now |
+|---|---|---|
+| Statistical arbitrage | 95% | 0% |
+| Hidden market states | 94% | 0% |
+| Regime detection | 68% | 4% |
+| Forecast calibration | 44% | 0% |
+| Pairs strategy | 38% | 17% |
+| Mean reversion | about 22% | 8% |
+
+They still find a pattern when there is one. The others are listed in
+[IMPLEMENTATION_CHANGELOG.md](../IMPLEMENTATION_CHANGELOG.md).
 
 ## Speed
 
@@ -103,7 +134,7 @@ machine, from images built without Tesseract because its download was blocked th
 1. Only the builder has reviewed the code.
 2. It has not run on Windows, macOS, or a real phone.
 3. It has not run for days at a time.
-4. The sources this machine could not reach need a first connection test on yours.
+4. The price sources have been used for hours, not weeks.
 5. No AI model has been tried.
 6. The repository has no licence file.
 

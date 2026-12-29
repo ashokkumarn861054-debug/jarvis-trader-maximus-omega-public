@@ -100,7 +100,7 @@ Support states: **paper trading** means prices, analysis, and simulated orders; 
 - **Trading calendar:** Always open
 - **Currency:** US dollars or Tether, which are treated as different currencies
 - **Contract size:** One coin
-- **History:** Long on Binance; the latest 720 bars on Kraken; 300 bars per call on Coinbase
+- **History:** Long on Binance; the latest 720 bars on Kraken; Coinbase gives 300 bars at a time, which are joined
 - **Delay:** Real time
 - **Licensing:** Public market-data endpoints; each exchange's terms apply
 - **Regional limits:** India: providers must be registered with FIU-IND

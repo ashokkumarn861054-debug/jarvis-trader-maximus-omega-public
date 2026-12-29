@@ -279,7 +279,8 @@
    "evidence": [
     "tests/agents/test_supervisor.py::test_an_unknown_task_from_the_model_falls_back_to_the_rules",
     "tests/agents/test_supervisor.py::test_a_model_may_only_choose_agents_that_exist",
-    "tests/agents/test_supervisor.py::test_a_question_without_an_instrument_asks_which"
+    "tests/agents/test_supervisor.py::test_a_question_without_an_instrument_asks_which",
+    "file:tests/data/test_names.py"
    ],
    "status": "VERIFIED",
    "remaining": "",
@@ -401,7 +402,8 @@
     "tests/agents/test_supervisor.py::test_opinions_are_weighed_by_confidence_and_need_agreement",
     "tests/agents/test_supervisor.py::test_a_trade_question_ends_in_a_proposal_at_most",
     "tests/agents/test_supervisor.py::test_simulated_prices_never_lead_to_a_proposal",
-    "tests/agents/test_architecture.py::test_the_supervisor_and_runner_cannot_place_orders_either"
+    "tests/agents/test_architecture.py::test_the_supervisor_and_runner_cannot_place_orders_either",
+    "tests/agents/test_supervisor.py::test_what_is_held_can_be_closed_but_never_sold_short"
    ],
    "status": "VERIFIED",
    "remaining": "",
@@ -816,7 +818,8 @@
     "tests/quant/test_forecasting_ml.py::test_no_forecaster_claims_an_edge_on_a_random_walk",
     "tests/quant/test_forecasting_ml.py::test_folds_never_let_a_label_see_the_test_period",
     "tests/quant/test_forecasting_ml.py::test_calibration_separates_honest_from_overconfident",
-    "tests/agents/test_division_c.py::test_time_series_claims_no_edge_on_a_random_walk"
+    "tests/agents/test_division_c.py::test_time_series_claims_no_edge_on_a_random_walk",
+    "tests/agents/test_real_market_shapes.py::test_agents_do_not_see_patterns_in_chance"
    ],
    "status": "VERIFIED",
    "remaining": "",
@@ -874,7 +877,8 @@
    "evidence": [
     "file:tests/data/test_quality_import_streaming.py",
     "file:tests/data/test_market_data_providers.py",
-    "file:tests/data/test_market_data_service.py"
+    "file:tests/data/test_market_data_service.py",
+    "tests/data/test_market_data_service.py::test_a_long_history_is_fetched_in_pages"
    ],
    "status": "VERIFIED",
    "remaining": "",
@@ -913,7 +917,7 @@
    ],
    "acceptance": "Real replies were parsed; faults found were fixed.",
    "evidence": [
-    "run:real calls on 28 December 2026, recorded in docs/MARKETS.md",
+    "run:real calls on 28 and 29 December 2026, recorded in docs/READINESS.md",
     "file:docs/MARKETS.md"
    ],
    "status": "VERIFIED",
@@ -923,7 +927,7 @@
   {
    "id": "DAT-05",
    "area": "Markets and data",
-   "description": "Real calls to Binance, Kraken, Coinbase, and Frankfurter, including the exchange stream and order books.",
+   "description": "Real calls to Binance, Kraken, Coinbase, and the European Central Bank's rates, including the exchange stream and order books.",
    "priority": "P2",
    "depends_on": [
     "DAT-01"
@@ -933,11 +937,13 @@
    ],
    "acceptance": "A connection test succeeds against each.",
    "evidence": [
+    "run:193 real calls on 29 December 2026 without a failure, recorded in docs/READINESS.md",
+    "file:docs/READINESS.md",
     "file:tests/data/test_market_data_providers.py"
    ],
-   "status": "BLOCKED_EXTERNAL",
-   "remaining": "Allow the four hosts and run the connection test on the System page.",
-   "blocker": "This build environment's network policy refuses these hosts."
+   "status": "VERIFIED",
+   "remaining": "",
+   "blocker": ""
   },
   {
    "id": "MKT-01",

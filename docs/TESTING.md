@@ -39,7 +39,8 @@ on every push to a `claude/**` or `feat/**` branch and on pull requests to `main
 
 - Any live order with a broker, or the OANDA adapter against a real practice account.
 - A call to a real AI model.
-- Binance, Kraken, Coinbase, and Frankfurter against the live services (the build network blocks them).
+- The price services themselves. The automated tests use replies in each provider's format and need no network. The
+  real services were tried by hand; [READINESS.md](READINESS.md) has the results.
 - Weeks of continuous running, very large data volumes, or many users at once.
 - Browsers other than Chromium, phones, and Windows or macOS.
 - An external security review.

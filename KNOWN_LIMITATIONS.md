@@ -6,9 +6,9 @@ What this application does not do, does only roughly, or has not been checked. R
 
 - It trades on paper only. There is no code that can send a real order.
 - No forecast here is certain, and a good back-test is not a promise about the future.
-- Binance, Kraken, Coinbase, and Frankfurter could not be reached from the build machine. Those adapters
-  have been tested only against replies written from the providers' documentation. The order-book and trade-flow
-  agents need Binance or Kraken, so they have never run on real data.
+- The price sources have been used for hours, not weeks. Binance, Kraken, Coinbase, and the European Central Bank's
+  rates were tried on 29 December 2026, and Upstox on 28 and 29 December. Twelve Data and Alpha Vantage were called
+  only with their public demo keys.
 - No AI model has been called for real. No key or local model was available, so the model adapters have been tested
   only against stand-ins. Everything works without a model.
 - No news source is connected. The news pages weigh only what you type in.
@@ -41,6 +41,9 @@ What this application does not do, does only roughly, or has not been checked. R
 - Indian exchange holidays are loaded for 2026 and 2027 only. Holidays for London, Tokyo, Hong Kong, Frankfurt,
   foreign exchange, and futures are not loaded.
 - There is no option price history, so option strategies cannot be back-tested.
+- Binance prices coins in USDT, which is close to a dollar but not the same. When tried, its daily closes differed
+  from Kraken's dollar closes by about 0.1%.
+- The European Central Bank gives one rate a day, without a high, a low, or a volume. Agents that need those say so.
 - Price history is used as the source provides it. Where a source does not adjust for splits, a split looks like a
   price move in charts and back-tests.
 
@@ -50,6 +53,9 @@ What this application does not do, does only roughly, or has not been checked. R
 - The instruments were chosen today, so companies that failed are missing and results look better than they were.
 - History has no buy and sell quotes, so the spread is assumed.
 - Pairs trading needs short selling, which Indian cash shares do not allow overnight.
+- A test for a pattern is sometimes wrong. On prices made by pure chance, the pairs agent still sees a pattern in
+  about 17 of 100 cases, and each of the others in fewer than 9. A pattern that was found is a reason to look closer,
+  not proof.
 - Deep-learning and sequence models need thousands of bars before they have anything to learn from.
 - The names given to market conditions (trending, ranging, risk-on, and so on) use fixed cut-offs, which are
   conventions and not fitted values. Risk-on and risk-off are judged only by the global market monitoring agent.
@@ -58,6 +64,8 @@ What this application does not do, does only roughly, or has not been checked. R
 
 ## Agents, models, and reading pictures
 
+- The assistant knows everyday names, such as "bitcoin" or "Reliance", only for the instruments listed in the
+  application. For another Indian share, write its exchange symbol, such as `ABC.NS`.
 - News tone comes from a word list, which misses irony and context.
 - Reading a chart screenshot reports what is in the picture and never gives a direction.
 - An agent that runs out of time is reported as timed out, but its calculation stops only when it next checks.

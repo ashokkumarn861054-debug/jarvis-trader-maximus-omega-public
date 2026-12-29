@@ -25,8 +25,9 @@ RELIANCE and previews a paper order from the command line.
 
 ## What it does
 
-- **Prices** from Upstox (India), Twelve Data, Alpha Vantage, Frankfurter, Binance, Kraken, Coinbase, or your own
-  CSV and NSE/BSE daily files. A missing price is reported as missing, never filled in.
+- **Prices** from Upstox (India), Binance, Kraken, and Coinbase (crypto), the European Central Bank (daily currency
+  rates), Twelve Data, Alpha Vantage, or your own CSV and NSE/BSE daily files. A missing price is reported as
+  missing, never filled in.
 - **Analysis**: 130 agents in ten areas, from trend and volatility to portfolio risk, each saying what data it lacks.
   An assistant picks the agents, combines their views, and shows disagreement.
 - **Strategy lab**: 14 built-in strategies and your own rules, tested on data kept unseen, with costs.
@@ -40,7 +41,8 @@ RELIANCE and previews a paper order from the command line.
 | For | You need |
 |---|---|
 | Indian shares | An Upstox account, and the confirmation above |
-| US shares, currencies | A free Twelve Data or Alpha Vantage key |
+| Crypto, and one currency rate a day | Nothing |
+| US shares, and currencies during the day | A free Twelve Data or Alpha Vantage key |
 | AI-written answers | An API key from Anthropic (`JARVIS_ANTHROPIC_API_KEY`), OpenAI, or Google, or a local Ollama |
 | Real-money trading | Not available in this version |
 

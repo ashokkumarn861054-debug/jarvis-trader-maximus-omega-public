@@ -8,8 +8,9 @@ items in section 12 and the unchecked points in section 13 remain.
 The application was rebuilt inside the existing repository. It now shows only real or imported prices and says when it
 has none, runs 130 analysis agents with a supervisor, back-tests strategies with costs, and keeps a paper account that
 no agent or request can push past the risk limits. It cannot send a real-money order. All 1,582 tests pass, with
-PostgreSQL and a real browser among them. Sources that need a key, an account, or a network this build machine could not reach
-have not been proven live. Nobody other than the builder has reviewed the work.
+PostgreSQL and a real browser among them. Crypto, currency, and Indian share prices were then tried for real, with
+paper orders on them. What needs your key, your account, or your devices has not been proven. Nobody other than the
+builder has reviewed the work.
 
 ## 2. Repository baseline
 
@@ -47,9 +48,10 @@ are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the reasons in
 | 130 | 130 | 130 |
 
 Ten divisions. Each agent has declared inputs, outputs, data needs, permissions, and limits, a test of its own
-behaviour, and passes a shared contract test. Evidence: [agents_registry.json](agents_registry.json),
-[docs/AGENTS.md](docs/AGENTS.md), and `tests/agents`. "Verified" means tested on scripted data, not proven to predict
-anything. The order-book and trade-flow agents have never run on a real exchange feed.
+behaviour, and passes a shared contract test. All 130 also ran on the real prices of two coins and a currency pair. Evidence: [agents_registry.json](agents_registry.json),
+[docs/AGENTS.md](docs/AGENTS.md), and `tests/agents`. "Verified" means that an agent does what it says, not
+that it predicts anything: for Reliance, TCS, and Bitcoin, none of the tests of prediction beat chance, and the
+assistant says so in its answers.
 
 ## 6. Market compatibility
 
@@ -59,9 +61,10 @@ energy, and carbon are research only. Prediction markets are unsupported. No mar
 
 | Source | State |
 |---|---|
-| Upstox | Called for real on 28 December 2026. Private use only; off until you confirm |
+| Binance, Kraken, Coinbase | Called for real on 29 December 2026, with order books, trades, and Binance's live stream. No key needed |
+| European Central Bank, through Frankfurter | Called for real on 29 December 2026: one rate a day for 18 currency pairs. No key needed |
+| Upstox | Called for real on 28 and 29 December 2026, also while the exchange was open. Private use only; off until you confirm |
 | Twelve Data, Alpha Vantage | Called for real with public demo keys. Need your key |
-| Binance, Kraken, Coinbase, Frankfurter | Never reached from here; tested on documented replies |
 | NSE/BSE daily files and CSV | Imported by hand |
 | OANDA practice | Adapter tested against a stand-in; not connected to the application |
 
@@ -133,11 +136,10 @@ figures: [docs/READINESS.md](docs/READINESS.md).
 
 1. Indian prices: set `JARVIS_UPSTOX_PRIVATE_USE_ACK=true` if you hold an Upstox account and keep the data private.
 2. US shares and currencies: add a Twelve Data or Alpha Vantage key.
-3. Crypto and reference rates: run the connection test on a machine that can reach those sites.
-4. AI answers: add an API key, or run Ollama.
-5. Practice broker: an OANDA practice account, and your approval to send orders to it.
-6. Hosting: a hosting account and your approval to deploy and spend.
-7. Choose a licence for the repository.
+3. AI answers: add an API key, or run Ollama.
+4. Practice broker: an OANDA practice account, and your approval to send orders to it.
+5. Hosting: a hosting account and your approval to deploy and spend.
+6. Choose a licence for the repository.
 
 ## 13. Release classification
 
