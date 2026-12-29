@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import sqlite3
 import threading
 import uuid
 from collections.abc import Iterator
@@ -184,6 +185,20 @@ def test_several_servers_starting_together_upgrade_once(url: str) -> None:
         t.join()
     assert not errors
     assert sorted(actions) == ["created"] + ["unchanged"] * 4
+
+
+def test_a_start_waits_while_another_process_holds_the_new_database(tmp_path: Path) -> None:
+    """SQLite ignores its busy timeout for the switch to write-ahead logging, so two starts could collide."""
+    path = tmp_path / "new.db"
+    other = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+    other.execute("BEGIN IMMEDIATE")
+    release = threading.Timer(0.5, other.execute, args=("COMMIT",))
+    release.start()
+    try:
+        assert upgrade_database(f"sqlite:///{path}").action == "created"
+    finally:
+        release.join()
+        other.close()
 
 
 def test_parallel_writers_keep_one_audit_chain(url: str) -> None:

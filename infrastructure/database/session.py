@@ -35,6 +35,7 @@ from sqlalchemy.pool import StaticPool
 
 from core.configuration.settings import normalize_database_url
 from infrastructure.database.models import AuditLogRecord, Base
+from infrastructure.database.sqlite import switch_to_wal
 
 GENESIS_HASH = "0" * 64
 _AUDIT_LOCK_KEY = 0x4A415256  # "JARV"
@@ -118,7 +119,7 @@ class DatabaseManager:
             cursor.execute("PRAGMA foreign_keys=ON")
             cursor.execute("PRAGMA busy_timeout=30000")
             if not memory:
-                cursor.execute("PRAGMA journal_mode=WAL")
+                switch_to_wal(cursor)
                 cursor.execute("PRAGMA synchronous=NORMAL")
             cursor.close()
 
