@@ -13,6 +13,7 @@ import pytest
 from core.contracts.vocabulary import DataClass
 from core.exceptions import InvalidRequestError, ProviderUnavailableError
 from services.agents.framework import AGENTS, AgentResult, AgentStatus
+from services.agents.planner import classify
 from services.agents.platform import Caller
 from services.agents.supervisor import Commentary, Plan, Supervisor, _contradictions, _proof, _proof_sentence, _weigh
 from services.markets.instruments import get_instrument
@@ -140,6 +141,21 @@ def test_what_is_held_can_be_closed_but_never_sold_short(server: Server) -> None
     without = propose(other.user_id)
     assert without["action"] == "no_trade"
     assert f"You hold no {SHARE}" in without["reason"]
+
+
+@pytest.mark.parametrize(
+    ("question", "kind"),
+    [
+        ("How much bitcoin can I buy?", "execution"),
+        ("How many Reliance shares should I sell?", "execution"),
+        ("What position size fits TCS?", "execution"),
+        ("How much can I lose on my positions?", "portfolio_risk"),
+        ("How much does gold cost?", "market_analysis"),
+        ("Should I buy Reliance?", "trade_idea"),
+    ],
+)
+def test_a_question_about_size_gets_a_plan_for_an_order(question: str, kind: str) -> None:
+    assert classify(question) == kind
 
 
 def test_a_quantity_carries_its_unit() -> None:

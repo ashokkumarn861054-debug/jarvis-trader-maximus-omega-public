@@ -229,9 +229,18 @@ def task(kind: str) -> TaskKind:
     return next(t for t in TASKS if t.id == kind)
 
 
+# "How much bitcoin can I buy?" asks for a size, and the plan for an order works one out.
+_HOW_MUCH = re.compile(
+    r"\bhow (?:much|many)\b.*\b(?:(?:can|could|should|may|must|do) i|to)\b.*\b(?:buy|sell|afford|order|invest)\b"
+    r"|\bposition size\b|\bwhat (?:size|quantity)\b"
+)
+
+
 def classify(question: str) -> str:
     """The first kind of task whose words appear in the question, or else a look at the market."""
     text = f" {' '.join(question.lower().split())} "
+    if _HOW_MUCH.search(text):
+        return "execution"
     for item in TASKS:
         if any(re.search(rf"(?<![a-z]){re.escape(w.strip())}", text) for w in item.words):
             return item.id
