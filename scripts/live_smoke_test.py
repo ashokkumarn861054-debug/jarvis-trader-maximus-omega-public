@@ -6,12 +6,16 @@ starts, serves its pages, and keeps its audit chain; it says nothing about any p
 
 from __future__ import annotations
 
+import asyncio
+import io
+import json
 import os
 import socket
 import subprocess  # nosec B404
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 import httpx
@@ -28,6 +32,37 @@ def _free_port() -> int:
 def _expect(condition: bool, problem: str) -> None:
     if not condition:
         raise AssertionError(problem)
+
+
+def _use_connection(client: httpx.Client, folder: Path) -> int:
+    """Install the connection file as the Claude app does, and call its tools. Returns how many there are."""
+    from mcp import Client, StdioServerParameters
+
+    made = _check(client.post("/api/v1/keys", json={"name": "smoke", "scopes": ["read", "analyze"]})).json()
+    with zipfile.ZipFile(io.BytesIO(_check(client.get("/api/v1/mcp/bundle")).content)) as bundle:
+        bundle.extractall(folder)  # noqa: S202  # The file was made by the application under test.
+    settings = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["server"]["mcp_config"]
+
+    def fill(text: str) -> str:
+        return text.replace("${__dirname}", str(folder)).replace("${user_config.api_key}", made["api_key"])
+
+    async def talk() -> int:
+        started = StdioServerParameters(
+            command=settings["command"],
+            args=[fill(a) for a in settings["args"]],
+            env={name: fill(value) for name, value in settings["env"].items()},
+            cwd=str(folder),
+        )
+        async with Client(started) as claude:
+            tools = (await claude.list_tools()).tools
+            price = await claude.call_tool("get_price", {"symbol": "EURUSD"})
+            _expect(not price.is_error, f"the connection has no price: {price.content}")
+            _expect((price.structured_content or {}).get("data_class") == "simulated", "a simulated price must say so")
+            account = await claude.call_tool("paper_account", {})
+            _expect(not account.is_error, f"the connection has no paper account: {account.content}")
+            return len(tools)
+
+    return asyncio.run(talk())
 
 
 def _check(answer: httpx.Response) -> httpx.Response:
@@ -85,12 +120,13 @@ def main() -> int:
                     client.post("/api/v1/assistant/ask", json={"question": "Trend of EURUSD?", "simulated": True})
                 ).json()
                 _expect(bool(answer["agents"]), "the assistant ran no agents")
+                tools = _use_connection(client, Path(folder) / "connection")
                 audit = _check(client.get("/api/v1/audit/verify")).json()
                 _expect(audit["audit_chain_valid"] is True, "the audit chain is broken")
                 events = _check(client.get("/api/v1/audit/logs")).json()
                 print(
                     f"SMOKE_PASS version={health['version']} agents_run={len(answer['agents'])} "
-                    f"audit_events={len(events)}"
+                    f"connection_tools={tools} audit_events={len(events)}"
                 )
         finally:
             server.terminate()

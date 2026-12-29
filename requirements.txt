@@ -113,15 +113,11 @@ opentelemetry-api==1.46.2
     #   anthropic
     #   fastapi
     #   mcp
-packaging==26.4
-    # via pytesseract
 pillow==13.0.0
-    # via
-    #   jarvis-trader-maximus-omega (pyproject.toml)
-    #   pytesseract
-psycopg==3.3.11
     # via jarvis-trader-maximus-omega (pyproject.toml)
-psycopg-binary==3.3.11 ; implementation_name != 'pypy'
+psycopg==3.3.11 ; platform_machine != 'ARM64' or sys_platform != 'win32'
+    # via jarvis-trader-maximus-omega (pyproject.toml)
+psycopg-binary==3.3.11 ; (implementation_name != 'pypy' and platform_machine != 'ARM64') or (implementation_name != 'pypy' and sys_platform != 'win32')
     # via psycopg
 pycparser==3.12 ; implementation_name != 'PyPy'
     # via cffi
@@ -136,8 +132,6 @@ pydantic-core==2.50.5
     # via pydantic
 pyjwt==2.15.1
     # via mcp
-pytesseract==0.3.13
-    # via jarvis-trader-maximus-omega (pyproject.toml)
 python-dotenv==1.2.5
     # via uvicorn
 python-multipart==0.0.37

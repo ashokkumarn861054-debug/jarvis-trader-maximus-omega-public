@@ -102,10 +102,12 @@ jobs:
 
   # The same application on the computers people use at home, started the way they start it.
   desktop:
+    # A pull request from this repository has already had these checks when its branch was pushed.
+    if: github.event_name == 'push'
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -124,30 +126,52 @@ jobs:
           git -c http.extraheader="$AUTH_HEADER" fetch --no-tags --depth=1 origin "$GITHUB_REF"
           git checkout --detach FETCH_HEAD
 
+      # What python.org gives people today. The job above covers the oldest version that works.
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.15"
           cache: pip
           cache-dependency-path: requirements-dev.txt
 
-      - name: Install with the start file (Windows)
-        if: runner.os == 'Windows'
-        shell: cmd
-        run: start.bat --install-only
-
-      - name: Install with the start file (macOS)
-        if: runner.os == 'macOS'
-        run: python3 start.py --install-only
-
-      - name: Run the installed application and use it over the network
+      # The first start as a person sees it: it installs everything, then the application answers. A second start
+      # while it runs must only open the browser.
+      - name: Start it with the start file, twice
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$RUNNER_OS" = Windows ]; then PY="$LOCALAPPDATA/JarvisTrader/venv/Scripts/python.exe"; else PY=.venv/bin/python; fi
+          export BROWSER=true
+          start() { if [ "$RUNNER_OS" = Windows ]; then cmd //c start.bat; else python3 start.py; fi < /dev/null; }
+          start > first.log 2>&1 &
+          first=$!
+          for _ in $(seq 300); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/ready 2> /dev/null; then break; fi
+            if ! kill -0 "$first" 2> /dev/null; then echo "it stopped"; break; fi
+            sleep 2
+          done
+          grep -v "Downloading\|Collecting\|Using cached\|Ignoring\|━\|---" first.log | tail -n 25
+          curl -fsS http://127.0.0.1:8000/ -o page.html
+          grep -qi "<html" page.html
+          start > second.log 2>&1 &
+          for _ in $(seq 60); do if grep -q "already running" second.log; then break; fi; sleep 1; done
+          cat second.log
+          grep -q "already running" second.log
+
+      - name: Use the installed application and its connection for the Claude app
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = Windows ]; then PY="$USERPROFILE/.jarvis-trader/venv/Scripts/python.exe"; else PY=.venv/bin/python; fi
+          "$PY" -V
           PYTHONPATH=. "$PY" scripts/live_smoke_test.py
+
+      - name: Install the text reader for the screenshot tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = Windows ]; then choco install tesseract -y --no-progress; else brew install tesseract; fi
+          pip install -r requirements-dev.txt
+          python -c "from services.ocr.extractor import text_reader as r; print(r()); assert r()"
 
       - name: Tests
         shell: bash
-        run: |
-          pip install -r requirements-dev.txt
-          pytest -q -p no:cacheprovider
+        run: pytest -q -p no:cacheprovider

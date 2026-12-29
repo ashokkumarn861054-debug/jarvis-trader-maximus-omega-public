@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -13,11 +13,9 @@ from apps.api import __main__ as launcher
 
 
 def test_windows_installs_outside_the_download_folder_so_paths_stay_short() -> None:
-    environ = {"LOCALAPPDATA": "/Users/someone/AppData/Local"}
-    folder = start.environment_folder(environ, windows=True)
-    assert folder == Path("/Users/someone/AppData/Local/JarvisTrader/venv")
-    assert start.environment_folder({}, windows=True) == start.ROOT / ".venv"
-    assert start.environment_folder(environ, windows=False) == start.ROOT / ".venv"
+    home = Path("/Users/someone")
+    assert start.environment_folder(home, windows=True) == home / ".jarvis-trader" / "venv"
+    assert start.environment_folder(home, windows=False) == start.ROOT / ".venv"
 
 
 def test_it_installs_once_and_again_only_when_the_packages_change(
@@ -59,6 +57,41 @@ def test_the_windows_file_has_windows_line_endings_and_the_repository_keeps_them
     content = (start.ROOT / "start.bat").read_bytes()
     assert content.count(b"\n") == content.count(b"\r\n") > 10
     assert "* -text" in (start.ROOT / ".gitattributes").read_text(encoding="utf-8")
+
+
+def test_opening_it_twice_or_while_another_program_has_the_port_is_explained(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    opened: list[str] = []
+    monkeypatch.setattr(launcher.webbrowser, "open", lambda address: opened.append(address) or True)
+    monkeypatch.setattr(launcher.uvicorn, "run", lambda *_, **__: pytest.fail("it must not start"))
+    replies = {"jarvis": b'{"ready": true, "version": "4.4.0", "database": "ok"}', "another program": b"hello"}
+    for who, reply in replies.items():
+
+        class Site(BaseHTTPRequestHandler):
+            content = reply
+
+            def do_GET(self) -> None:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(self.content)
+
+            def log_message(self, *args: object) -> None:
+                pass
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Site) as web:
+            threading.Thread(target=web.serve_forever, daemon=True).start()
+            assert launcher.who_answers("127.0.0.1", web.server_port) == who
+            monkeypatch.setenv("JARVIS_PORT", str(web.server_port))
+            monkeypatch.setenv("JARVIS_ENV", "test")
+            code = launcher.main(["--open"])
+            web.shutdown()
+        said = capsys.readouterr()
+        if who == "jarvis":
+            assert code == 0 and "already running" in said.out and opened == [f"http://127.0.0.1:{web.server_port}"]
+        else:
+            assert code == 2 and "JARVIS_PORT" in said.err and len(opened) == 1
+        assert launcher.who_answers("127.0.0.1", web.server_port) == "nobody"
 
 
 def test_the_browser_opens_only_when_the_application_answers(monkeypatch: pytest.MonkeyPatch) -> None:

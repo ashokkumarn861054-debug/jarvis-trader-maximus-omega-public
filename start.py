@@ -13,7 +13,7 @@ import os
 import subprocess  # nosec B404
 import sys
 import venv
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -21,10 +21,12 @@ OLDEST = (3, 11)
 UPSTOX = "JARVIS_UPSTOX_PRIVATE_USE_ACK"
 
 
-def environment_folder(environ: Mapping[str, str], *, windows: bool) -> Path:
-    """Windows refuses paths over 260 characters, which a long download folder plus an installed package exceeds."""
-    local = environ.get("LOCALAPPDATA", "").strip()
-    return Path(local) / "JarvisTrader" / "venv" if windows and local else ROOT / ".venv"
+def environment_folder(home: Path, *, windows: bool) -> Path:
+    """Windows refuses paths over 260 characters, which a long download folder plus an installed package exceeds.
+
+    The folder is not in AppData, because the Python from the Microsoft Store puts what it writes there elsewhere.
+    """
+    return home / ".jarvis-trader" / "venv" if windows else ROOT / ".venv"
 
 
 def interpreter(folder: Path, *, windows: bool) -> Path:
@@ -84,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
         print("JARVIS TRADER needs Python 3.11 or newer. Get it from https://www.python.org/downloads/")
         return 2
     windows = os.name == "nt"
-    folder = environment_folder(os.environ, windows=windows)
+    folder = environment_folder(Path.home(), windows=windows)
     if not install(folder, windows=windows):
         return 1
     if args.install_only:

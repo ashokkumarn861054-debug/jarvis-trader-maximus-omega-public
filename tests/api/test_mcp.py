@@ -3,20 +3,24 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
 import subprocess
 import sys
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from mcp import Client, StdioServerParameters
 
 from apps.mcp.__main__ import client_config, main
-from apps.mcp.server import Application, build_server, check_address
+from apps.mcp.address import check_address, is_this_computer
+from apps.mcp.server import Application, build_server
 from core.exceptions import ConfigurationError
 from tests.support.server import SHARE, Person, Server, running_server
 
@@ -141,6 +145,11 @@ def test_the_key_is_never_sent_unencrypted_to_another_computer(url: str) -> None
         check_address(url)
 
 
+def test_which_addresses_are_this_computer() -> None:
+    assert all(is_this_computer(host) for host in ("localhost", "127.0.0.1", "127.8.8.8", "::1", "::ffff:127.0.0.1"))
+    assert not any(is_this_computer(host) for host in ("", "testserver", "192.168.1.5", "::ffff:10.0.0.1", "0.0.0.0"))  # noqa: S104
+
+
 def test_addresses_that_are_allowed() -> None:
     assert check_address("http://localhost:8000/") == "http://localhost:8000"
     assert check_address("http://[::1]:8000") == "http://[::1]:8000"
@@ -172,3 +181,58 @@ def test_the_printed_settings_start_a_working_connection(tmp_path: Path) -> None
 
     count, text = asyncio.run(go())
     assert count == 11 and "not running" in text
+
+
+def at_the_computer(server: Server, host: str = "127.0.0.1:8123", address: str = "127.0.0.1") -> TestClient:
+    return TestClient(server.client.app, base_url=f"http://{host}", client=(address, 50_000))
+
+
+def test_the_connection_file_starts_the_connection_as_the_claude_app_does(
+    server: Server, owner: Person, tmp_path: Path
+) -> None:
+    answer = at_the_computer(server).get("/api/v1/mcp/bundle", headers=owner.headers)
+    assert answer.status_code == 200
+    assert 'filename="jarvis-trader.mcpb"' in answer.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(answer.content)) as bundle:
+        bundle.extractall(tmp_path)
+        assert "jrv_" not in "".join(bundle.read(name).decode("latin-1") for name in bundle.namelist()), "holds a key"
+    details = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert len(details["tools"]) == 11
+    assert (tmp_path / details["icon"]).is_file() and (tmp_path / details["server"]["entry_point"]).is_file()
+    asked = details["user_config"]["api_key"]
+    assert asked["sensitive"] is True and asked["required"] is True
+    launch = details["server"]["mcp_config"]
+    assert launch["env"]["JARVIS_MCP_URL"] == "http://127.0.0.1:8123"
+
+    def fill(text: str) -> str:
+        return text.replace("${__dirname}", str(tmp_path)).replace("${user_config.api_key}", "typed by the person")
+
+    launch["env"]["JARVIS_MCP_URL"] = "http://127.0.0.1:9"
+    environment = {name: fill(value) for name, value in launch["env"].items()}
+    command = [launch["command"], *(fill(part) for part in launch["args"])]
+
+    async def go() -> tuple[int, str]:
+        started = StdioServerParameters(command=command[0], args=command[1:], env=environment, cwd=str(tmp_path))
+        async with Client(started) as client:
+            result = await client.call_tool("get_price", {"symbol": SHARE})
+            return len((await client.list_tools()).tools), result.content[0].text  # type: ignore[union-attr]
+
+    assert asyncio.run(go())[0] == 11
+
+    environment["JARVIS_MCP_HOME"] = str(tmp_path / "moved")
+    moved = subprocess.run(command, env={**os.environ, **environment}, capture_output=True, text=True, timeout=60)  # noqa: S603
+    assert moved.returncode != 0 and "no longer in" in moved.stderr
+
+
+def test_the_connection_file_is_only_for_the_person_at_the_computer(server: Server, owner: Person) -> None:
+    path = "/api/v1/mcp/bundle"
+    for elsewhere in (
+        at_the_computer(server, host="192.168.1.5:8000"),
+        at_the_computer(server, address="192.168.1.7"),
+        server.client,
+    ):
+        refused = elsewhere.get(path, headers=owner.headers)
+        assert refused.status_code == 400 and "on the computer where" in refused.json()["detail"]
+    here = at_the_computer(server)
+    assert here.get(path).status_code == 401
+    assert here.get(path, headers=owner.key("read,analyze,demo").headers).status_code == 403

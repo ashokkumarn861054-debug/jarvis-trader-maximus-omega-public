@@ -1,4 +1,5 @@
 // Drives the workstation in Chromium. Prints one JSON line per step; the Python test reads them.
+const fs = require("node:fs");
 const { chromium } = require("playwright");
 const [, , base, shots] = process.argv;
 const PASSWORD = "correct horse battery";
@@ -95,7 +96,8 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
     check(/Long 10/.test(await open.innerText()), "the position is not described");
     await open.getByRole("button", { name: "Close" }).click();
     await open.locator(".empty").waitFor();
-    check(/Closed/.test(await card("Records").innerText()), "the closed trade is not in the records");
+    // The page refreshes the records after the positions.
+    await card("Records").locator("tbody tr", { hasText: "Closed" }).waitFor({ timeout: 10000 }).catch(() => { throw new Error("the closed trade is not in the records"); });
   });
 
   await step("the emergency stop asks first and then blocks orders", async () => {
@@ -158,6 +160,21 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
     await page.locator("dialog").getByRole("button", { name: "Done" }).click();
     await settled();
     check(!(await page.locator("main").innerText()).includes(key), "the full key is still on the page");
+  });
+
+  await step("the Claude app card gives the connection file and a key that cannot trade", async () => {
+    await go("#/settings");
+    const claude = card("Use it from the Claude app");
+    const [file] = await Promise.all([page.waitForEvent("download"), claude.getByRole("button", { name: "Get the connection file" }).click()]);
+    check(file.suggestedFilename() === "jarvis-trader.mcpb", `the file is called ${file.suggestedFilename()}`);
+    check(fs.statSync(await file.path()).size > 5000, "the file is empty");
+    await claude.getByRole("button", { name: "Create its key" }).click();
+    check((await page.locator("dialog pre").innerText()).startsWith("jrv_"), "no key is shown");
+    await page.locator("dialog").getByRole("button", { name: "Done" }).click();
+    const row = card("API keys").locator("tr", { hasText: "Claude app" });
+    await row.waitFor();
+    check(/Read/.test(await row.innerText()) && !/Demo/i.test(await row.innerText()), `the key can do: ${await row.innerText()}`);
+    await page.screenshot({ path: `${shots}/settings.png`, fullPage: true });
   });
 
   await step("search finds an instrument with the keyboard", async () => {

@@ -47,6 +47,7 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | POST | `/keys` | manage | Create an API key. The full key appears once, in this answer. An API key cannot create another. |
 | DELETE | `/keys/{key_id}` | manage | Revoke one of your API keys at once. |
 | GET | `/preferences` | read | Your settings. |
+| GET | `/mcp/bundle` | manage | The file that adds this application to the Claude app on the same computer. It holds no key. |
 | PUT | `/preferences` | manage | Change your settings. |
 | GET | `/history/export` | manage | Everything stored about you, without password and key hashes. |
 | GET | `/admin/users` | admin | Every account on this server. |

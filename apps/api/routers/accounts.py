@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -9,6 +10,9 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
 from apps.api.deps import SESSION_COOKIE, Requires, caller_address, get_container, request_is_https
+from apps.mcp.address import is_this_computer
+from apps.mcp.bundle import build_bundle, manifest
+from core.exceptions import InvalidRequestError, ProviderUnavailableError
 from infrastructure.database.models import UserRecord
 from services.accounts.permissions import ADMIN, KEY_SCOPES, MANAGE, READ, ROLES, SCOPES, Principal, role_scopes
 
@@ -176,6 +180,27 @@ def revoke_key(key_id: str, request: Request, caller: Owner) -> dict[str, Any]:
 def get_preferences(request: Request, caller: Reader) -> dict[str, Any]:
     """Your settings."""
     return get_container(request).accounts.preferences(caller.user_id)
+
+
+@router.get("/mcp/bundle", response_class=Response)
+async def claude_connection(request: Request, caller: Owner) -> Response:
+    """The file that adds this application to the Claude app on the same computer. It holds no key."""
+    here = request.url
+    if not (is_this_computer(here.hostname or "") and is_this_computer(caller_address(request))):
+        # It names folders of this computer, so elsewhere it would neither work nor be anyone's business.
+        raise InvalidRequestError("Open this page on the computer where JARVIS TRADER runs, and get the file there.")
+    try:
+        from apps.mcp.server import Application, build_server
+    except ImportError as exc:
+        raise ProviderUnavailableError("The 'mcp' package is missing. Run: pip install -r requirements.txt") from exc
+    url = f"{here.scheme}://{here.netloc}"
+    tools = await build_server(Application(url, "none")).list_tools()
+    details = manifest(url, {t.name: t.title or t.name for t in tools}, python=sys.executable, platform=sys.platform)
+    return Response(
+        build_bundle(details),
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": 'attachment; filename="jarvis-trader.mcpb"'},
+    )
 
 
 @router.put("/preferences")

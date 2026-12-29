@@ -22,8 +22,16 @@ coverage and verification in the entries below should not be relied on. They are
 
 ### Added on 2026-12-29
 - `start.bat` and `start.py`: one step installs the application, starts it, and opens the browser. Packages go in a
-  short folder on Windows, where a long download folder name could make the installation fail.
+  short folder on Windows, where a long download folder name could make the installation fail. Opening it twice opens
+  the browser instead of ending in an error.
 - An MCP connection with 11 tools, so that Claude and other AI apps can use the application. None can place an order.
+  The Settings page makes a file that adds it to the Claude app with a double-click.
+- GitHub also installs, starts, and tests the application on Windows and macOS, with the newest Python.
+
+### Fixed after running it on Windows and on a busy computer (2026-12-29)
+- Reading the text of a screenshot no longer fails when the computer is busy. The text reader now uses one thread.
+- Text in chart screenshots is read when Tesseract is in the folder its installer uses.
+- The signature of a release matches its list of checksums.
 
 ### Removed
 - The old made-up price feed, the old workstation page, and the earlier status reports.

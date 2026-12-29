@@ -21,9 +21,9 @@ dependencies = [
     "numpy>=2.0",
     "opencv-python-headless>=4.9",
     "pillow>=10.3",
-    "psycopg[binary]>=3.1",
+    # Only for a PostgreSQL server. It has no ready-made build for Windows on ARM.
+    "psycopg[binary]>=3.1; sys_platform != 'win32' or platform_machine != 'ARM64'",
     "pydantic>=2.7",
-    "pytesseract>=0.3.10",
     "python-multipart>=0.0.18",
     "scikit-learn>=1.5",
     "scipy>=1.13",

@@ -239,12 +239,10 @@ packageurl-python==0.17.6
     # via cyclonedx-python-lib
 packaging==26.4
     # via
-    #   -c requirements.txt
     #   arch
     #   patsy
     #   pip-audit
     #   pip-requirements-parser
-    #   pytesseract
     #   pytest
     #   statsmodels
 pandas==3.1.2
@@ -261,7 +259,6 @@ pillow==13.0.0
     # via
     #   -c requirements.txt
     #   jarvis-trader-maximus-omega (pyproject.toml)
-    #   pytesseract
 pip==26.3.1
     # via pip-api
 pip-api==0.0.35
@@ -276,11 +273,11 @@ pluggy==1.7.0
     # via
     #   pytest
     #   pytest-cov
-psycopg==3.3.11
+psycopg==3.3.11 ; platform_machine != 'ARM64' or sys_platform != 'win32'
     # via
     #   -c requirements.txt
     #   jarvis-trader-maximus-omega (pyproject.toml)
-psycopg-binary==3.3.11 ; implementation_name != 'pypy'
+psycopg-binary==3.3.11 ; (implementation_name != 'pypy' and platform_machine != 'ARM64') or (implementation_name != 'pypy' and sys_platform != 'win32')
     # via
     #   -c requirements.txt
     #   psycopg
@@ -312,10 +309,6 @@ pyjwt==2.15.1
     #   mcp
 pyparsing==3.3.4
     # via pip-requirements-parser
-pytesseract==0.3.13
-    # via
-    #   -c requirements.txt
-    #   jarvis-trader-maximus-omega (pyproject.toml)
 pytest==9.2.0
     # via
     #   jarvis-trader-maximus-omega (pyproject.toml)

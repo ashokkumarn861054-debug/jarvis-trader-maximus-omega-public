@@ -33,7 +33,7 @@ def main(argv: list[str]) -> int:
     files = [Path(raw) for raw in argv[1:]]
     out_dir.mkdir(parents=True, exist_ok=True)
     text = "".join(f"{sha256_file(path)}  {path.name}\n" for path in files)
-    (out_dir / "SHA256SUMS.txt").write_text(text, encoding="utf-8")
+    (out_dir / "SHA256SUMS.txt").write_text(text, encoding="utf-8", newline="\n")
 
     key_path = os.environ.get("JARVIS_RELEASE_KEY", "").strip()
     if key_path:

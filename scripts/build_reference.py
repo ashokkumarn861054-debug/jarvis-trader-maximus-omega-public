@@ -192,7 +192,7 @@ def pages() -> dict[str, str]:
 def main() -> int:
     for name, text in pages().items():
         (ROOT / name).parent.mkdir(exist_ok=True)
-        (ROOT / name).write_text(text, encoding="utf-8")
+        (ROOT / name).write_text(text, encoding="utf-8", newline="\n")
         print(f"wrote {name}")
     return 0
 

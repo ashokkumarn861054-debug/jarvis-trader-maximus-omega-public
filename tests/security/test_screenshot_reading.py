@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import io
-import shutil
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -11,10 +11,58 @@ import pytest
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from core.exceptions import ImageValidationError
+from services.ocr import extractor
 from services.ocr.extractor import ChartOCRExtractor, price_labels
 from services.vision.pipeline import VisionPipeline
 
-needs_text_reader = pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract is not installed")
+needs_text_reader = pytest.mark.skipif(extractor.text_reader() is None, reason="Tesseract is not installed")
+
+
+def test_the_text_reader_is_found_where_its_windows_installer_puts_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(extractor.shutil, "which", lambda name: None)
+    monkeypatch.setenv("PROGRAMFILES", str(tmp_path / "Program Files"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    assert extractor.text_reader() is None
+    for folder in ("Local/Programs/Tesseract-OCR", "Program Files/Tesseract-OCR"):
+        program = tmp_path / folder / "tesseract.exe"
+        program.parent.mkdir(parents=True)
+        program.touch()
+        found = extractor.text_reader()
+        assert found is not None and Path(found) == program
+
+
+@pytest.mark.parametrize(
+    ("problem", "status"),
+    [
+        (None, "read"),
+        (subprocess.TimeoutExpired("tesseract", 20), "failed"),
+        (subprocess.CalledProcessError(1, "tesseract"), "failed"),
+        (PermissionError("not allowed"), "failed"),
+    ],
+    ids=["reads", "too slow", "stops", "not allowed"],
+)
+def test_the_text_reader_uses_one_thread_and_its_failures_are_reported(
+    monkeypatch: pytest.MonkeyPatch, problem: Exception | None, status: str
+) -> None:
+    """With more threads it needed over 20 seconds on a busy computer, and the text was lost."""
+    calls: list[dict[str, object]] = []
+
+    def run(command: list[str], **options: object) -> subprocess.CompletedProcess[bytes]:
+        calls.append(options)
+        assert command == ["/usr/bin/reader", "stdin", "stdout", "--psm", "6"]
+        if problem is not None:
+            raise problem
+        return subprocess.CompletedProcess(command, 0, b"RELIANCE 1D\n", b"")
+
+    monkeypatch.setattr(extractor, "text_reader", lambda: "/usr/bin/reader")
+    monkeypatch.setattr(extractor.subprocess, "run", run)
+    found = ChartOCRExtractor().extract(np.full((300, 500, 3), 255, dtype=np.uint8))
+    assert found.status == status
+    assert found.detected_instrument == ("RELIANCE.NS" if status == "read" else None)
+    assert all(options["env"]["OMP_THREAD_LIMIT"] == "1" for options in calls)  # type: ignore[index]
+    assert len(calls) == (3 if status == "read" else 1)
 
 
 def pipeline(tmp_path: Path, **options: int) -> VisionPipeline:

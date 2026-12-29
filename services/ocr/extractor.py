@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
+import shutil
+import subprocess  # nosec B404
+from pathlib import Path
 from typing import Literal
 
 import cv2
 import numpy as np
-import pytesseract
 
 from core.contracts.schemas import OCRExtractionResult
 from core.security.guards import sanitize_untrusted_text
@@ -84,6 +87,39 @@ def price_labels(text: str) -> list[float]:
     return sorted(v for v in values if 0.0001 < v < 10_000_000.0)[:20]
 
 
+def text_reader() -> str | None:
+    """The Tesseract program, if it is installed. Its Windows installer does not add it to the search path."""
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    folders = [Path(os.environ[name]) for name in ("PROGRAMFILES", "LOCALAPPDATA") if os.environ.get(name)]
+    places = [
+        folder / sub / "tesseract.exe" for folder in folders for sub in ("Tesseract-OCR", "Programs/Tesseract-OCR")
+    ]
+    return next((str(place) for place in places if place.is_file()), None)
+
+
+def _read(program: str, picture: np.ndarray) -> str:
+    """The text in a prepared picture, which goes through a pipe and is never written to the disk."""
+    made, png = cv2.imencode(".png", picture)
+    if not made:
+        raise ValueError("The picture could not be prepared for reading.")
+    # Tesseract's threads wait for each other in a loop. On a busy computer four of them need over 20 seconds for what
+    # one does in one.
+    environment = {**os.environ, "OMP_THREAD_LIMIT": "1"}
+    # Fixed arguments, no shell, and a program found in its usual place.
+    done = subprocess.run(  # noqa: S603  # nosec B603
+        [program, "stdin", "stdout", "--psm", "6"],
+        input=png.tobytes(),
+        capture_output=True,
+        timeout=20,
+        check=True,
+        env=environment,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),  # No black window flashes up on Windows.
+    )
+    return done.stdout.decode("utf-8", errors="replace")
+
+
 class ChartOCRExtractor:
     """Runs Tesseract OCR on preprocessed chart regions and parses structured chart labels."""
 
@@ -104,16 +140,18 @@ class ChartOCRExtractor:
         header_prep = self._prepare_for_ocr(bgr[0 : max(40, int(h * 0.22)), 0:w])
         price_axis_prep = self._prepare_for_ocr(bgr[0:h, int(w * 0.80) : w])
 
-        status: Literal["read", "unavailable", "failed"] = "read"
-        try:
-            header_text = pytesseract.image_to_string(header_prep, config="--psm 6", timeout=20)
-            full_text = pytesseract.image_to_string(full_prep, config="--psm 6", timeout=20)
-            axis_text = pytesseract.image_to_string(price_axis_prep, config="--psm 6", timeout=20)
-        except pytesseract.TesseractNotFoundError:
-            header_text, full_text, axis_text, status = "", "", "", "unavailable"
-        except Exception as exc:
-            log.warning("ocr_failed", extra={"error": type(exc).__name__})
-            header_text, full_text, axis_text, status = "", "", "", "failed"
+        status: Literal["read", "unavailable", "failed"] = "unavailable"
+        header_text = full_text = axis_text = ""
+        program = text_reader()
+        if program is not None:
+            try:
+                header_text, full_text, axis_text = (
+                    _read(program, p) for p in (header_prep, full_prep, price_axis_prep)
+                )
+                status = "read"
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                log.warning("ocr_failed", extra={"error": type(exc).__name__})
+                status = "failed"
 
         raw_combined = "\n".join(part.strip() for part in (header_text, full_text) if part.strip())
         sanitized, inj_detected, inj_patterns = sanitize_untrusted_text(raw_combined)

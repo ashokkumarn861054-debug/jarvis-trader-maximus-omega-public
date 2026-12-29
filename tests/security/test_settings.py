@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import os
 from pathlib import Path
 
 import pytest
@@ -53,7 +54,8 @@ def test_development_keeps_its_own_keys_between_restarts(tmp_path: Path) -> None
     environ = {"JARVIS_DATA_DIR": str(tmp_path)}
     first, second = Settings.from_env(environ), Settings.from_env(environ)
     assert first.secret_key == second.secret_key and first.encryption_key == second.encryption_key
-    assert (tmp_path / "keys" / "storage.key").stat().st_mode & 0o077 == 0, "readable by the owner only"
+    if os.name != "nt":  # On Windows the folder decides who may read a file, and these bits say nothing.
+        assert (tmp_path / "keys" / "storage.key").stat().st_mode & 0o077 == 0, "readable by the owner only"
     (tmp_path / "keys" / "storage.key").write_bytes(b"damaged")
     with pytest.raises(ConfigurationError, match="damaged"):
         Settings.from_env(environ)

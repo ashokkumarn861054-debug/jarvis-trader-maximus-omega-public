@@ -1,6 +1,12 @@
 import { api } from "../api.js";
 import { button, card, check, chip, confirm, dialog, facts, field, h, input, load, notice, pageHead, put, select, table, toast, when, words } from "../ui.js";
 
+function save(blob, name) {
+  const link = h("a", { href: URL.createObjectURL(blob), download: name });
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
 export async function page(root, _params, ctx) {
   const keys = h("div");
   const users = h("div");
@@ -16,11 +22,24 @@ export async function page(root, _params, ctx) {
     card("Password", { wide: "w6" }, h("form", { class: "stack", on: { submit: async (e) => { e.preventDefault(); try { await api.put("/auth/password", { current_password: old.value, new_password: fresh.value, cookie: true }); old.value = fresh.value = ""; toast("Password changed. Other devices are signed out."); } catch (error) { toast(error.message, "bad"); } } } },
       h("div", { class: "fields" }, field("Current password", old), field("New password", fresh, "At least 12 characters")), h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Change password"), button("Sign out everywhere", async () => { await api.post("/auth/logout?everywhere=true"); location.reload(); })))),
     card("API keys", { kind: null, actions: button("Create a key", () => createKey(), "small"), note: "A key can never change passwords, limits, or other keys. A read-only key cannot trade, even in the paper account." }, keys),
+    card("Use it from the Claude app", { note: "If a double-click does not open Claude, choose Extensions in Claude's settings, then Advanced settings, then Install Extension. What Claude reads here becomes part of your conversation with it." }, claudeSteps()),
     ctx.can("admin") ? card("People", { note: "Viewers can look. Traders can also analyse and paper-trade. Administrators can also manage people." }, users) : null,
     card("Your data", {}, h("div", { class: "row" }, button("Download my data", async () => {
-      const blob = new Blob([JSON.stringify(await api.get("/history/export"), null, 2)], { type: "application/json" });
-      const link = h("a", { href: URL.createObjectURL(blob), download: "jarvis-export.json" }); document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      save(new Blob([JSON.stringify(await api.get("/history/export"), null, 2)], { type: "application/json" }), "jarvis-export.json");
     }), button("Delete my account", () => removeAccount(), "danger")))));
+
+  function claudeSteps() {
+    const about = h("p", null, "Ask Claude about your markets and it uses this application: prices, the agents, back-tests, and your paper account. It cannot place an order.");
+    if (!["127.0.0.1", "localhost", "[::1]"].includes(location.hostname)) return h("div", { class: "stack" }, about, h("p", { class: "muted" }, "Open this page on the computer where JARVIS TRADER runs to set it up."));
+    return h("div", { class: "stack" }, about, h("ol", { class: "plain" },
+      h("li", null, "Get the connection file."), h("li", null, "Create its key and copy it."), h("li", null, "Double-click the file. Claude opens and asks for the key.")),
+    h("div", { class: "row" },
+      button("Get the connection file", async () => save(await api.file("/mcp/bundle"), "jarvis-trader.mcpb"), "primary"),
+      button("Create its key", async () => {
+        const allowed = (await api.get("/permissions")).api_key_scopes;
+        await showNewKey(await api.post("/keys", { name: "Claude app", scopes: ["read", "analyze"].filter((s) => allowed.includes(s)), expires_in_days: 365 }));
+      })));
+  }
 
   const showKeys = () => load(keys, () => api.get("/keys"), (rows) => table([
     { title: "Name", cell: (k) => [k.name, h("span", { class: "sub" }, `${k.prefix}…`)] }, { title: "Can", cell: (k) => String(k.scopes).split(/[ ,]+/).map((s) => chip(words(s), s === "demo" ? "warn" : "plain")) },
@@ -36,8 +55,11 @@ export async function page(root, _params, ctx) {
     const boxes = allowed.map((s) => [s, ...check(texts[s] || words(s), s === "read", { disabled: s === "read" })]);
     const answer = await dialog("Create an API key", h("div", { class: "stack" }, h("div", { class: "fields" }, field("Name", name), field("Valid for (days)", days)), boxes.map(([, node]) => h("div", null, node))), [["Cancel", null], ["Create", () => ({ name: name.value.trim(), scopes: boxes.filter(([s, , box]) => s === "read" || box.checked).map(([s]) => s), expires_in_days: Number(days.value) || null }), "primary"]]);
     if (!answer) return;
-    const made = await api.post("/keys", answer);
-    await dialog("Copy your key now", h("div", { class: "stack" }, notice("warn", "It is shown only once", "The server keeps only a fingerprint of it."), h("pre", null, made.api_key)), [["Done", null, "primary"]]);
+    await showNewKey(await api.post("/keys", answer));
+  }
+  async function showNewKey(made) {
+    const copy = button("Copy", async () => { await navigator.clipboard.writeText(made.api_key); toast("Copied."); });
+    await dialog("Copy your key now", h("div", { class: "stack" }, notice("warn", "It is shown only once", "The server keeps only a fingerprint of it."), h("pre", null, made.api_key), h("div", null, copy)), [["Done", null, "primary"]]);
     await showKeys();
   }
   async function removeAccount() {

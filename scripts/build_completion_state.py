@@ -105,7 +105,7 @@ def load() -> dict[str, Any]:
 
 
 def main() -> int:
-    PAGE.write_text(render(load()), encoding="utf-8")
+    PAGE.write_text(render(load()), encoding="utf-8", newline="\n")
     print(f"wrote {PAGE.name}")
     return 0
 

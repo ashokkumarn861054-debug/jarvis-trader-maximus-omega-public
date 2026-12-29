@@ -6,24 +6,27 @@ computer and explains the result. It needs no API key from Anthropic; your Claud
 
 What the tools return, including your paper account, is sent to the AI app's provider as part of your conversation.
 
-## Set it up with Claude Desktop
+## Set it up with the Claude app
 
-1. Start JARVIS TRADER and leave it running.
-2. On its Settings page choose **Create a key** with the permissions `read` and `analyze`. Copy the key.
-3. In the JARVIS TRADER folder, print the settings with the Python that has the packages:
+On the computer where JARVIS TRADER runs, open its **Settings** page and find "Use it from the Claude app".
 
-   ```powershell
-   & "$env:LOCALAPPDATA\JarvisTrader\venv\Scripts\python.exe" -m apps.mcp --config
-   ```
+1. Choose **Get the connection file**. It is called `jarvis-trader.mcpb`.
+2. Choose **Create its key** and copy the key. It can read and run analyses, and it cannot trade.
+3. Double-click the file. Claude opens, shows what it will install, and asks for the key. It keeps the key in the
+   password store of the computer.
 
-   On macOS and Linux: `.venv/bin/python -m apps.mcp --config`
-4. Open `%APPDATA%\Claude\claude_desktop_config.json` on Windows, or
-   `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS. Make the file if it is missing. Paste the
-   printed text and put your key in place of `PASTE-YOUR-KEY-HERE`. If the file already has text, add only the
-   `jarvis-trader` part inside its `mcpServers`.
-5. Quit Claude completely and open it again.
+If a double-click does nothing, open Claude's settings, then Extensions, Advanced settings, and Install Extension, and
+choose the file. JARVIS TRADER must be running while you use it. If you move its folder, get the file again.
 
-Other apps that start MCP servers over standard input and output take the same command, arguments, and variables.
+## Set it up with another AI app
+
+Print the settings and paste them into the app's own MCP configuration, with a key from the Settings page:
+
+```powershell
+& "$HOME\.jarvis-trader\venv\Scripts\python.exe" -m apps.mcp --config
+```
+
+On macOS and Linux: `.venv/bin/python -m apps.mcp --config`
 
 ## Tools
 
@@ -51,4 +54,5 @@ Other apps that start MCP servers over standard input and output take the same c
 | `JARVIS_MCP_API_KEY` | none | The key from the Settings page |
 | `JARVIS_MCP_URL` | `http://127.0.0.1:8000` | Where JARVIS TRADER runs |
 
-It was tested with the official MCP client on real prices. It has not been tried inside the Claude app itself.
+It was tested with the official MCP client on real prices, and the connection file with the official MCP Bundle tool. It
+has not been tried inside the Claude app itself.

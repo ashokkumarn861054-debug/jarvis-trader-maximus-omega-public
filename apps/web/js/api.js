@@ -53,6 +53,7 @@ export const api = {
   upload: (path, form, options) => call("POST", path, { ...options, form }),
   uploadForImage: (path, form, options) => call("POST", path, { ...options, form, raw: true }),
   image: (path, options) => call("GET", path, { ...options, raw: true }),
+  file: (path, options) => call("GET", path, { ...options, raw: true }),
 };
 
 export function query(values) {

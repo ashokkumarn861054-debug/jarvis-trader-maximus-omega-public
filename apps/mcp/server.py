@@ -7,10 +7,9 @@ cannot trade even when its key could.
 
 from __future__ import annotations
 
-import ipaddress
 from collections.abc import Mapping
 from typing import Annotated, Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 import httpx
 from mcp.server import MCPServer
@@ -18,6 +17,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
+from apps.mcp.address import check_address
 from core.exceptions import ConfigurationError
 
 #: Agents and back-tests on a new installation first have to load years of prices.
@@ -39,21 +39,6 @@ Symbol = Annotated[
     str, Field(min_length=1, max_length=40, description="For example RELIANCE.NS, TCS.BO, BTCUSDT, or EURUSD")
 ]
 BarLength = Annotated[str, Field(max_length=10, description="Bar length: M1, M5, M15, M30, H1, H4, D1, W1, or MN1")]
-
-
-def check_address(url: str) -> str:
-    """The key goes to this address, so off this computer it must be encrypted."""
-    parts = urlsplit(url)
-    host = parts.hostname or ""
-    try:
-        local = ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        local = host == "localhost"
-    if parts.scheme not in ("http", "https") or not host or parts.username or parts.query or parts.fragment:
-        raise ConfigurationError("JARVIS_MCP_URL must be an address such as http://127.0.0.1:8000.")
-    if parts.scheme == "http" and not local:
-        raise ConfigurationError("JARVIS_MCP_URL must begin with https:// unless the application is on this computer.")
-    return url.rstrip("/")
 
 
 class Application:
@@ -96,7 +81,9 @@ class Application:
         detail = found.get("detail") if isinstance(found, dict) else None
         reason = detail if isinstance(detail, str) else f"The request was refused ({answer.status_code})."
         if answer.status_code == 401:
-            reason = "The API key is wrong or revoked. Ask the person to make a new one on the Settings page."
+            reason = (
+                "The key is wrong, has ended, or was revoked. Ask the person to make a new one on the Settings page."
+            )
         raise ToolError(reason)
 
 

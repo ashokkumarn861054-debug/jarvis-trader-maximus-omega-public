@@ -140,9 +140,9 @@ def main(argv: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 2
     registry = build(Path(argv[0]))
-    (ROOT / "agents_registry.json").write_text(json.dumps(registry, indent=1) + "\n", encoding="utf-8")
+    (ROOT / "agents_registry.json").write_text(json.dumps(registry, indent=1) + "\n", encoding="utf-8", newline="\n")
     (ROOT / "docs").mkdir(exist_ok=True)
-    (ROOT / "docs" / "AGENTS.md").write_text(guide(registry), encoding="utf-8")
+    (ROOT / "docs" / "AGENTS.md").write_text(guide(registry), encoding="utf-8", newline="\n")
     print(f"{registry['verified']} of {registry['total']} agents verified")
     return 0 if registry["verified"] == registry["total"] else 1
 

@@ -18,24 +18,31 @@ Tesseract: `sudo apt-get install tesseract-ocr tesseract-ocr-eng` or `brew insta
 
 ## Windows
 
-1. Install Python 3.11 or newer from <https://www.python.org/downloads/> and tick "Add python.exe to PATH".
-2. Unpack the downloaded zip. Do not start it from inside the zip.
-3. Double-click `start.bat`. If Windows warns about an unknown publisher, that is because the file is not signed.
+1. Install Python from <https://www.python.org/downloads/>. Any version from 3.11 works.
+2. Unpack the downloaded zip: right-click it and choose "Extract All". Keep the folder inside your own user folder,
+   such as Downloads or Documents, where other people who use the computer cannot read it.
+3. Double-click `start.bat`. Windows may warn about an unknown publisher, because the file is not signed.
 
 The first start takes a few minutes and asks whether you have an Upstox account. The browser opens by itself. Closing
 the black window stops the application; your data stays in the `data` folder.
 
-`start.bat` keeps the installed packages in `%LOCALAPPDATA%\JarvisTrader\venv`, because Windows refuses paths over 260
-characters and a long download folder name reaches that. To install by hand, use a short folder such as `C:\jarvis`:
+`start.bat` keeps the installed packages in `.jarvis-trader` in your user folder, because Windows refuses paths over
+260 characters and a long download folder name reaches that. To install by hand, unpack to a short folder first, such
+as `jarvis` in your user folder:
 
 ```powershell
+cd $HOME\jarvis
 py -3 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m apps.api
 ```
 
-On macOS and Linux, `python3 start.py` does the same as `start.bat`, with the packages in `.venv`.
+To read text in chart screenshots, also install Tesseract with the
+[installer for Windows](https://github.com/UB-Mannheim/tesseract/wiki). The application finds it in its usual folder.
+
+On macOS and Linux, `python3 start.py` does the same as `start.bat`, with the packages in `.venv`. macOS 15 or newer
+is needed, because the picture library has no build for older ones.
 
 ## First use
 

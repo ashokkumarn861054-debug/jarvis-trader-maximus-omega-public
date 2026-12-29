@@ -12,6 +12,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from apps.mcp.address import check_address
 from core.configuration.envfile import environment
 from core.exceptions import ConfigurationError
 
@@ -33,7 +34,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--config", action="store_true", help="print the settings for the AI application, then exit")
     args = parser.parse_args(argv)
     try:
-        from apps.mcp.server import Application, build_server, check_address
+        from apps.mcp.server import Application, build_server
     except ImportError:
         print("The 'mcp' package is missing. Run: pip install -r requirements.txt", file=sys.stderr)
         return 2
