@@ -96,7 +96,8 @@ def test_the_catalog_names_every_broker_and_never_claims_more_than_was_proved(al
     assert {"upstox", "zerodha", "alpaca", "oanda", "interactive_brokers", "groww", "angel_one", "saxo", "ig"} <= names
     for broker in found["brokers"]:
         assert broker["checked_on"] == "2026-12-29" and broker["documentation"].startswith("https://")
-        assert broker["evidence"].startswith(("L0", "L1"))
+        # Tested with stand-ins at most, and nothing at all where there is no adapter.
+        assert broker["evidence"].startswith("L1" if broker["systems"] else "None")
         assert bool(broker["systems"]) == (broker["status"] == "adapter")
     assert found["permission"]["phrase"] == PHRASE and "never sells" in found["open_order_policy"]
     assert found["redirect_address"] == "http://testserver/brokers/callback"
