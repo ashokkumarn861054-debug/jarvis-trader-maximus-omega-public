@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from apps.api.deps import Requires, get_container
 from core.contracts.vocabulary import Timeframe
 from services.accounts.permissions import ANALYZE, READ, Principal
-from services.quantitative.montecarlo import resample_trades, simulate_summary
+from services.quantitative.montecarlo import range_record, resample_trades, simulate_summary
 from services.quantitative.portfolio import METHODS, allocate
 from services.research.backtest import BacktestConfig
 from services.research.fundamentals import CurrencyMacroSnapshot, evaluate_fx_fundamentals
@@ -112,7 +112,7 @@ class PriceRangeBody(_Body):
     timeframe: str = "D1"
     horizon: int = Field(default=21, ge=1, le=260)
     paths: int = Field(default=2_000, ge=100, le=10_000)
-    method: str = "block_bootstrap"
+    method: str = "filtered_bootstrap"
     seed: int = Field(default=7, ge=0, le=2**31 - 1)
 
 
@@ -216,16 +216,18 @@ def monte_carlo(body: TradeResultsBody, request: Request, caller: Analyst) -> di
 
 @router.post("/research/price-range")
 def price_range(body: PriceRangeBody, request: Request, caller: Analyst) -> dict[str, Any]:
-    """The range of prices past moves would produce. It assumes no direction, so it is not a forecast."""
+    """The range of prices past moves would produce, and how often it held before. It assumes no direction."""
     container = get_container(request)
-    series = container.market_data.get_candles(body.instrument, Timeframe.parse(body.timeframe), 1_000)
+    series = container.market_data.get_candles(body.instrument, Timeframe.parse(body.timeframe), 2_000)
     returns = np.asarray(np.diff(np.log(series.closes)), dtype=np.float64)
     with container.heavy_work():
-        summary = simulate_summary(returns, body.horizon, paths=body.paths, method=body.method, seed=body.seed)
+        summary = simulate_summary(returns[-1_000:], body.horizon, paths=body.paths, method=body.method, seed=body.seed)
+        record = range_record(returns, body.horizon, method=body.method, seed=body.seed)
     return {
         "instrument": series.symbol,
         "last_price": float(series.closes[-1]),
         **summary.as_dict(),
+        "track_record": record,
         "data": series.provenance(),
     }
 

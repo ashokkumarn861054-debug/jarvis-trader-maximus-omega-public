@@ -139,6 +139,20 @@ def build_server(app: Application) -> MCPServer:
         ]
         return {"trend": (found.get("structure") or {}).get("trend"), **kept}
 
+    @server.tool(title="Range of possible prices", annotations=_READS)
+    async def price_range(
+        symbol: Symbol,
+        bars_ahead: Annotated[int, Field(ge=1, le=260, description="How many bars from now, such as 21 days")] = 21,
+        timeframe: BarLength = "D1",
+    ) -> dict[str, Any]:
+        """How far the price could move, from past moves sized for today's swings. It says nothing about direction.
+        "track_record" is how often such a range for 9 of 10 cases held on this price's own past: always report it."""
+        body = {"instrument": symbol, "timeframe": timeframe, "horizon": bars_ahead}
+        found = await app.post("research", "price-range", body=body)
+        prices = {name: found["last_price"] * (1.0 + share) for name, share in found["percentiles"].items()}
+        names = "instrument last_price horizon worst_drawdown_95 track_record assumptions data"
+        return {**_pick(found, names), "price_percentiles": prices, "price_change_percentiles": found["percentiles"]}
+
     @server.tool(title="Ask the JARVIS supervisor", annotations=_RECORDS)
     async def ask_jarvis(
         question: Annotated[str, Field(min_length=3, max_length=2_000)],

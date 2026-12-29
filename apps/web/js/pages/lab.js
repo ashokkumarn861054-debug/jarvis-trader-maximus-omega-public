@@ -123,9 +123,12 @@ export async function page(root, _params, ctx) {
   }
   function range(r) {
     const at = (v) => r.last_price * v;
-    return card(`Possible prices of ${r.instrument}`, { kind: "forecast", note: "This replays past moves. It assumes no direction and does not say where the price will go." }, h("div", { class: "stack" },
+    const past = r.track_record;
+    const share = `${num(past.held, 0)} of ${num(past.periods, 0)} earlier periods${past.periods ? `, ${pct(past.share * 100, 0)}` : ""}`;
+    return card(`Possible prices of ${r.instrument}`, { kind: "forecast", note: "This replays past moves, sized for how much the price swings now. It assumes no direction and does not say where the price will go." }, h("div", { class: "stack" },
+      past.verdict === "too_narrow" ? notice("warn", "Expect larger moves than this", `On this price's own past, the range for 9 of 10 cases held in only ${share}.`) : null,
       lineChart({ label: "Range of possible prices", times: r.fan.bar, timeFormat: (b) => `${b} bars`, lines: [{ name: "Middle", color: "series-1", values: r.fan["50"].map(at) }], bands: [{ name: "9 of 10 paths", color: "series-1", low: r.fan["5"].map(at), high: r.fan["95"].map(at) }, { name: "Half of paths", color: "series-1", low: r.fan["25"].map(at), high: r.fan["75"].map(at) }], format: price, height: 260 }),
-      facts([["Now", price(r.last_price)], ["9 of 10 paths end between", `${price(at(1 + r.percentiles["5"]))} and ${price(at(1 + r.percentiles["95"]))}`], ["Paths that end lower", pct(r.probability_of_loss * 100, 0)]]), h("ul", { class: "plain small muted" }, r.assumptions.map((x) => h("li", null, x)))));
+      facts([["Now", price(r.last_price)], ["9 of 10 paths end between", `${price(at(1 + r.percentiles["5"]))} and ${price(at(1 + r.percentiles["95"]))}`], ["Paths that end lower", pct(r.probability_of_loss * 100, 0)], ["The 9 of 10 range held in", past.verdict === "too_few" ? `${share} (too few to judge)` : share]]), h("ul", { class: "plain small muted" }, r.assumptions.map((x) => h("li", null, x)))));
   }
 
   async function save(r) {

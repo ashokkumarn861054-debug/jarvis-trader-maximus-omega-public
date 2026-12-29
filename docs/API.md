@@ -134,7 +134,7 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | POST | `/research/portfolio-backtest` | analyze | Back-test a weighting method over several instruments. |
 | POST | `/research/pair-backtest` | analyze | Back-test trading the spread between two instruments. |
 | POST | `/research/monte-carlo` | analyze | What your trade results could have looked like in another order. |
-| POST | `/research/price-range` | analyze | The range of prices past moves would produce. It assumes no direction, so it is not a forecast. |
+| POST | `/research/price-range` | analyze | The range of prices past moves would produce, and how often it held before. It assumes no direction. |
 | POST | `/research/portfolio-optimize` | analyze | Weights for several instruments, with the risk each one adds. |
 | POST | `/research/fundamentals` | analyze | Compare two currencies from interest rate, inflation, and growth figures you enter. |
 | GET | `/research/experiments` | read | Your saved back-tests and studies. |

@@ -127,6 +127,15 @@ def test_simulations_say_what_they_assume(person: Person) -> None:
     assert person.post("/research/monte-carlo", {"trade_returns_pct": [1.0] * 5}).status_code == 422
     band = ok(person.post("/research/price-range", {"instrument": SHARE, "horizon": 10, "paths": 500}))
     assert band["last_price"] > 0 and band["data"]["source"]
+    assert (
+        band["method"] == "filtered_bootstrap" and "sized for how much the price swings now" in band["assumptions"][0]
+    )
+    record = band["track_record"]
+    # The test has 400 bars of history, which leaves too few separate periods for a verdict.
+    assert 0 < record["held"] <= record["periods"] < 20 and record["verdict"] == "too_few"
+    older = {"instrument": SHARE, "horizon": 10, "paths": 500, "method": "block_bootstrap"}
+    assert ok(person.post("/research/price-range", older))["percentiles"] != band["percentiles"]
+    assert person.post("/research/price-range", {**older, "method": "magic"}).status_code == 400
 
 
 def test_stress_of_one_position(person: Person) -> None:

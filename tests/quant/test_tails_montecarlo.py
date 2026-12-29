@@ -12,6 +12,7 @@ from scipy import stats
 
 from core.exceptions import InsufficientDataError, InvalidRequestError
 from services.quantitative import montecarlo, tails
+from services.quantitative.volatility import ewma_next_variance
 from tests.support.series import random_walk
 
 NORMAL = np.random.default_rng(3).normal(0.0, 0.01, 200_000)
@@ -141,7 +142,7 @@ def test_normal_simulation_has_the_right_spread_and_no_drift():
     assert "strong assumption" in with_drift.assumptions[1]
 
 
-@pytest.mark.parametrize("method", ["block_bootstrap", "normal"])
+@pytest.mark.parametrize("method", ["filtered_bootstrap", "block_bootstrap", "normal"])
 def test_a_price_without_a_trend_ends_where_it_began_on_average(method):
     """A log return of zero is not enough: at 5% a day the average price would still gain 3.8% in thirty days."""
     returns = np.random.default_rng(12).normal(0.004, 0.05, 3000)
@@ -155,11 +156,105 @@ def test_a_price_without_a_trend_ends_where_it_began_on_average(method):
 
 def test_block_bootstrap_replays_real_runs():
     returns = np.arange(1, 101) * 1e-4
-    growth = montecarlo.simulate_paths(returns, 20, paths=100, block=10)
+    growth = montecarlo.simulate_paths(returns, 20, paths=100, block=10, method="block_bootstrap")
     steps = np.diff(np.log(np.concatenate([np.ones((100, 1)), growth], axis=1)), axis=1)
     # Inside a block every step is exactly one unit after the one before.
     np.testing.assert_allclose(np.diff(steps[:, :10], axis=1), 1e-4, atol=1e-12)
     assert np.all((steps > 0.5e-4) & (steps < 100.5e-4))
+
+
+def changing_market(count: int, seed: int) -> np.ndarray:
+    """Fat-tailed moves whose swings grow after large moves and slowly calm down, as real prices do."""
+    rng = np.random.default_rng(seed)
+    shocks = rng.standard_t(6, count) * math.sqrt(4 / 6)
+    out, variance = np.empty(count), 1e-4
+    for i, shock in enumerate(shocks):
+        out[i] = math.sqrt(variance) * shock
+        variance = 3e-6 + 0.10 * out[i] ** 2 + 0.87 * variance
+    return out
+
+
+def test_a_range_follows_how_much_the_price_swings_now():
+    calm, wild = NORMAL[:900] * 0.5, NORMAL[900:1000] * 3
+    now_wild, now_calm = np.concatenate([calm, wild]), np.concatenate([wild, calm])
+
+    def width(returns, horizon, method="filtered_bootstrap"):
+        found = montecarlo.simulate_summary(returns, horizon, method=method, paths=5_000).percentiles
+        return found["95"] - found["5"]
+
+    # The first wild moves surprised everybody, so the range after them is a little wider than the swings alone.
+    assert 2 * 1.645 * 0.03 < width(now_wild, 1) < 1.4 * 2 * 1.645 * 0.03
+    assert width(now_calm, 1) == pytest.approx(2 * 1.645 * 0.005, rel=0.1)
+    # The older method sees the same moves in another order, so it cannot tell the two markets apart.
+    assert width(now_wild, 1, "block_bootstrap") == pytest.approx(width(now_calm, 1, "block_bootstrap"), rel=0.2)
+    # Swings return to their usual level, so far ahead the two markets look more and more alike.
+    ratios = [width(now_wild, h) / width(now_calm, h) for h in (1, 21, 250)]
+    assert ratios[0] > 4 and ratios[0] > ratios[1] > ratios[2] and ratios[2] < 1.5
+
+
+@pytest.mark.parametrize("horizon", [1, 5, 21])
+def test_the_range_keeps_its_promise_when_the_market_is_nervous(horizon):
+    returns = changing_market(4_000, 21)
+    ends, nervous = {"filtered_bootstrap": [], "block_bootstrap": []}, []
+    for now in range(1_000, len(returns) - horizon, 7):
+        known, real = returns[now - 1_000 : now], math.exp(returns[now : now + horizon].sum())
+        nervous.append(ewma_next_variance(known) / np.mean(known**2))
+        for method, held in ends.items():
+            paths = montecarlo.simulate_paths(known, horizon, paths=600, method=method, drift=0.0, seed=now)[:, -1]
+            low, high = np.quantile(paths, [0.05, 0.95])
+            held.append(low <= real <= high)
+    top = np.array(nervous) > np.quantile(nervous, 0.8)
+    sized, plain = (np.array(ends[m]) for m in ("filtered_bootstrap", "block_bootstrap"))
+    assert sized.mean() == pytest.approx(0.9, abs=0.04)
+    assert sized[top].mean() == pytest.approx(0.9, abs=0.06)
+    assert plain[top].mean() < sized[top].mean() - 0.05
+
+
+def test_a_price_that_stood_still_gives_no_absurd_range():
+    returns = np.concatenate([NORMAL[:400], np.zeros(200), [0.01]])
+    found = montecarlo.simulate_summary(returns, 5, paths=5_000).percentiles
+    assert -0.1 < found["5"] < -0.005 and 0.005 < found["95"] < 0.1
+    with pytest.raises(InsufficientDataError, match="did not move"):
+        montecarlo.simulate_paths(np.zeros(200), 5)
+
+
+# The record of a range on the past ------------------------------------------------------------------------
+
+
+def test_the_record_uses_only_what_was_known(monkeypatch):
+    returns = np.arange(1, 1501) * 1e-6
+    seen = []
+
+    def spy(known, horizon, **rest):
+        seen.append((known.copy(), horizon))
+        return np.ones((10, horizon))
+
+    monkeypatch.setattr(montecarlo, "simulate_paths", spy)
+    record = montecarlo.range_record(returns, 24)
+    assert record["periods"] == len(seen) > 40
+    begins = [round(known[-1] * 1e6) for known, _ in seen]  # The value of a return is its position, counted from 1.
+    assert all(len(known) == min(1_000, begin) for (known, _), begin in zip(seen, begins, strict=True))
+    assert begins[0] == 1_500 - 24, "the newest test ends at the newest price"
+    assert min(begins) >= 250
+    gaps = -np.diff(begins)
+    assert np.all(gaps >= 24), "no two periods share a day"
+    assert all(math.gcd(int(gap), 7 * 24) == 1 for gap in gaps), "the tests do not all start on the same weekday"
+
+
+def test_the_record_says_whether_the_range_can_be_trusted():
+    returns = changing_market(2_000, 22)
+    good = montecarlo.range_record(returns, 5)
+    assert good["verdict"] == "held" and good["share"] == round(good["held"] / good["periods"], 4)
+    assert good["periods"] > 100 and good["promised"] == 0.9
+    # Swings that keep growing or shrinking break a method that does not look at the present.
+    growing = NORMAL[:2_000] * np.exp(np.linspace(0, 3, 2_000))
+    blind = montecarlo.range_record(growing, 5, method="block_bootstrap")
+    assert blind["verdict"] == "too_narrow"
+    assert montecarlo.range_record(growing[::-1], 5, method="block_bootstrap")["verdict"] == "too_wide"
+    assert montecarlo.range_record(growing, 5)["share"] > blind["share"] + 0.1
+    assert montecarlo.range_record(returns[:300], 21)["verdict"] == "too_few"
+    nothing = montecarlo.range_record(returns[:200], 5)
+    assert (nothing["periods"], nothing["share"], nothing["verdict"]) == (0, None, "too_few")
 
 
 def test_simulation_is_repeatable_and_bounded():

@@ -73,6 +73,9 @@ def test_every_tool_works_with_a_key_that_cannot_trade(app: Application) -> None
     assert history["data"]["source"]
     technical = answer(app, "technical_analysis", symbol=SHARE)
     assert "trend" in technical and technical["readings"] and not {"lines", "times"} & set(technical)
+    possible = answer(app, "price_range", symbol=SHARE, bars_ahead=5)
+    prices = possible["price_percentiles"]
+    assert prices["5"] < possible["last_price"] < prices["95"] and possible["track_record"]["periods"] > 0
     asked = answer(app, "ask_jarvis", question=f"What is the trend of {SHARE}?")
     assert asked["answer"] and asked["disclaimer"] and asked["agents"] and "against" in asked
     listed = answer(app, "list_agents", search="volatility")
@@ -115,7 +118,8 @@ def test_no_tool_can_trade_even_with_a_key_that_may(server: Server, owner: Perso
         assert tool.description
     assert len(sent) >= len(tools)
     changes = {path for method, path in sent if method != "GET"}
-    assert changes == {"/api/v1/assistant/ask", "/api/v1/agents/run", "/api/v1/research/backtest"}
+    assert changes == {"/api/v1/assistant/ask", "/api/v1/agents/run", "/api/v1/research/backtest",
+                       "/api/v1/research/price-range"}  # fmt: skip
 
 
 def test_the_key_decides_what_works(server: Server, owner: Person) -> None:
@@ -180,7 +184,7 @@ def test_the_printed_settings_start_a_working_connection(tmp_path: Path) -> None
             return len(tools), result.content[0].text  # type: ignore[union-attr]
 
     count, text = asyncio.run(go())
-    assert count == 11 and "not running" in text
+    assert count == 12 and "not running" in text
 
 
 def at_the_computer(server: Server, host: str = "127.0.0.1:8123", address: str = "127.0.0.1") -> TestClient:
@@ -197,7 +201,7 @@ def test_the_connection_file_starts_the_connection_as_the_claude_app_does(
         bundle.extractall(tmp_path)
         assert "jrv_" not in "".join(bundle.read(name).decode("latin-1") for name in bundle.namelist()), "holds a key"
     details = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
-    assert len(details["tools"]) == 11
+    assert len(details["tools"]) == 12
     assert (tmp_path / details["icon"]).is_file() and (tmp_path / details["server"]["entry_point"]).is_file()
     asked = details["user_config"]["api_key"]
     assert asked["sensitive"] is True and asked["required"] is True
@@ -217,7 +221,7 @@ def test_the_connection_file_starts_the_connection_as_the_claude_app_does(
             result = await client.call_tool("get_price", {"symbol": SHARE})
             return len((await client.list_tools()).tools), result.content[0].text  # type: ignore[union-attr]
 
-    assert asyncio.run(go())[0] == 11
+    assert asyncio.run(go())[0] == 12
 
     environment["JARVIS_MCP_HOME"] = str(tmp_path / "moved")
     moved = subprocess.run(command, env={**os.environ, **environment}, capture_output=True, text=True, timeout=60)  # noqa: S603

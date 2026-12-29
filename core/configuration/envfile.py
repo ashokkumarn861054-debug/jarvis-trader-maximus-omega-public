@@ -29,13 +29,24 @@ def read_env_file(path: Path) -> dict[str, str]:
     return values
 
 
-def environment(environ: Mapping[str, str] | None = None) -> dict[str, str]:
-    """The process's variables, with ``JARVIS_ENV_FILE`` (or ``.env``) filling in what they leave out."""
-    source = dict(os.environ if environ is None else environ)
-    named = source.get("JARVIS_ENV_FILE", "").strip()
-    path = Path(named) if named else Path(".env")
-    if path.is_file():
-        return {**read_env_file(path), **source}
+def settings_file(environ: Mapping[str, str] | None = None) -> Path | None:
+    """The file named by ``JARVIS_ENV_FILE``, else ``.env`` in this folder, else ``.jarvis-trader/.env`` in the user's
+    own folder. The start file makes the last one, so that a newer download finds the same settings and data."""
+    named = (os.environ if environ is None else environ).get("JARVIS_ENV_FILE", "").strip()
     if named:
-        raise ConfigurationError(f"JARVIS_ENV_FILE names {named}, which does not exist.")
-    return source
+        if not Path(named).is_file():
+            raise ConfigurationError(f"JARVIS_ENV_FILE names {named}, which does not exist.")
+        return Path(named)
+    places = [Path(".env")]
+    try:
+        places.append(Path.home() / ".jarvis-trader" / ".env")
+    except RuntimeError:  # A service without a user folder.
+        pass
+    return next((path for path in places if path.is_file()), None)
+
+
+def environment(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The process's variables, with the settings file filling in what they leave out."""
+    source = dict(os.environ if environ is None else environ)
+    path = settings_file(source)
+    return {**read_env_file(path), **source} if path else source

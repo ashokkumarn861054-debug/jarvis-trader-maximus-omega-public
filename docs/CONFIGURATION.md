@@ -2,8 +2,9 @@
 
 Everything is set with environment variables, all starting with `JARVIS_`. On your own computer none is required.
 
-Put lines of `NAME=value` in a file called `.env` in the folder you start from, or name another file in
-`JARVIS_ENV_FILE`. A variable that is already set in the environment wins over the file. `.env` is ignored by git.
+Put lines of `NAME=value` in a file called `.env`. The application uses the first of these that exists: the file named
+in `JARVIS_ENV_FILE`, `.env` in the folder you start from, or `.jarvis-trader/.env` in your user folder, which the start
+file makes. A variable that is already set in the environment wins over the file. `.env` is ignored by git.
 [`.env.example`](../.env.example) is a starting point.
 
 ## Environments
@@ -50,7 +51,7 @@ Put lines of `NAME=value` in a file called `.env` in the folder you start from, 
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_DATA_DIR` | `./data` | Folder for the SQLite database, generated keys, and uploads. |
+| `JARVIS_DATA_DIR` | `./data` | Folder for the SQLite database, generated keys, and uploads. The start file sets it to `.jarvis-trader/data` in your user folder. |
 | `JARVIS_DATABASE_URL` | SQLite in the data folder | For PostgreSQL: `postgresql://user:password@host:5432/jarvis` (`postgres://` also works). |
 | `JARVIS_STORAGE_DIR` | `<data dir>/uploads` | Encrypted screenshots. |
 | `JARVIS_AUTO_CREATE_SCHEMA` | yes in development, no otherwise | Create or upgrade tables at start. |
@@ -69,6 +70,15 @@ See [MARKETS.md](MARKETS.md) for what each source covers and its terms.
 | `JARVIS_MARKET_DATA_STALE_SECONDS` | `300` | How old a price may be before it is called stale. |
 | `JARVIS_MARKET_DATA_TIMEOUT_SECONDS` | `8` | How long to wait for a source. |
 | `JARVIS_SIMULATION_ENABLED` | `false` | Made-up prices for trying the screens. Labelled everywhere, never used for a buy or sell view, refused in production. |
+
+## Connection for the Claude app and other AI apps
+
+The connection file from the Settings page sets both. See [MCP.md](MCP.md).
+
+| Variable | Default | What it is |
+|---|---|---|
+| `JARVIS_MCP_API_KEY` | none | The API key that `python -m apps.mcp` uses. Make it on the Settings page; reading and analysis are enough. |
+| `JARVIS_MCP_URL` | `http://127.0.0.1:<JARVIS_PORT>` | Where the application runs. Any address outside this computer must begin with `https://`. |
 
 ## AI models
 

@@ -128,6 +128,17 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
     check(await page.locator("figure.chart svg").count() >= 1, "there is no chart");
   });
 
+  await step("a price range shows how often it held before", async () => {
+    await go("#/lab");
+    await page.getByRole("button", { name: "Price range" }).click();
+    await page.getByLabel("Bars ahead").fill("5");
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.getByText("The 9 of 10 range held in").waitFor({ timeout: 60000 });
+    check(/\d+ of \d+ earlier periods, \d+%/.test(await page.locator("main").innerText()), "the record on the past is missing");
+    await settled();
+    await page.screenshot({ path: `${shots}/lab-range.png`, fullPage: true });
+  });
+
   await step("the chart works with the keyboard and has a table", async () => {
     await go("#/markets/RELIANCE.NS");
     const chart = page.locator("figure.chart svg").first();

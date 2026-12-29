@@ -27,14 +27,15 @@ Linux, Python 3.11). No valuation of the software is given.
 
 | Check | Result |
 |---|---|
-| Tests, with PostgreSQL 16 and Chromium | 1,744 pass and none are skipped, on 29 December 2026 |
-| Line coverage of the application code | 95.5% |
+| Tests, with PostgreSQL 16 and Chromium | 1,791 pass and none are skipped, on 29 December 2026 |
+| Line coverage of the application code | 95.6% |
 | Formatting, lint, and type checks | No findings |
 | bandit and the repository's secret scan | No findings |
 | pip-audit | No known vulnerability; one advisory is skipped and explained in [SECURITY.md](SECURITY.md) |
 | Database migrations up, down, and up | Passed |
 | A real server used over the network | Passed |
 | Container image build | Passed |
+| Windows Server 2025 with Python 3.15, on GitHub | `start.bat` installed and opened it twice, the connection for the Claude app answered, and the tests passed; those for PostgreSQL and the browser run only on Linux |
 | A fresh install, asked about Reliance on real prices | Answered, and previewed a paper order |
 
 ## Outside services
@@ -62,6 +63,7 @@ On 29 December 2026, by hand, against the running application.
 | Risk figures | 95% value at risk of 2,130 rupees against 2,133 from a separate calculation; expected shortfall 3,406 against 3,377 |
 | Alerts | Three fired when their condition was met, and the fourth, whose condition was not met, stayed quiet |
 | Back-tests | Single, portfolio, pair, and comparison tests on up to 5,000 real bars |
+| Connection for the Claude app | All 12 tools with the official MCP client. The file passes the official checker |
 
 The same work found faults that made-up prices had hidden. The largest: several agents took luck for a pattern. On
 prices made by pure chance, they claimed one this often:
@@ -78,6 +80,18 @@ prices made by pure chance, they claimed one this often:
 They still find a pattern when there is one. The others are listed in
 [IMPLEMENTATION_CHANGELOG.md](../IMPLEMENTATION_CHANGELOG.md).
 
+Price ranges were measured on the daily history of four Indian shares, the NIFTY 50, three coins, and two currency
+pairs, for 1, 5, 21, and 63 days ahead. This is how often the range for 9 of 10 cases held, where 90% is right:
+
+| Market | Moves replayed as they were (before) | Moves sized for today's swings (now) |
+|---|---|---|
+| All days | 89 to 90% | 89 to 91% |
+| The most nervous fifth of days | 80 to 83% | 91 to 93% |
+| The calmest fifth of days | 93 to 96% | 86 to 91% |
+
+On hourly and 15-minute bars of seven markets, the new ranges were also closer to 90% in nervous times. In calm times
+they are a little too narrow. The page shows the record of each range, and warns when it has been too narrow.
+
 ## Speed
 
 Medians on simulated prices, with no network in between (`python scripts/benchmark.py`).
@@ -90,7 +104,7 @@ Medians on simulated prices, with no network in between (`python scripts/benchma
 | Five agents | 105 ms |
 | A full assistant answer | 2.8 s |
 | Back-test of 1,500 bars | 0.39 s |
-| Price range from 10,000 paths | 62 ms |
+| Price range from 10,000 paths, with its record on the past | 185 ms |
 | Weights for four instruments | 64 ms |
 
 Under load (`python scripts/stress_test.py`): 600 requests from 16 callers ran at 73 a second, with a median of
@@ -136,7 +150,7 @@ server needs HTTPS in front, the two secrets, and backups ([DEPLOYMENT.md](DEPLO
 ## Gaps before wider use
 
 1. Only the builder has reviewed the code.
-2. It has not run on Windows, macOS, or a real phone.
+2. It has not run on macOS, a home Windows PC, or a real phone.
 3. It has not run for days at a time.
 4. The price sources have been used for hours, not weeks.
 5. No AI model has been tried.

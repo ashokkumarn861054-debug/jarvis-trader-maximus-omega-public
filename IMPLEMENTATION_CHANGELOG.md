@@ -56,6 +56,11 @@ Commits of the rebuild on the branch `claude/project-thread-dtl88x`, oldest firs
 | `9e74568` | 2026-12-29 05:24 | Answer "how much can I buy" with a size |
 | `61eba11` | 2026-12-29 05:29 | Record what the tests on real prices showed |
 | `5bc1e71` | 2026-12-29 05:30 | Bring the report, readiness page, and changelogs up to date |
+| `09d6e1c` | 2026-12-29 05:43 | Fix monthly prices, holiday gaps, and a timeout found on real prices |
+| `3975747` | 2026-12-29 05:46 | Make two tests independent of how fast the machine is |
+| `9202b6f` | 2026-12-29 06:01 | Add a one-click start file and an MCP connection for AI apps; check Windows and macOS on GitHub |
+| `0f89d5c` | 2026-12-29 06:23 | Add a connection file for the Claude app, and fix what Windows and a busy computer showed |
+| `b51d905` | 2026-12-29 06:25 | Start on Windows also when nobody can answer the question about Upstox |
 
 ## Faults found on real prices
 
@@ -84,3 +89,16 @@ are fixed, and each that concerns a calculation or an answer has a test.
   judged.
 - On a new installation, the comparison with other shares could run out of time. Indian shares are now downloaded side
   by side, and once instead of twice.
+
+## Faults found on Windows and on a busy computer
+
+On 29 December 2026 GitHub ran the application on Windows for the first time, and the tests ran beside heavy work.
+
+- Reading the text of a screenshot took over 20 seconds and failed when the computer was busy, because the text reader
+  started a thread for every processor. With one thread it takes about 1.5 seconds then, and 0.3 seconds otherwise.
+- The text reader was not found in the folder that its Windows installer uses.
+- The signature of a release did not match its list of checksums, because Windows wrote other line endings.
+- Packages could not be installed in a long download folder, because Windows refuses paths over 260 characters.
+- Starting the application a second time ended in an error. It now opens the page that is already running.
+- The first start stopped when nobody could answer its question.
+- A newer download would have begun with an empty account, because data was kept in the downloaded folder.

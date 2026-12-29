@@ -7,9 +7,10 @@ items in section 12 and the unchecked points in section 13 remain.
 
 The application was rebuilt inside the existing repository. It now shows only real or imported prices and says when it
 has none, runs 130 analysis agents with a supervisor, back-tests strategies with costs, and keeps a paper account that
-no agent or request can push past the risk limits. It cannot send a real-money order. All 1,744 tests pass, with
+no agent or request can push past the risk limits. It cannot send a real-money order. All 1,791 tests pass, with
 PostgreSQL and a real browser among them. Crypto, currency, and Indian share prices were then tried for real, with
-paper orders on them. What needs your key, your account, or your devices has not been proven. Nobody other than the
+paper orders on them. It installs with one double-click on Windows, and the Claude app can use it through a connection
+that cannot order. What needs your key, your account, or your devices has not been proven. Nobody other than the
 builder has reviewed the work.
 
 ## 2. Repository baseline
@@ -40,6 +41,8 @@ are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the reasons in
   emergency stop, and reconciliation.
 - Sign-in, roles, scoped API keys, signed audit log, alerts, news entry, chart screenshot reading, backup and restore.
 - A web page with a workstation for each of the above, usable at phone width and installable.
+- One start file that installs, starts, and opens the application, and keeps settings and data for newer versions.
+- An MCP connection with 12 tools for the Claude app and other AI apps. None of them can place an order.
 
 ## 5. Agent registry
 
@@ -95,14 +98,15 @@ is not used; no outside security review or penetration test.
 | Command | Result |
 |---|---|
 | `ruff format --check .` and `ruff check .` | No findings |
-| `mypy core services adapters infrastructure apps scripts` | No issues |
+| `mypy core services adapters infrastructure apps scripts start.py` | No issues |
 | `bandit -q -r apps core services adapters infrastructure scripts` | No findings |
 | `PYTHONPATH=. python scripts/security_scan.py` | Passed: no tracked secrets, live trading off |
 | `pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940` | No known vulnerabilities |
 | `python -m scripts.migrate`, `alembic downgrade base`, `alembic upgrade head` | Passed |
-| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,744 passed, 0 skipped; 95.5% line coverage (784 of 17,425 statements missed) |
+| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,791 passed, 0 skipped; 95.6% line coverage (789 of 17,757 statements missed) |
 | `PYTHONPATH=. python scripts/live_smoke_test.py` | Passed |
 | `docker build -f infrastructure/docker/Dockerfile .` | Built |
+| On Windows Server 2025 with Python 3.15 (GitHub): `start.bat` twice, the smoke test, `pytest` without PostgreSQL and the browser | Passed |
 
 These are the results of a full run on 29 December 2026. GitHub's workflow repeats all of them on every push, and
 [pull request 1](https://github.com/ashokkumarn861054-debug/jarvis-trader-maximus-omega-public/pull/1) shows its
@@ -156,14 +160,16 @@ before-and-after figures: [docs/READINESS.md](docs/READINESS.md).
 
 **B. LOCALLY COMPLETE, EXTERNAL ACTIVATION REQUIRED.** Local code and tests are complete. Live features depend on the
 items in section 12. Two checks also need people or machines that were not available: a review by someone other than
-the builder, and a try on Windows, macOS, and real phones. Both are marked unverified in the ledger (QA-02, PLT-07).
+the builder, and a try on macOS, a home Windows PC, and real phones. Both are marked unverified in the ledger (QA-02,
+PLT-07).
 Three items are deferred with reasons: option and futures back-tests, a code sandbox, and email-based account features.
 
 ## 14. Next actions
 
-1. Run it: `pip install -r requirements.txt`, then `python -m apps.api`, then open http://127.0.0.1:8000 and register.
-2. Put the keys or the Upstox confirmation in `.env` (see `.env.example`), restart, and on the System page choose
-   **Test all now**.
+1. Run it: on Windows double-click `start.bat`, elsewhere run `python3 start.py`. Register, and on the System page
+   choose **Test all now**.
+2. Optional: put free price keys or an AI key in `.env` (the start file says where it is), and add the connection to
+   the Claude app from the Settings page.
 3. Have someone else review [pull request 1](https://github.com/ashokkumarn861054-debug/jarvis-trader-maximus-omega-public/pull/1)
    before merging it into `main`.
 4. Open the page on your phone ([steps](docs/INSTALLATION.md#open-it-on-your-phone)) and try the main pages.

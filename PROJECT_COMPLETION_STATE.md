@@ -19,7 +19,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 
 - **Critical unresolved defects:** None known.
 - **Current priority:** Review of the pull request.
-- **Last successful verification:** 29 December 2026: 1,744 tests pass with PostgreSQL and a browser, and lint, type, and security checks have no findings. GitHub repeats them, with the container build, on every push; pull request 1 shows its results for the newest commit.
+- **Last successful verification:** 29 December 2026: 1,791 tests pass with PostgreSQL and a browser, and lint, type, and security checks have no findings. GitHub repeats them, with the container build, on every push, and installs and tests the application on Windows; pull request 1 shows its results for the newest commit.
 - **Next task:** Turn on the sources you want and run the connection tests (see the blocked entries).
 
 ## Waiting on something outside the repository
@@ -36,7 +36,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 
 ## Not yet verified
 
-- **PLT-07** Try Windows, macOS, Android, and iOS devices. Remaining: Run the install steps on Windows and macOS, and open the page on a real phone and tablet.
+- **PLT-07** Try Windows, macOS, Android, and iOS devices. Remaining: Use it on a home Windows PC and on macOS, and open the page on a real phone and tablet.
 - **QA-02** An independent review pass over finished features, with failures repaired and covered by tests. Remaining: A second pass was made and its faults fixed, but by the same engineer. Have another person review the pull request.
 
 ## Discovery, audit, and control

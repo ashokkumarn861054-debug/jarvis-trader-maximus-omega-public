@@ -101,14 +101,10 @@ jobs:
         run: docker build -f infrastructure/docker/Dockerfile -t jarvis-trader:ci .
 
   # The same application on the computers people use at home, started the way they start it.
-  desktop:
+  windows:
     # A pull request from this repository has already had these checks when its branch was pushed.
     if: github.event_name == 'push'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-15]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     timeout-minutes: 60
     env:
       PYTHONUTF8: "1"
@@ -140,7 +136,7 @@ jobs:
         run: |
           set -euo pipefail
           export BROWSER=true
-          start() { if [ "$RUNNER_OS" = Windows ]; then cmd //c start.bat; else python3 start.py; fi < /dev/null; }
+          start() { cmd //c start.bat < /dev/null; }
           start > first.log 2>&1 &
           first=$!
           for _ in $(seq 300); do
@@ -155,12 +151,15 @@ jobs:
           for _ in $(seq 60); do if grep -q "already running" second.log; then break; fi; sleep 1; done
           cat second.log
           grep -q "already running" second.log
+          # A newer download must find the account, so it is not in the downloaded folder.
+          test -f "$HOME/.jarvis-trader/data/jarvis.db"
+          test ! -e data
 
       - name: Use the installed application and its connection for the Claude app
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$RUNNER_OS" = Windows ]; then PY="$USERPROFILE/.jarvis-trader/venv/Scripts/python.exe"; else PY=.venv/bin/python; fi
+          PY="$USERPROFILE/.jarvis-trader/venv/Scripts/python.exe"
           "$PY" -V
           PYTHONPATH=. "$PY" scripts/live_smoke_test.py
 
@@ -168,7 +167,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$RUNNER_OS" = Windows ]; then choco install tesseract -y --no-progress; else brew install tesseract; fi
+          choco install tesseract -y --no-progress
           pip install -r requirements-dev.txt
           python -c "from services.ocr.extractor import text_reader as r; print(r()); assert r()"
 

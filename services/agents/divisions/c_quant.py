@@ -72,7 +72,8 @@ _WATCHED_ONCE = 0.5826
     "probability_modeling",
     "Probability of target before stop",
     purpose="Estimates how likely the price is to rise by one amount before it falls by another.",
-    method="Replays blocks of past returns 4,000 times without their trend and counts which side comes first",
+    method="Replays past moves, sized for today's swings and without their trend, 4,000 times and counts which side "
+    "comes first",
     params=FirstTouchParams,
     minimum_bars=150,
     evidence=EvidenceLabel.MODEL_OUTPUT,
@@ -93,10 +94,10 @@ _WATCHED_ONCE = 0.5826
 def probability_modeling(ctx: AgentContext, params: FirstTouchParams) -> AgentOutput:
     s = ctx.bars()
     r = log_returns(s)
-    usual = float(r.std(ddof=1))
+    growth = np.log(montecarlo.simulate_paths(r, params.bars_ahead, paths=4_000, drift=0.0))
+    usual = float(np.sqrt(np.mean(np.diff(growth, axis=1, prepend=0.0) ** 2)))
     target = params.target or float(f"{min(0.9, math.expm1(usual * math.sqrt(params.bars_ahead))):.0e}")
     stop = params.stop or min(0.5, target / 2)
-    growth = np.log(montecarlo.simulate_paths(r, params.bars_ahead, paths=4_000, drift=0.0))
     rise, fall = math.log1p(target), -math.log1p(-stop)
     up = growth >= max(rise / 4, rise - _WATCHED_ONCE * usual)
     down = growth <= -max(fall / 4, fall - _WATCHED_ONCE * usual)
@@ -550,31 +551,48 @@ def factor_modeling(ctx: AgentContext, params: AgentParams) -> AgentOutput:
 @C.agent(
     "monte_carlo",
     "Monte Carlo simulation",
-    purpose="Shows the spread of possible prices and the worst dips on the way, by two different methods.",
-    method="4,000 paths from replayed blocks of returns and 4,000 from a bell curve, both without drift",
+    purpose="Shows the spread of possible prices, the worst dips on the way, and how often such a range held before.",
+    method="4,000 paths of past moves sized for today's swings (filtered historical simulation), compared with moves "
+    "replayed as they were and with a bell curve; all without drift",
     params=HorizonParams,
     minimum_bars=150,
     evidence=EvidenceLabel.MODEL_OUTPUT,
     outputs={
-        "replayed": "Percentiles, chance of loss, and dips from replayed returns",
+        "today": "Percentiles, chance of loss, and dips for a market that swings as it does now",
+        "replayed": "The same from past returns as they were",
         "bell_curve": "The same from a normal distribution",
-        "difference": "How much worse the bad case is when real tails are used",
+        "difference": "How much worse the replayed bad case is than the bell curve's",
+        "track_record": "How many earlier periods stayed inside the range for 9 of 10 cases",
     },
     limits=("Assumes that the future is made of moves like the past ones. New kinds of shocks are not in it.",),
 )
 def monte_carlo(ctx: AgentContext, params: HorizonParams) -> AgentOutput:
     r = log_returns(ctx.bars())
-    real = montecarlo.simulate_summary(r, params.bars_ahead, paths=4_000).as_dict()
-    ctx.check()
-    bell = montecarlo.simulate_summary(r, params.bars_ahead, paths=4_000, method="normal").as_dict()
-    bad = {name: float(next(iter(view["percentiles"].values()))) for name, view in (("real", real), ("bell", bell))}
-    for view in (real, bell):
+    views = {}
+    for name, method in (("today", "filtered_bootstrap"), ("replayed", "block_bootstrap"), ("bell_curve", "normal")):
+        view = montecarlo.simulate_summary(r, params.bars_ahead, paths=4_000, method=method).as_dict()
         view.pop("fan", None)
+        views[name] = view
+        ctx.check()
+    record = montecarlo.range_record(r, params.bars_ahead)
+    today = views["today"]
+    past = {
+        "held": " On its own past this range held as often as it should.",
+        "too_wide": " On its own past this range held more often than it promises.",
+        "too_narrow": f" On its own past this range held in only {percent(record['share'] or 0.0, 0)} of the periods.",
+    }.get(str(record["verdict"]), "")
     return AgentOutput(
-        f"In one of twenty cases the price is at least {percent(abs(bad['real']))} lower after {params.bars_ahead} "
-        "bars; "
-        f"dips on the way exceed {percent(real['worst_drawdown_95'])} in one of twenty.",
-        {"replayed": real, "bell_curve": bell, "difference": bad["real"] - bad["bell"]},
+        f"In one of twenty cases the price is at least {percent(abs(today['percentiles']['5']))} lower after "
+        f"{params.bars_ahead} bars; dips on the way exceed {percent(today['worst_drawdown_95'])} in one of twenty."
+        + past,
+        {
+            **views,
+            "difference": views["replayed"]["percentiles"]["5"] - views["bell_curve"]["percentiles"]["5"],
+            "track_record": record,
+        },
+        warnings=["The range was too narrow in the past, so expect larger moves than it shows."]
+        if record["verdict"] == "too_narrow"
+        else [],
     )
 
 

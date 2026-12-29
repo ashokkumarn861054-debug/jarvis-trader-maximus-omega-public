@@ -10,6 +10,8 @@ import pytest
 
 import start
 from apps.api import __main__ as launcher
+from core.configuration.envfile import environment, settings_file
+from core.exceptions import ConfigurationError
 
 
 def test_windows_installs_outside_the_download_folder_so_paths_stay_short() -> None:
@@ -58,6 +60,57 @@ def test_nobody_to_ask_means_no_and_an_existing_file_is_kept(tmp_path: Path) -> 
     target.write_text("JARVIS_PORT=9000\n", encoding="utf-8")
     start.first_settings(target, lambda _: "y")
     assert target.read_text(encoding="utf-8") == "JARVIS_PORT=9000\n"
+
+
+def test_a_newer_download_finds_the_same_settings_and_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home = tmp_path / "Asha # Rao"  # A space and a mark that would begin a comment.
+    first, second = tmp_path / "download 1", tmp_path / "download 2"
+    for folder in (home, first, second):
+        folder.mkdir()
+    example = (start.ROOT / ".env.example").read_text(encoding="utf-8")
+    seen: list[dict[str, str]] = []
+    monkeypatch.setattr(Path, "home", lambda: home)
+    monkeypatch.setattr(start, "install", lambda *_, **__: True)
+    monkeypatch.setattr(start, "_run", lambda *_: seen.append(environment({})) or 0)
+
+    def open_in(folder: Path) -> None:
+        (folder / ".env.example").write_text(example, encoding="utf-8")
+        monkeypatch.setattr(start, "ROOT", folder)
+        monkeypatch.chdir(folder)
+        assert start.main([]) == 0
+
+    open_in(first)
+    settings = home / ".jarvis-trader" / ".env"
+    assert seen[0]["JARVIS_DATA_DIR"] == (home / ".jarvis-trader" / "data").as_posix()
+    assert not (first / ".env").exists() and settings_file({}) == settings
+    if start.os.name != "nt":
+        assert settings.stat().st_mode & 0o077 == 0, "readable by the owner only"
+    settings.write_text(settings.read_text(encoding="utf-8") + "JARVIS_PORT=9100\n", encoding="utf-8")
+    open_in(second)
+    assert seen[1] == {**seen[0], "JARVIS_PORT": "9100"}
+    # A file in the folder itself wins, and the start file then leaves the other one alone.
+    (second / ".env").write_text("JARVIS_PORT=9200\n", encoding="utf-8")
+    settings.unlink()
+    open_in(second)
+    assert seen[2] == {"JARVIS_PORT": "9200"} and not settings.exists()
+
+
+def test_a_named_settings_file_must_exist_and_a_service_needs_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ConfigurationError, match="does not exist"):
+        environment({"JARVIS_ENV_FILE": str(tmp_path / "missing")})
+    named = tmp_path / "other"
+    named.write_text("JARVIS_PORT=1\nJARVIS_HOST=a\n", encoding="utf-8")
+    assert environment({"JARVIS_ENV_FILE": str(named), "JARVIS_HOST": "b"})["JARVIS_PORT"] == "1"
+    assert environment({"JARVIS_ENV_FILE": str(named), "JARVIS_HOST": "b"})["JARVIS_HOST"] == "b"
+
+    def homeless() -> Path:
+        raise RuntimeError("no home")
+
+    monkeypatch.setattr(Path, "home", homeless)
+    assert environment({"JARVIS_PORT": "2"}) == {"JARVIS_PORT": "2"}
 
 
 def test_the_windows_file_has_windows_line_endings_and_the_repository_keeps_them() -> None:

@@ -33,7 +33,9 @@ No test needs a network, a key, or an account. Markets, clocks, and price source
 `ruff format --check`, `ruff check`, `mypy`, `bandit`, `pip-audit`, `python scripts/security_scan.py`, migrations up and
 down, `python scripts/live_smoke_test.py`, `python scripts/stress_test.py`, and `python scripts/benchmark.py`. The
 GitHub workflow runs the first group, the tests with PostgreSQL and the browser, the smoke test, and a container build
-on every push to a `claude/**` or `feat/**` branch and on pull requests to `main`.
+on every push to a `claude/**` or `feat/**` branch and on pull requests to `main`. A second job on Windows, with the
+newest Python, starts `start.bat` twice, uses the installed application through the connection for the Claude app, and
+runs the tests that need no PostgreSQL or browser.
 
 ## What is not tested
 
@@ -42,7 +44,7 @@ on every push to a `claude/**` or `feat/**` branch and on pull requests to `main
 - The price services themselves. The automated tests use replies in each provider's format and need no network. The
   real services were tried by hand; [READINESS.md](READINESS.md) has the results.
 - Weeks of continuous running, very large data volumes, or many users at once.
-- Browsers other than Chromium, phones, and Windows or macOS.
+- Browsers other than Chromium, phones, and macOS.
 - An external security review.
 
 Test results from the last build are in [READINESS.md](READINESS.md).

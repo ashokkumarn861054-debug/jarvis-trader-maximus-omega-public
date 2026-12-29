@@ -1550,7 +1550,7 @@
    "division_title": "Quantitative research",
    "title": "Probability of target before stop",
    "purpose": "Estimates how likely the price is to rise by one amount before it falls by another.",
-   "method": "Replays blocks of past returns 4,000 times without their trend and counts which side comes first",
+   "method": "Replays past moves, sized for today's swings and without their trend, 4,000 times and counts which side comes first",
    "data_needed": [
     "bars"
    ],
@@ -2103,8 +2103,8 @@
    "division": "C",
    "division_title": "Quantitative research",
    "title": "Monte Carlo simulation",
-   "purpose": "Shows the spread of possible prices and the worst dips on the way, by two different methods.",
-   "method": "4,000 paths from replayed blocks of returns and 4,000 from a bell curve, both without drift",
+   "purpose": "Shows the spread of possible prices, the worst dips on the way, and how often such a range held before.",
+   "method": "4,000 paths of past moves sized for today's swings (filtered historical simulation), compared with moves replayed as they were and with a bell curve; all without drift",
    "data_needed": [
     "bars"
    ],
@@ -2126,9 +2126,11 @@
     }
    },
    "outputs": {
-    "replayed": "Percentiles, chance of loss, and dips from replayed returns",
+    "today": "Percentiles, chance of loss, and dips for a market that swings as it does now",
+    "replayed": "The same from past returns as they were",
     "bell_curve": "The same from a normal distribution",
-    "difference": "How much worse the bad case is when real tails are used"
+    "difference": "How much worse the replayed bad case is than the bell curve's",
+    "track_record": "How many earlier periods stayed inside the range for 9 of 10 cases"
    },
    "limitations": [
     "Assumes that the future is made of moves like the past ones. New kinds of shocks are not in it."
@@ -2138,6 +2140,10 @@
    "test_evidence": [
     {
      "test": "tests.agents.test_division_c::test_monte_carlo_keeps_the_fat_tail_that_a_bell_curve_loses",
+     "result": "passed"
+    },
+    {
+     "test": "tests.agents.test_division_c::test_monte_carlo_follows_todays_swings_and_shows_its_record",
      "result": "passed"
     },
     {

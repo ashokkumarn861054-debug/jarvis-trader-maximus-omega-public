@@ -18,9 +18,9 @@ pip install -r requirements.txt
 python -m apps.api                                 # then open http://127.0.0.1:8000
 ```
 
-Register (the first account is the administrator). For Indian shares and indices, put
-`JARVIS_UPSTOX_PRIVATE_USE_ACK=true` in a file called `.env` and restart: it confirms you hold an Upstox account and
-use its prices only for yourself. More in [docs/INSTALLATION.md](docs/INSTALLATION.md).
+Register (the first account is the administrator). Indian shares and indices need a yes to that question, or
+`JARVIS_UPSTOX_PRIVATE_USE_ACK=true` in a file called `.env`: it confirms you hold an Upstox account and use its prices
+only for yourself. More in [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
 With the server running, `python examples/first_analysis.py --email you@example.com` asks the assistant about
 RELIANCE and previews a paper order from the command line.
@@ -32,7 +32,8 @@ RELIANCE and previews a paper order from the command line.
   missing, never filled in.
 - **Analysis**: 130 agents in ten areas, from trend and volatility to portfolio risk, each saying what data it lacks.
   An assistant picks the agents, combines their views, and shows disagreement.
-- **Strategy lab**: 14 built-in strategies and your own rules, tested on data kept unseen, with costs.
+- **Strategy lab**: 14 built-in strategies and your own rules, tested on data kept unseen, with costs. A price range
+  follows how nervous the market is now and shows how often such a range held before.
 - **Paper trading** in rupees or dollars with a ledger, charges, stops, a journal, and an emergency stop.
 - **Alerts**, news you add yourself, chart screenshot reading, and a signed audit log.
 - **Use it from Claude**: an MCP connection gives the Claude app the prices, agents, back-tests, and your paper

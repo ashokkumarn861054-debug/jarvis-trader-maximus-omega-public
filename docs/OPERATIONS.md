@@ -34,7 +34,8 @@ Scheduler); the application does not.
 
 1. Read the [change log](../CHANGELOG.md).
 2. Back up.
-3. Get the new code, then `pip install -r requirements.txt` (or rebuild the image).
+3. Get the new code, then `pip install -r requirements.txt` (or rebuild the image). With the start file, unpack the
+   new version and start it: it installs what changed, upgrades the database, and finds your data.
 4. `python -m scripts.migrate` (the container does this itself).
 5. Start, and check `/api/v1/health`.
 

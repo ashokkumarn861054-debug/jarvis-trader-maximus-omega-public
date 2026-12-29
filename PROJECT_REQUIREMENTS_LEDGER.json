@@ -3,7 +3,7 @@
   "classification": "B. Locally complete, external activation required",
   "critical_defects": "None known.",
   "current_priority": "Review of the pull request.",
-  "last_verification": "29 December 2026: 1,744 tests pass with PostgreSQL and a browser, and lint, type, and security checks have no findings. GitHub repeats them, with the container build, on every push; pull request 1 shows its results for the newest commit.",
+  "last_verification": "29 December 2026: 1,791 tests pass with PostgreSQL and a browser, and lint, type, and security checks have no findings. GitHub repeats them, with the container build, on every push, and installs and tests the application on Windows; pull request 1 shows its results for the newest commit.",
   "next_task": "Turn on the sources you want and run the connection tests (see the blocked entries).",
   "continuity": [
    "Branch: `claude/project-thread-dtl88x`, started from `58c9559`. The latest commit is at the top of `git log`.",
@@ -1453,11 +1453,17 @@
    "description": "Try Windows, macOS, Android, and iOS devices.",
    "priority": "P3",
    "depends_on": [],
-   "implementation": [],
+   "implementation": [
+    "start.bat",
+    "start.py"
+   ],
    "acceptance": "The application and page are used on each.",
-   "evidence": [],
+   "evidence": [
+    "tests/release/test_start.py::test_windows_installs_outside_the_download_folder_so_paths_stay_short",
+    "tests/release/test_start.py::test_a_newer_download_finds_the_same_settings_and_data"
+   ],
    "status": "IMPLEMENTED_UNVERIFIED",
-   "remaining": "Run the install steps on Windows and macOS, and open the page on a real phone and tablet.",
+   "remaining": "Use it on a home Windows PC and on macOS, and open the page on a real phone and tablet.",
    "blocker": ""
   },
   {

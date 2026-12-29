@@ -418,7 +418,8 @@ def options_strategy(ctx: AgentContext, params: OptionParams) -> AgentOutput:
     bars = max(1, round(params.days * ctx.instrument.calendar.periods_per_year(Timeframe.D1) / 365))
     # The replays grow at the interest rate, as option prices assume, and results are counted in today's money.
     interest = math.exp(params.interest_rate * years)
-    ends = montecarlo.simulate_paths(moves, bars, paths=5_000, drift=0.0)[:, -1]
+    # The moves already have the volatility of the prices, so they are replayed as they are.
+    ends = montecarlo.simulate_paths(moves, bars, paths=5_000, method="block_bootstrap", drift=0.0)[:, -1]
     ends *= spot * interest / float(ends.mean())
 
     def outcome(legs: list[derivatives.OptionLeg], shares: float, prices: FloatArray, growth: float) -> FloatArray:

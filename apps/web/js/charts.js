@@ -41,9 +41,11 @@ function extent(panel) {
 export function chart({ label, times, panels, timeFormat = day, columns = null }) {
   const count = times.length;
   if (!count) return h("p", { class: "empty" }, "There is nothing to draw yet.");
-  const named = panels.flatMap((p) => [...(p.lines || []), ...(p.bands || [])]);
+  // Bands of one color lie on top of each other, so an inner one looks darker. The legend shows them as they look.
+  const shade = (band, i, all) => ({ ...band, shade: Math.round(100 * (1 - 0.88 ** all.slice(0, i + 1).filter((b) => b.color === band.color).length)) });
+  const named = panels.flatMap((p) => [...(p.lines || []), ...(p.bands || []).map(shade)]);
   const legend = named.length > 1 || panels.some((p) => p.candles && named.length)
-    ? h("div", { class: "legend" }, named.map((line) => h("span", null, h("i", { style: { borderTopColor: color(line.color), borderTopStyle: line.dash ? "dashed" : "solid" } }), line.name)))
+    ? h("div", { class: "legend" }, named.map((line) => h("span", null, h("i", line.shade ? { class: "area", style: { backgroundColor: `color-mix(in srgb, ${color(line.color)} ${line.shade}%, transparent)`, borderColor: color(line.color) } } : { style: { borderTopColor: color(line.color), borderTopStyle: line.dash ? "dashed" : "solid" } }), line.name)))
     : null;
   const plot = h("div", { style: { position: "relative" } });
   const tip = h("div", { class: "tip" });

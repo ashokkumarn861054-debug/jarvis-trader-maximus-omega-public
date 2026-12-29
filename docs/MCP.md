@@ -16,7 +16,8 @@ On the computer where JARVIS TRADER runs, open its **Settings** page and find "U
    password store of the computer.
 
 If a double-click does nothing, open Claude's settings, then Extensions, Advanced settings, and Install Extension, and
-choose the file. JARVIS TRADER must be running while you use it. If you move its folder, get the file again.
+choose the file. JARVIS TRADER must be running while you use it. If you move its folder or
+start a newer version from another one, get the file again.
 
 ## Set it up with another AI app
 
@@ -35,6 +36,7 @@ On macOS and Linux: `.venv/bin/python -m apps.mcp --config`
 | `find_instruments` | Finds a symbol by name |
 | `get_price`, `get_price_history` | Prices with their source and age |
 | `technical_analysis` | Indicators, trend, levels, and patterns |
+| `price_range` | How far the price could move, and how often such a range held before |
 | `ask_jarvis` | Asks the supervisor, which runs several agents and checks them against each other |
 | `list_agents`, `run_agents` | The 130 agents, one by one |
 | `list_strategies`, `backtest_strategy` | Back-tests with costs and checks for luck |

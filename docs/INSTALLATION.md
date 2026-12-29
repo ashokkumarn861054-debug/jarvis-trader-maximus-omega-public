@@ -24,11 +24,16 @@ Tesseract: `sudo apt-get install tesseract-ocr tesseract-ocr-eng` or `brew insta
 3. Double-click `start.bat`. Windows may warn about an unknown publisher, because the file is not signed.
 
 The first start takes a few minutes and asks whether you have an Upstox account. The browser opens by itself. Closing
-the black window stops the application; your data stays in the `data` folder.
+the black window stops the application.
 
-`start.bat` keeps the installed packages in `.jarvis-trader` in your user folder, because Windows refuses paths over
-260 characters and a long download folder name reaches that. To install by hand, unpack to a short folder first, such
-as `jarvis` in your user folder:
+The start file keeps your data in `.jarvis-trader\data` in your user folder and your settings in `.jarvis-trader\.env`,
+so both stay when you delete the downloaded folder. The installed packages are there too, because Windows refuses paths
+over 260 characters and a long download folder name reaches that.
+
+**A newer version:** close the black window, download and unpack it, and double-click its `start.bat`. It finds your
+account and settings. If you use the connection to the Claude app, get its file again on the Settings page.
+
+To install by hand, unpack to a short folder first, such as `jarvis` in your user folder:
 
 ```powershell
 cd $HOME\jarvis
@@ -42,14 +47,16 @@ To read text in chart screenshots, also install Tesseract with the
 [installer for Windows](https://github.com/UB-Mannheim/tesseract/wiki). The application finds it in its usual folder.
 
 On macOS and Linux, `python3 start.py` does the same as `start.bat`, with the packages in `.venv`. macOS 15 or newer
-is needed, because the picture library has no build for older ones.
+is needed, because the picture library has no build for older ones. GitHub installs and tests the application on
+Windows and Linux; macOS has not been tried.
 
 ## First use
 
 1. Open <http://127.0.0.1:8000> and register. The first account on the server is its administrator. The password needs
    12 characters; a few unrelated words work well.
-2. For Indian shares and indices, set `JARVIS_UPSTOX_PRIVATE_USE_ACK=true` in `.env` and restart. It confirms that you
-   hold an Upstox account and use its prices only for yourself. No Upstox login is needed for price history.
+2. For Indian shares and indices, answer yes at the first start, or set `JARVIS_UPSTOX_PRIVATE_USE_ACK=true` in `.env`
+   and restart. It confirms that you hold an Upstox account and use its prices only for yourself. No Upstox login is
+   needed for price history.
 3. For other markets, add a free Twelve Data or Alpha Vantage key ([MARKETS.md](MARKETS.md)), or import your own
    price file on the System page.
 4. Open an instrument, then try the assistant, the strategy lab, and a paper order.
@@ -57,7 +64,8 @@ is needed, because the picture library has no build for older ones.
 To try the screens without any price source, set `JARVIS_SIMULATION_ENABLED=true`. Everything is then labelled
 simulated, and no result says anything about a real market.
 
-Your data lives in the `data` folder: the database, the keys, and encrypted uploads. Back it up with
+Your data is the database, the keys, and encrypted uploads. The start file keeps it in `.jarvis-trader/data` in your
+user folder; an installation by hand uses the `data` folder it was started in. Back it up with
 `python -m scripts.backup create` ([OPERATIONS.md](OPERATIONS.md)).
 
 ## Open it on your phone

@@ -26,6 +26,11 @@ API keys (`jrv_…`) are stored only as SHA-256 hashes, shown once, can expire, 
 hold `read`, `analyze`, and `demo`, never more than its owner has, and never `manage` or `admin`. Every route that is
 not public declares one permission, and a test fails if a new route does not.
 
+The connection for the Claude app and other AI apps works through such a key and has no tool that places, changes, or
+closes an order; a test records every route its tools call. Its file holds no key: the Claude app asks for the key and
+keeps it. The file is given only to someone signed in at the computer itself, and the key is sent without encryption
+only inside that computer.
+
 ## Requests and uploads
 
 - Per-caller rate limit (120 a minute by default) and body size limits.

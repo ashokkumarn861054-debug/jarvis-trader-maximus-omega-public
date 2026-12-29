@@ -21,12 +21,17 @@ OLDEST = (3, 11)
 UPSTOX = "JARVIS_UPSTOX_PRIVATE_USE_ACK"
 
 
-def environment_folder(home: Path, *, windows: bool) -> Path:
-    """Windows refuses paths over 260 characters, which a long download folder plus an installed package exceeds.
+def own_folder(home: Path) -> Path:
+    """Settings and data live here and not in the downloaded folder, so that a newer download finds them.
 
     The folder is not in AppData, because the Python from the Microsoft Store puts what it writes there elsewhere.
     """
-    return home / ".jarvis-trader" / "venv" if windows else ROOT / ".venv"
+    return home / ".jarvis-trader"
+
+
+def environment_folder(home: Path, *, windows: bool) -> Path:
+    """Windows refuses paths over 260 characters, which a long download folder plus an installed package exceeds."""
+    return own_folder(home) / "venv" if windows else ROOT / ".venv"
 
 
 def interpreter(folder: Path, *, windows: bool) -> Path:
@@ -58,10 +63,11 @@ def install(folder: Path, *, windows: bool) -> bool:
 
 
 def first_settings(target: Path, ask: Callable[[str], str] | None) -> None:
-    """Make ``.env`` on the first run. An existing one is never changed."""
+    """Make the settings file on the first run, with the data next to it. An existing one is never changed."""
     if target.exists():
         return
     text = (ROOT / ".env.example").read_text(encoding="utf-8")
+    text = text.replace("JARVIS_DATA_DIR=./data", f'JARVIS_DATA_DIR="{(target.parent / "data").as_posix()}"')
     if ask is not None:
         print(
             "\nPrices of Indian shares come from Upstox. Upstox allows this only for your own private use,\n"
@@ -75,6 +81,9 @@ def first_settings(target: Path, ask: Callable[[str], str] | None) -> None:
         if reply.strip().lower() in ("y", "yes"):
             text = text.replace(f"{UPSTOX}=false", f"{UPSTOX}=true")
         print(f"You can change this later in {target}\n", flush=True)
+    target.parent.mkdir(mode=0o700, exist_ok=True)
+    # It may hold keys later, so only the person may read it.
+    target.touch(mode=0o600)
     target.write_text(text, encoding="utf-8")
 
 
@@ -93,7 +102,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.install_only:
             print(f"Installed in {folder}")
             return 0
-        first_settings(ROOT / ".env", input if sys.stdin.isatty() else None)
+        if not (ROOT / ".env").is_file():  # Somebody who made that file decides where things are.
+            first_settings(own_folder(Path.home()) / ".env", input if sys.stdin.isatty() else None)
         return _run(str(interpreter(folder, windows=windows)), "-m", "apps.api", "--open")
     except KeyboardInterrupt:
         # Ctrl+C is how a person stops it.

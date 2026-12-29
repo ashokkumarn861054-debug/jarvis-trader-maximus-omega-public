@@ -17,7 +17,7 @@ from typing import Literal
 import uvicorn
 
 from apps.api.main import create_app
-from core.configuration.envfile import environment
+from core.configuration.envfile import environment, settings_file
 from core.configuration.settings import Settings
 from core.exceptions import ConfigurationError
 
@@ -72,7 +72,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if there == "another program":
         print(
             f"JARVIS TRADER cannot start: another program uses port {settings.port}. Close it, or put another number "
-            "in the file .env, for example JARVIS_PORT=8010.",
+            f"in the file {settings_file() or '.env'}, for example JARVIS_PORT=8010.",
             file=sys.stderr,
         )
         return 2

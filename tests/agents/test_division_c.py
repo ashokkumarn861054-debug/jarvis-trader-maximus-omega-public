@@ -10,6 +10,7 @@ import pytest
 
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import InsufficientDataError
+from services.quantitative import montecarlo
 from tests.support.agents import NOW, FakeData, path, prices, ramp, run, walk
 
 
@@ -147,6 +148,19 @@ def test_monte_carlo_keeps_the_fat_tail_that_a_bell_curve_loses() -> None:
     moves = np.where(rng.random(1000) < 0.02, -0.08, rng.normal(0, 0.005, 1000))
     out = run("monte_carlo", FakeData(path("RELIANCE.NS", moves)), bars=1000, bars_ahead=5)
     assert out.data["difference"] < -0.01
+
+
+def test_monte_carlo_follows_todays_swings_and_shows_its_record(monkeypatch: pytest.MonkeyPatch) -> None:
+    moves = np.concatenate([noise(53, 900, 0.005), noise(54, 100, 0.03)])
+    data = FakeData(path("RELIANCE.NS", moves))
+    out = run("monte_carlo", data, bars=1000, bars_ahead=5)
+    assert out.data["today"]["percentiles"]["5"] < 1.5 * out.data["replayed"]["percentiles"]["5"] < 0
+    assert f"{abs(out.data['today']['percentiles']['5']):.1%}" in out.summary
+    assert out.data["track_record"]["periods"] > 50
+    record = {"promised": 0.9, "periods": 100, "held": 70, "share": 0.7, "verdict": "too_narrow"}
+    monkeypatch.setattr(montecarlo, "range_record", lambda *_: record)
+    warned = run("monte_carlo", data, bars=1000, bars_ahead=5)
+    assert "only 70%" in warned.summary and "too narrow" in warned.warnings[0]
 
 
 def test_what_if_scenario_scales_with_beta() -> None:
