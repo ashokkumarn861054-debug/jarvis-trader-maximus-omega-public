@@ -67,12 +67,12 @@ def first_settings(target: Path, ask: Callable[[str], str] | None) -> None:
             "\nPrices of Indian shares come from Upstox. Upstox allows this only for your own private use,\n"
             "and asks that you have an Upstox account. Crypto and currency prices need nothing."
         )
-        if ask(
-            "Do you have an Upstox account, and will you use the prices only for yourself? (y/n) "
-        ).strip().lower() in (
-            "y",
-            "yes",
-        ):
+        try:
+            reply = ask("Do you have an Upstox account, and will you use the prices only for yourself? (y/n) ")
+        except EOFError:
+            # Nobody is there. Windows says otherwise when the input is its empty device.
+            reply = ""
+        if reply.strip().lower() in ("y", "yes"):
             text = text.replace(f"{UPSTOX}=false", f"{UPSTOX}=true")
         print(f"You can change this later in {target}\n", flush=True)
     target.write_text(text, encoding="utf-8")
@@ -87,15 +87,16 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     windows = os.name == "nt"
     folder = environment_folder(Path.home(), windows=windows)
-    if not install(folder, windows=windows):
-        return 1
-    if args.install_only:
-        print(f"Installed in {folder}")
-        return 0
-    first_settings(ROOT / ".env", input if sys.stdin.isatty() else None)
     try:
+        if not install(folder, windows=windows):
+            return 1
+        if args.install_only:
+            print(f"Installed in {folder}")
+            return 0
+        first_settings(ROOT / ".env", input if sys.stdin.isatty() else None)
         return _run(str(interpreter(folder, windows=windows)), "-m", "apps.api", "--open")
     except KeyboardInterrupt:
+        # Ctrl+C is how a person stops it.
         return 0
 
 

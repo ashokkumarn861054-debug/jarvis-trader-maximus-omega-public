@@ -48,6 +48,13 @@ def test_nobody_to_ask_means_no_and_an_existing_file_is_kept(tmp_path: Path) -> 
     target = tmp_path / ".env"
     start.first_settings(target, None)
     assert f"{start.UPSTOX}=false\n" in target.read_text(encoding="utf-8")
+    target.unlink()
+
+    def nobody(_: str) -> str:
+        raise EOFError
+
+    start.first_settings(target, nobody)
+    assert f"{start.UPSTOX}=false\n" in target.read_text(encoding="utf-8")
     target.write_text("JARVIS_PORT=9000\n", encoding="utf-8")
     start.first_settings(target, lambda _: "y")
     assert target.read_text(encoding="utf-8") == "JARVIS_PORT=9000\n"
