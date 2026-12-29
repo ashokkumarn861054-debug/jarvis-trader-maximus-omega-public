@@ -19,7 +19,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 
 - **Critical unresolved defects:** None known.
 - **Current priority:** Review of the pull request.
-- **Last successful verification:** 29 December 2026: 1,791 tests pass with PostgreSQL and a browser, and lint, type, and security checks have no findings. GitHub repeats them, with the container build, on every push, and installs and tests the application on Windows; pull request 1 shows its results for the newest commit.
+- **Last successful verification:** 29 December 2026: 1,811 tests pass with PostgreSQL and a browser, and lint, type, and security checks have no findings. GitHub repeats them, with the container build, on every push, and installs and tests the application on Windows; pull request 1 shows its results for the newest commit.
 - **Next task:** Turn on the sources you want and run the connection tests (see the blocked entries).
 
 ## Waiting on something outside the repository

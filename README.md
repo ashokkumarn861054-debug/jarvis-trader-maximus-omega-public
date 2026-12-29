@@ -31,7 +31,8 @@ RELIANCE and previews a paper order from the command line.
   rates), Twelve Data, Alpha Vantage, or your own CSV and NSE/BSE daily files. A missing price is reported as
   missing, never filled in.
 - **Analysis**: 130 agents in ten areas, from trend and volatility to portfolio risk, each saying what data it lacks.
-  An assistant picks the agents, combines their views, and shows disagreement.
+  An assistant picks the agents, combines their views, and shows disagreement. Asked how far a price could move, it
+  gives a range and says how often such a range held.
 - **Strategy lab**: 14 built-in strategies and your own rules, tested on data kept unseen, with costs. A price range
   follows how nervous the market is now and shows how often such a range held before.
 - **Paper trading** in rupees or dollars with a ledger, charges, stops, a journal, and an emergency stop.

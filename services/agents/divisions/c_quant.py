@@ -548,33 +548,40 @@ def factor_modeling(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     )  # fmt: skip
 
 
+class RangeParams(AgentParams):
+    bars_ahead: int = Field(default=5, ge=1, le=260, description="How many bars ahead")
+
+
 @C.agent(
     "monte_carlo",
     "Monte Carlo simulation",
     purpose="Shows the spread of possible prices, the worst dips on the way, and how often such a range held before.",
     method="4,000 paths of past moves sized for today's swings (filtered historical simulation), compared with moves "
     "replayed as they were and with a bell curve; all without drift",
-    params=HorizonParams,
+    params=RangeParams,
     minimum_bars=150,
     evidence=EvidenceLabel.MODEL_OUTPUT,
     outputs={
+        "last_price": "The last close, which the ranges start from",
+        "range_90": "Prices between which 9 of 10 cases end",
+        "track_record": "How many earlier periods stayed inside such a range",
         "today": "Percentiles, chance of loss, and dips for a market that swings as it does now",
         "replayed": "The same from past returns as they were",
         "bell_curve": "The same from a normal distribution",
         "difference": "How much worse the replayed bad case is than the bell curve's",
-        "track_record": "How many earlier periods stayed inside the range for 9 of 10 cases",
     },
     limits=("Assumes that the future is made of moves like the past ones. New kinds of shocks are not in it.",),
 )
-def monte_carlo(ctx: AgentContext, params: HorizonParams) -> AgentOutput:
-    r = log_returns(ctx.bars())
-    views = {}
+def monte_carlo(ctx: AgentContext, params: RangeParams) -> AgentOutput:
+    s = ctx.bars(2_000)
+    moves, now = log_returns(s), float(s.closes[-1])
+    r, views = moves[-1_000:], {}
     for name, method in (("today", "filtered_bootstrap"), ("replayed", "block_bootstrap"), ("bell_curve", "normal")):
         view = montecarlo.simulate_summary(r, params.bars_ahead, paths=4_000, method=method).as_dict()
         view.pop("fan", None)
         views[name] = view
         ctx.check()
-    record = montecarlo.range_record(r, params.bars_ahead)
+    record = montecarlo.range_record(moves, params.bars_ahead)
     today = views["today"]
     past = {
         "held": " On its own past this range held as often as it should.",
@@ -586,9 +593,11 @@ def monte_carlo(ctx: AgentContext, params: HorizonParams) -> AgentOutput:
         f"{params.bars_ahead} bars; dips on the way exceed {percent(today['worst_drawdown_95'])} in one of twenty."
         + past,
         {
+            "last_price": now,
+            "range_90": [now * (1 + today["percentiles"][k]) for k in ("5", "95")],
+            "track_record": record,
             **views,
             "difference": views["replayed"]["percentiles"]["5"] - views["bell_curve"]["percentiles"]["5"],
-            "track_record": record,
         },
         warnings=["The range was too narrow in the past, so expect larger moves than it shows."]
         if record["verdict"] == "too_narrow"

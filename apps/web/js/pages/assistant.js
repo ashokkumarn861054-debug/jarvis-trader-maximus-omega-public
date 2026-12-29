@@ -5,7 +5,7 @@ import { amount, button, card, check, chip, evidence, facts, field, h, input, lo
 import { ticket } from "../ticket.js";
 
 const FRAMES = [["D1", "Daily"], ["W1", "Weekly"], ["H4", "4 hours"], ["H1", "1 hour"], ["M15", "15 minutes"], ["M5", "5 minutes"]];
-const EXAMPLES = ["Should I buy Reliance?", "How risky is my portfolio?", "Review my recent trades", "Is the system healthy?"];
+const EXAMPLES = ["Should I buy Reliance?", "How far could Nifty move in a month?", "How risky is my portfolio?", "Review my recent trades", "Is the system healthy?"];
 const LEAN = { leans_up: "▲ Leans up", leans_down: "▼ Leans down", mixed: "Mixed", no_view: "No view" };
 const list = (items) => h("ul", { class: "plain" }, items.map((x) => h("li", null, x)));
 

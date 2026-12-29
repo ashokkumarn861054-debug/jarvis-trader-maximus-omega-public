@@ -22,10 +22,10 @@ from core.exceptions import InvalidRequestError, JarvisError, ProviderUnavailabl
 from core.money import plain
 from infrastructure.database.models import AnalysisRecord
 from services.agents.framework import AGENTS, AgentRequest, AgentResult, AgentStatus
-from services.agents.planner import TASKS, agents_for, classify, side_in, task
+from services.agents.planner import TASKS, agents_for, classify, horizon, side_in, task
 from services.agents.platform import Caller, PlatformData
 from services.agents.runner import AgentRunner
-from services.agents.tools import counted
+from services.agents.tools import counted, number
 from services.ai_gateway.contracts import AIRequest, AITask
 from services.ai_gateway.gateway import AIGateway
 from services.ai_gateway.verification import problems_in
@@ -108,6 +108,12 @@ class Supervisor:
         request = AgentRequest(
             data.caller.user_id, chosen, timeframe, 600, data.simulated, {"task_planning": {"question": question}}
         )
+        if kind.id == "price_range" and chosen is not None:
+            frame, ahead = horizon(question, get_instrument(chosen), timeframe)
+            answer.update(timeframe=frame.value, bars_ahead=ahead)
+            plan.agents = list(dict.fromkeys(["monte_carlo", *plan.agents]))[:MAX_AGENTS]
+            ahead_for = {"monte_carlo": {"bars_ahead": ahead}, "time_series": {"bars_ahead": min(60, ahead)}}
+            request = replace(request, timeframe=frame, params={**request.params, **ahead_for})
         if kind.id == "execution" and chosen is not None:
             order, sizing = self._order(question, chosen, request, data, session_id)
             answer["order"] = order
@@ -149,6 +155,10 @@ class Supervisor:
             proposal=proposal,
         )
         rules_text = _rules_answer(kind.id, chosen, results, view, proof, proposal, real)
+        if "bars_ahead" in answer and chosen is not None:
+            rules_text = (
+                _range_sentence(chosen, Timeframe(answer["timeframe"]), answer["bars_ahead"], results) + rules_text
+            )
         if "order" in answer and any(r.status is AgentStatus.OK for r in results):
             rules_text = f"{_order_sentence(answer['order'])}\n{rules_text}"
         if answer["also_named"]:
@@ -365,6 +375,28 @@ def _order_sentence(order: dict[str, Any]) -> str:
     return f"Plan to {side} {size}{why}."
 
 
+def _range_sentence(symbol: str, frame: Timeframe, ahead: int, results: list[AgentResult]) -> str:
+    """The range that answers "how far could it move?", and how often such a range held before."""
+    found = next((r for r in results if r.agent_id == "monte_carlo" and r.status is AgentStatus.OK), None)
+    if found is None:
+        return ""
+    item = get_instrument(symbol)
+    unit = {Timeframe.D1: "day", Timeframe.H1: "hour", Timeframe.W1: "week"}.get(frame, f"{frame.value} bar")
+    if unit in ("day", "hour") and item.calendar.kind != "continuous":
+        unit = f"trading {unit}"
+    low, high = (number(v, item.precision) for v in found.data["range_90"])
+    record = found.data["track_record"]
+    share = f"{record['held']} of {counted(record['periods'], 'earlier period')}"
+    past = {
+        "too_few": "There is too little history to check such a range.",
+        "too_narrow": f"In the past such a range held in only {share}, so larger moves are likely.",
+    }.get(record["verdict"], f"Such a range held in {share}.")
+    return (
+        f"{symbol} closed at {number(found.data['last_price'], item.precision)}. In 9 of 10 cases it should be between "
+        f"{low} and {high} in {counted(ahead, unit)}, going by past moves sized for how much it swings now. {past}\n"
+    )
+
+
 def _weigh(results: list[AgentResult]) -> dict[str, Any]:
     """Weighs the opinions by their confidence. Agreement matters as much as strength."""
     views = [
@@ -486,6 +518,9 @@ def _rules_answer(
         regime = next((r for r in done if r.agent_id == "regime_detection"), None)
         if regime is not None and regime not in ranked[:4]:
             lines.append(f"- {regime.title}: {regime.summary}")
+    elif kind == "price_range":
+        lines.append(f"It does not say which way.{_proof_sentence(proof)}")
+        lines += [f"- {r.title}: {r.summary}" for r in done[:6]]
     else:
         idle = Counter(r.summary for r in results if r.status is AgentStatus.NOT_APPLICABLE).most_common(1)
         if kind == "portfolio_risk" and idle and idle[0][1] >= 3:

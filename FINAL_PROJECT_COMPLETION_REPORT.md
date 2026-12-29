@@ -7,7 +7,7 @@ items in section 12 and the unchecked points in section 13 remain.
 
 The application was rebuilt inside the existing repository. It now shows only real or imported prices and says when it
 has none, runs 130 analysis agents with a supervisor, back-tests strategies with costs, and keeps a paper account that
-no agent or request can push past the risk limits. It cannot send a real-money order. All 1,791 tests pass, with
+no agent or request can push past the risk limits. It cannot send a real-money order. All 1,811 tests pass, with
 PostgreSQL and a real browser among them. Crypto, currency, and Indian share prices were then tried for real, with
 paper orders on them. It installs with one double-click on Windows, and the Claude app can use it through a connection
 that cannot order. What needs your key, your account, or your devices has not been proven. Nobody other than the
@@ -103,7 +103,7 @@ is not used; no outside security review or penetration test.
 | `PYTHONPATH=. python scripts/security_scan.py` | Passed: no tracked secrets, live trading off |
 | `pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940` | No known vulnerabilities |
 | `python -m scripts.migrate`, `alembic downgrade base`, `alembic upgrade head` | Passed |
-| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,791 passed, 0 skipped; 95.6% line coverage (789 of 17,757 statements missed) |
+| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,811 passed, 0 skipped; 95.7% line coverage (772 of 17,807 statements missed) |
 | `PYTHONPATH=. python scripts/live_smoke_test.py` | Passed |
 | `docker build -f infrastructure/docker/Dockerfile .` | Built |
 | On Windows Server 2025 with Python 3.15 (GitHub): `start.bat` twice, the smoke test, `pytest` without PostgreSQL and the browser | Passed |

@@ -10,12 +10,21 @@ from typing import Any
 
 import pytest
 
-from core.contracts.vocabulary import DataClass
+from core.contracts.vocabulary import DataClass, Timeframe
 from core.exceptions import InvalidRequestError, ProviderUnavailableError
 from services.agents.framework import AGENTS, AgentResult, AgentStatus
-from services.agents.planner import classify
+from services.agents.planner import classify, horizon
 from services.agents.platform import Caller
-from services.agents.supervisor import Commentary, Plan, Supervisor, _contradictions, _proof, _proof_sentence, _weigh
+from services.agents.supervisor import (
+    Commentary,
+    Plan,
+    Supervisor,
+    _contradictions,
+    _proof,
+    _proof_sentence,
+    _range_sentence,
+    _weigh,
+)
 from services.markets.instruments import get_instrument
 from tests.support.server import SHARE, Server, running_server
 
@@ -156,6 +165,76 @@ def test_what_is_held_can_be_closed_but_never_sold_short(server: Server) -> None
 )
 def test_a_question_about_size_gets_a_plan_for_an_order(question: str, kind: str) -> None:
     assert classify(question) == kind
+
+
+@pytest.mark.parametrize(
+    ("question", "shares", "coins"),
+    [
+        ("How far could Reliance move in the next month?", 21, 30),
+        ("What is the possible price range of bitcoin for the next two weeks?", 10, 14),
+        ("How much can TCS fall in the next 10 days?", 10, 10),
+        ("Where will Reliance be next week?", 5, 7),
+        ("What will the price of bitcoin be tomorrow?", 1, 1),
+        ("Predict the price of Reliance", 21, 21),
+        ("30-day price range for TCS", 30, 30),
+        ("daily range of Nifty", 1, 1),
+        ("How high could gold go in five years?", 260, 260),
+    ],
+)
+def test_a_question_about_how_far_a_price_could_move_gets_a_range(question: str, shares: int, coins: int) -> None:
+    assert classify(question) == "price_range"
+    assert horizon(question, get_instrument(SHARE), Timeframe.D1) == (Timeframe.D1, shares)
+    assert horizon(question, get_instrument("BTCUSD"), Timeframe.D1) == (Timeframe.D1, coins)
+
+
+def test_the_time_in_a_question_decides_the_bars() -> None:
+    item = get_instrument("BTCUSD")
+    assert horizon("How much could bitcoin swing in 5 hours?", item, Timeframe.D1) == (Timeframe.H1, 5)
+    assert horizon("How much could bitcoin swing?", item, Timeframe.M15) == (Timeframe.M15, 21)
+    assert horizon("How far could it fall, after the last 90 days?", item, Timeframe.D1) == (Timeframe.D1, 21)
+
+
+@pytest.mark.parametrize(
+    ("question", "kind"),
+    [
+        ("How much could my portfolio fall next week?", "portfolio_risk"),
+        ("How much did Reliance fall today?", "market_analysis"),
+        ("How high is the volatility of TCS?", "market_analysis"),
+        ("What happened to Reliance last week?", "market_analysis"),
+        ("What could be the reason that TCS fell in the last 10 days?", "market_analysis"),
+        ("What could be wrong with the server?", "system_check"),
+        ("Forecast of the trend", "market_analysis"),
+        ("Which strategy works on Nifty?", "strategy_research"),
+    ],
+)
+def test_other_questions_are_not_taken_for_one_about_a_range(question: str, kind: str) -> None:
+    assert classify(question) == kind
+
+
+def test_the_answer_is_a_range_with_its_record(server: Server) -> None:
+    answer = ask(server, f"How far could {SHARE} move in the next 10 days?")
+    assert (answer["task"], answer["bars_ahead"], answer["timeframe"]) == ("price_range", 10, "D1")
+    found = next(a for a in answer["agents"] if a["agent_id"] == "monte_carlo")["data"]
+    low, high = found["range_90"]
+    assert low < found["last_price"] < high
+    first, second = answer["answer"].splitlines()[:2]
+    assert first.startswith(f"{SHARE} closed at {found['last_price']:,.2f}. In 9 of 10 cases it should be between")
+    assert f"{low:,.2f} and {high:,.2f} in 10 trading days" in first
+    assert first.endswith("There is too little history to check such a range."), "the test has only 400 bars"
+    assert second.startswith("It does not say which way.") and "the next move" in second
+    assert answer["proposal"] is None and answer["orders_after"] == []
+
+    record = {"held": 60, "periods": 80, "verdict": "too_narrow"}
+    results = [replace(result("monte_carlo", None, 0.0), data={**found, "track_record": record})]
+    assert "held in only 60 of 80 earlier periods, so larger moves" in _range_sentence(SHARE, Timeframe.H1, 1, results)
+    assert "in 1 trading hour," in _range_sentence(SHARE, Timeframe.H1, 1, results)
+    assert _range_sentence(SHARE, Timeframe.D1, 1, []) == ""
+
+
+def test_a_model_that_plans_a_range_cannot_leave_the_range_out(server: Server) -> None:
+    plan = Plan(task="price_range", instrument=SHARE, agents=["trend", "volatility", "momentum"])
+    answer = ask(server, f"How far could {SHARE} move?", Model(plan, ProviderUnavailableError("no text")))
+    assert "In 9 of 10 cases" in answer["answer"].splitlines()[0]
 
 
 def test_a_quantity_carries_its_unit() -> None:

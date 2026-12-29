@@ -29,6 +29,7 @@ coverage and verification in the entries below should not be relied on. They are
 - Price ranges follow how much the price swings now, and each shows how often such a range held on that price's own
   past. On ten markets, the range for 9 of 10 cases held about 80% of the time in nervous periods before, and 91 to 93%
   now. The page warns when a range has been too narrow.
+- The assistant answers "How far could Reliance move in a month?" with such a range, for the time in the question.
 - Settings and data of the start file are kept in `.jarvis-trader` in the user's folder, so a newer download finds them.
 - GitHub also installs, starts, and tests the application on Windows, with the newest Python.
 

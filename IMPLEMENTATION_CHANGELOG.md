@@ -61,6 +61,7 @@ Commits of the rebuild on the branch `claude/project-thread-dtl88x`, oldest firs
 | `9202b6f` | 2026-12-29 06:01 | Add a one-click start file and an MCP connection for AI apps; check Windows and macOS on GitHub |
 | `0f89d5c` | 2026-12-29 06:23 | Add a connection file for the Claude app, and fix what Windows and a busy computer showed |
 | `b51d905` | 2026-12-29 06:25 | Start on Windows also when nobody can answer the question about Upstox |
+| `434961a` | 2026-12-29 06:46 | Make price ranges follow today's swings and show their record; keep data outside the download |
 
 ## Faults found on real prices
 
@@ -102,3 +103,9 @@ On 29 December 2026 GitHub ran the application on Windows for the first time, an
 - Starting the application a second time ended in an error. It now opens the page that is already running.
 - The first start stopped when nobody could answer its question.
 - A newer download would have begun with an empty account, because data was kept in the downloaded folder.
+
+Two weaknesses showed when the price ranges were measured on real history:
+
+- The range for 9 of 10 cases held only about 80% of the time in nervous markets, because it replayed past moves as they
+  were. It now sizes them for today's swings ([figures](docs/READINESS.md#tried-on-real-prices)).
+- The assistant answered "How far could Reliance move in a month?" with the trend. It now gives a range and its record.

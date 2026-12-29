@@ -2119,18 +2119,20 @@
     "bars_ahead": {
      "default": 5,
      "description": "How many bars ahead",
-     "maximum": 60,
+     "maximum": 260,
      "minimum": 1,
      "title": "Bars Ahead",
      "type": "integer"
     }
    },
    "outputs": {
+    "last_price": "The last close, which the ranges start from",
+    "range_90": "Prices between which 9 of 10 cases end",
+    "track_record": "How many earlier periods stayed inside such a range",
     "today": "Percentiles, chance of loss, and dips for a market that swings as it does now",
     "replayed": "The same from past returns as they were",
     "bell_curve": "The same from a normal distribution",
-    "difference": "How much worse the replayed bad case is than the bell curve's",
-    "track_record": "How many earlier periods stayed inside the range for 9 of 10 cases"
+    "difference": "How much worse the replayed bad case is than the bell curve's"
    },
    "limitations": [
     "Assumes that the future is made of moves like the past ones. New kinds of shocks are not in it."

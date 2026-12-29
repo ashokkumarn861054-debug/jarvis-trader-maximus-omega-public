@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from services.markets.instruments import MarketCategory, get_instrument
+from core.contracts.vocabulary import Timeframe
+from services.markets.instruments import Instrument, MarketCategory, get_instrument
 
 
 @dataclass(frozen=True)
@@ -16,7 +17,30 @@ class TaskKind:
     agents: tuple[str, ...]
     #: Words that point to this kind of task. Checked in the order of the tasks below.
     words: tuple[str, ...]
+    #: A form of words that points to it, for questions that no single word gives away.
+    form: re.Pattern[str] | None = None
 
+
+#: A length of time: "10 days", "a week", "next month", "30-day". What lies in the past is not one.
+_COUNTS = {"a": 1, "an": 1, "one": 1, "two": 2, "couple of": 2, "three": 3, "few": 3, "four": 4, "five": 5, "six": 6,
+           "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12}  # fmt: skip
+_UNIT = r"(hour|day|session|week|month|quarter|year)"
+_SPAN = re.compile(
+    rf"\b(?:(\d{{1,4}}|{'|'.join(_COUNTS)})[\s-]+)?(?:trading )?{_UNIT}s?\b"
+    r"|\b(hour|dai|week|month|quarter|year)ly\b|\b(today|tonight|tomorrow)\b"
+)
+_PAST = re.compile(rf"\b(?:last|past|previous)(?: (?:\d+|{'|'.join(_COUNTS)}))? (?:trading )?{_UNIT}s?\b")
+_MOVE = r"(?:move|fall|drop|rise|climb|swing|crash|go|gain|jump|sink|lose|increase|decrease|change)"
+_COULD = r"(?:can|could|may|might|will|would|should)"
+#: "How far could Reliance move in a month?", "expected range of Nifty", "Where will Bitcoin be next week?"
+_HOW_FAR = re.compile(
+    rf"\bhow (?:far|much|low|high|deep)\b(?!.*\b(?:i|we|my|our)\b).*\b{_COULD}\b.*\b{_MOVE}\b"
+    r"|\b(?:price|trading|expected|likely|possible|probable|normal|daily|weekly|monthly|yearly) "
+    r"(?:price )?(?:range|move|band)s?\b"
+    r"|\brange of (?:possible )?prices\b|\bprice (?:target|prediction|forecast)s?\b|\btarget price\b"
+    rf"|\b(?:where|what)\b.*\b{_COULD}\b.*\b(?:be|trade|cost|reach)\b.*(?:{_SPAN.pattern})"
+    rf"|\b(?:predict|forecast)\b.*(?:\bprices?\b|{_SPAN.pattern})"
+)
 
 _ANALYSIS = (
     "trend", "market_structure", "support_resistance", "momentum", "volatility", "volume", "multi_timeframe",
@@ -119,6 +143,23 @@ TASKS: tuple[TaskKind, ...] = (
             "how much can i lose",
             "am i safe",
         ),
+    ),  # fmt: skip
+    TaskKind(
+        "price_range",
+        "Show how far a price could move",
+        True,
+        (
+            "monte_carlo",
+            "volatility",
+            "tail_risk",
+            "support_resistance",
+            "time_series",
+            "statistical_analysis",
+            "technical_signal_validation",
+            "news_and_events",
+        ),
+        (),
+        _HOW_FAR,
     ),  # fmt: skip
     TaskKind(
         "execution",
@@ -237,14 +278,34 @@ _HOW_MUCH = re.compile(
 
 
 def classify(question: str) -> str:
-    """The first kind of task whose words appear in the question, or else a look at the market."""
+    """The first kind of task whose words or form the question has, or else a look at the market."""
     text = f" {' '.join(question.lower().split())} "
     if _HOW_MUCH.search(text):
         return "execution"
     for item in TASKS:
         if any(re.search(rf"(?<![a-z]){re.escape(w.strip())}", text) for w in item.words):
             return item.id
+        if item.form is not None and item.form.search(_PAST.sub("", text)):
+            return item.id
     return "market_analysis"
+
+
+def horizon(question: str, item: Instrument, chosen: Timeframe) -> tuple[Timeframe, int]:
+    """The bars, and how many of them, that a question looks ahead. Without a time in it, 21 bars of the chosen length.
+
+    A week is 5 days on an exchange and 7 for a coin. The longest is 260 bars.
+    """
+    found = _SPAN.search(_PAST.sub("", " ".join(question.lower().split())))
+    if found is None:
+        return chosen, 21
+    count = _COUNTS.get(found[1] or "one") or int(found[1])
+    unit = "day" if found[4] else (found[2] or found[3]).replace("dai", "day").replace("session", "day")
+    if unit == "hour":
+        return Timeframe.H1, min(260, max(1, count))
+    year = item.calendar.periods_per_year(Timeframe.D1)
+    week = 7.0 if item.calendar.kind == "continuous" else 5.0
+    days = {"day": 1.0, "week": week, "month": year / 12, "quarter": year / 4, "year": year}[unit]
+    return Timeframe.D1, min(260, max(1, round(count * days)))
 
 
 def side_in(question: str) -> str:

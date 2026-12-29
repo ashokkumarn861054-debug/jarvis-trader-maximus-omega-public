@@ -233,6 +233,7 @@ button.primary:hover:not(:disabled), .button.primary:hover { filter: brightness(
 button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 button.danger:hover:not(:disabled) { filter: brightness(1.07); background: var(--bad); }
 button.quiet { background: transparent; border-color: transparent; color: var(--accent); }
+.list button.quiet { text-align: left; justify-content: flex-start; }
 button.small { min-height: 30px; padding: 3px 10px; font-size: 12.5px; }
 button:disabled { opacity: 0.55; cursor: default; }
 .check { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; }
