@@ -49,7 +49,7 @@ function answerView(answer, ctx) {
   const { view, data } = answer;
   const agents = answer.agents || [];
   return h("div", { class: "stack" },
-    h("div", { class: "row" }, h("strong", null, answer.task_title), answer.instrument ? chip(answer.instrument, "plain") : null, view && view.label !== "no_view" ? chip(LEAN[view.label], "plain") : null, evidence("model")),
+    h("div", { class: "row" }, h("strong", null, answer.task_title), answer.instrument ? chip(answer.instrument, "plain") : null, view && view.label !== "no_view" ? chip(LEAN[view.label], "plain") : null, evidence(answer.answer_by === "rules" ? "calculated" : "model")),
     data?.real === false ? notice("warn", "Simulated prices", "This answer rests on made-up practice prices and says nothing about the market.") : null,
     data?.real === null ? h("p", { class: "small muted" }, "No price was used for this answer.") : null,
     prose(answer.answer),
@@ -136,7 +136,7 @@ export async function page(root, params, ctx) {
   put(root,
     pageHead("Assistant", "Ask about an instrument, your paper account, or the system. A supervisor picks specialist agents, weighs what they find, and says where they disagree. It never places an order."),
     h("div", { class: "grid" },
-      h("div", { class: "w8 stack" }, card("Ask", { kind: "model" }, can ? form : notice("", "Your role can read answers but not ask", "Ask an administrator for the trader role."), talk)),
+      h("div", { class: "w8 stack" }, card("Ask", {}, can ? form : notice("", "Your role can read answers but not ask", "Ask an administrator for the trader role."), talk)),
       h("div", { class: "w4 stack" }, card("Earlier questions", { kind: "account" }, history), card("Language model", {}, model))));
   await Promise.all([showHistory(), showModel()]);
 }

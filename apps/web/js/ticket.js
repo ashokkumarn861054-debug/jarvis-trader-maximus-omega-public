@@ -66,7 +66,7 @@ export function ticket(ctx, { symbol = "", onPlaced = () => {}, side = "BUY" } =
         ["Loss at the stop", decision.computed_risk_amount ? `${money(decision.computed_risk_amount, decision.account_currency)} (${pct(decision.computed_risk_pct * 100)} of the account)` : "Not limited: no stop"],
         ["Target for each unit at risk", view.reward_to_risk != null ? `${num(view.reward_to_risk, 2)} to 1` : "No target"],
         ["Charges", costs ? [money(costs.total, costs.currency), costs.assumed ? " (assumed rates)" : ""] : "–"],
-        ["Price used", view.quote ? [freshness(view.quote), ` ${view.quote.provider}`] : "–"],
+        ["Price used", view.quote ? [freshness(view.quote), ` ${words(view.quote.provider)}`] : "–"],
       ]),
       h("details", { class: "small" }, h("summary", null, `${decision.checks.length} risk checks`),
         h("ul", { class: "plain" }, decision.checks.map((c) => h("li", null, chip(c.passed ? "Passed" : "Failed", c.passed ? "good" : "bad"), ` ${words(c.control)}: ${c.detail}`)))),

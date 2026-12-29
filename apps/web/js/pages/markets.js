@@ -31,7 +31,7 @@ export async function page(root, _params, ctx) {
     { title: "Bid", right: true, cell: (q) => price(q.bid) },
     { title: "Ask", right: true, cell: (q) => [price(q.ask), q.spread_is_estimated ? h("span", { class: "sub" }, "Estimated spread") : null] },
     { title: "Currency", cell: (q) => q.currency || "–" },
-    { title: "Source", cell: (q) => (q.error ? h("span", { class: "muted small" }, q.detail) : [freshness(q), h("span", { class: "sub" }, `${q.provider}, ${ago(q.timestamp)}`)]) },
+    { title: "Source", cell: (q) => (q.error ? h("span", { class: "muted small" }, q.detail) : [freshness(q), h("span", { class: "sub" }, `${words(q.provider)}, ${ago(q.timestamp)}`)]) },
     { title: "", cell: (q) => button("Remove", () => saveList(ctx.prefs.watchlist.filter((s) => s !== q.instrument)), "small quiet") },
   ], rows, { empty: "Add instruments from the list below.", caption: "Watchlist prices" }), { keep: true });
 

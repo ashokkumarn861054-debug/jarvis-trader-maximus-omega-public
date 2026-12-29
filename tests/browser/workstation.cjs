@@ -65,7 +65,7 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
   }
 
   await step("cards say whether they hold market data, account figures, or model text", async () => {
-    for (const [hash, label] of [["#/dashboard", "Market data"], ["#/dashboard", "Your account"], ["#/assistant", "Model output"]]) {
+    for (const [hash, label] of [["#/dashboard", "Market data"], ["#/dashboard", "Your account"], ["#/trade", "Your account"]]) {
       await go(hash);
       check(await page.locator("section.card > header .chip", { hasText: label }).count() > 0, `${hash} has no "${label}" label`);
     }
@@ -191,6 +191,8 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
     await page.locator(".talk .said.jarvis h3, .talk .said.jarvis .notice").first().waitFor({ timeout: 60000 });
     const answer = await page.locator(".talk").innerText();
     check(answer.includes("RELIANCE.NS") && answer.includes("Nothing has been placed") || answer.includes("No order suggested"), answer.slice(0, 400));
+    check(await page.locator(".talk .chip", { hasText: "Calculated" }).count() > 0, "an answer written by rules is not labelled as calculated");
+    check(await page.locator(".talk .chip", { hasText: "Model output" }).count() === 0, "an answer written by rules is labelled as model output");
     check(await positions() === before, "asking a question changed the paper account");
   });
 
