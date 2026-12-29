@@ -26,7 +26,7 @@ Put lines of `NAME=value` in a file called `.env` in the folder you start from, 
 
 | Variable | Default | What it is |
 |---|---|---|
-| `JARVIS_HOST` | `127.0.0.1` | Address to listen on. `0.0.0.0` opens the server to the network; put HTTPS in front first. |
+| `JARVIS_HOST` | `127.0.0.1` | Address to listen on. `0.0.0.0` opens the server to the network. At home, see [INSTALLATION.md](INSTALLATION.md#open-it-on-your-phone); anywhere else, put HTTPS in front first. |
 | `JARVIS_PORT` | `8000` | Port. In the container image, `PORT` (set by some hosts) wins. |
 | `JARVIS_APP_NAME` | JARVIS TRADER — MAXIMUS OMEGA 4.4 | Name shown in the interface and the API documentation. |
 | `JARVIS_CORS_ORIGINS` | `http://localhost:3000,http://localhost:8000` | Other web addresses allowed to call the API from a browser. `*` is refused in staging and production. |

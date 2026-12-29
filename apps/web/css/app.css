@@ -315,5 +315,8 @@ dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .top { padding: 8px 12px; } main { padding: 14px 12px; }
   .top .mode { display: none; }
   .side a, button { min-height: 44px; } button.small { min-height: 38px; }
+  .table .minor { display: none; }
+  .table th, .table td { padding-left: 5px; padding-right: 5px; }
+  .table .chip { white-space: normal; }
 }
 @media print { .side, .top, #toasts { display: none; } .shell { display: block; } }

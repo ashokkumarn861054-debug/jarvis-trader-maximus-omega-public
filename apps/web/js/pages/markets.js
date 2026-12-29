@@ -28,9 +28,9 @@ export async function page(root, _params, ctx) {
   const quotes = () => load(watch, () => (ctx.prefs.watchlist.length ? api.get(`/markets/quotes${query({ symbols: ctx.prefs.watchlist.join(",") })}`) : []), (rows) => table([
     { title: "Instrument", cell: (q) => h("a", { href: `#/markets/${encodeURIComponent(q.instrument)}` }, q.instrument) },
     { title: "Last", right: true, cell: (q) => (q.error ? "No price" : price(q.last)) },
-    { title: "Bid", right: true, cell: (q) => price(q.bid) },
-    { title: "Ask", right: true, cell: (q) => [price(q.ask), q.spread_is_estimated ? h("span", { class: "sub" }, "Estimated spread") : null] },
-    { title: "Currency", cell: (q) => q.currency || "–" },
+    { title: "Bid", right: true, minor: true, cell: (q) => price(q.bid) },
+    { title: "Ask", right: true, minor: true, cell: (q) => [price(q.ask), q.spread_is_estimated ? h("span", { class: "sub" }, "Estimated spread") : null] },
+    { title: "Currency", minor: true, cell: (q) => q.currency || "–" },
     { title: "Source", cell: (q) => (q.error ? h("span", { class: "muted small" }, q.detail) : [freshness(q), h("span", { class: "sub" }, `${words(q.provider)}, ${ago(q.timestamp)}`)]) },
     { title: "", cell: (q) => button("Remove", () => saveList(ctx.prefs.watchlist.filter((s) => s !== q.instrument)), "small quiet") },
   ], rows, { empty: "Add instruments from the list below.", caption: "Watchlist prices" }), { keep: true });

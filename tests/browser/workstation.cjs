@@ -241,6 +241,9 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "trade", "risk", "
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       check(over <= 0, `${name} is ${over} pixels too wide`);
     }
+    await go("#/dashboard");
+    const hidden = await card("Watchlist").locator(".table").evaluate((t) => t.scrollWidth - t.clientWidth);
+    check(hidden <= 0, `${hidden} pixels of the watchlist, with the age of its prices, are cut off`);
     await page.getByRole("button", { name: "Menu" }).click();
     await page.locator(".side.open").waitFor();
     await page.waitForTimeout(250);

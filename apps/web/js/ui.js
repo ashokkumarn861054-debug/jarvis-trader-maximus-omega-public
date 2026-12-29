@@ -169,6 +169,9 @@ export function facts(rows) {
   return h("dl", { class: "facts" }, rows.filter(Boolean).map(([name, value]) => [h("dt", null, name), h("dd", null, value ?? NONE)]));
 }
 
+const columnClass = (c) => [c.right ? "right" : "", c.minor ? "minor" : ""].filter(Boolean).join(" ");
+
+/** A table. A column marked ``minor`` is left out on a phone, so that the ones that matter fit. */
 export function table(columns, rows, { empty = "Nothing here yet.", open, caption } = {}) {
   if (!rows?.length) return h("p", { class: "empty" }, empty);
   return h(
@@ -176,10 +179,10 @@ export function table(columns, rows, { empty = "Nothing here yet.", open, captio
     h(
       "table", null,
       caption ? h("caption", { class: "visually-hidden" }, caption) : null,
-      h("thead", null, h("tr", null, columns.map((c) => h("th", { scope: "col", class: c.right ? "right" : "" }, c.title)))),
+      h("thead", null, h("tr", null, columns.map((c) => h("th", { scope: "col", class: columnClass(c) }, c.title)))),
       h("tbody", null, rows.map((row) =>
         h("tr", open ? { class: "click", tabindex: "0", on: { click: (e) => { if (!e.target.closest("button, a, input")) open(row); }, keydown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) open(row); } } } : null,
-          columns.map((c) => h("td", { class: c.right ? "right" : "" }, c.cell(row)))))),
+          columns.map((c) => h("td", { class: columnClass(c) }, c.cell(row)))))),
     ),
   );
 }

@@ -99,8 +99,9 @@ is not used; no outside security review or penetration test.
 | `PYTHONPATH=. python scripts/live_smoke_test.py` | Passed |
 | `docker build -f infrastructure/docker/Dockerfile .` | Built |
 
-These are the results of the GitHub workflow on commit `8bff6f7`; later commits change documents only. Repeated runs
-turned up two rare failures, both fixed:
+These are the results of the GitHub workflow on commit `8bff6f7`. Later commits changed documents and the phone layout,
+and [pull request 1](https://github.com/ashokkumarn861054-debug/jarvis-trader-maximus-omega-public/pull/1) shows the
+results for the newest one. Repeated runs turned up two rare failures, both fixed:
 
 - A flaky test named made-up accounts from a randomised number, so two could clash by chance.
 - A real fault: when two copies of the application started at the same moment on a new SQLite database, one could stop
@@ -152,6 +153,6 @@ Three items are deferred with reasons: option and futures back-tests, a code san
    **Test all now**.
 3. Have someone else review [pull request 1](https://github.com/ashokkumarn861054-debug/jarvis-trader-maximus-omega-public/pull/1)
    before merging it into `main`.
-4. Open the page on your phone and try the main pages.
+4. Open the page on your phone ([steps](docs/INSTALLATION.md#open-it-on-your-phone)) and try the main pages.
 5. Decide on hosting, then follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and check `/api/v1/health` and
    `/api/v1/ready` on the server.

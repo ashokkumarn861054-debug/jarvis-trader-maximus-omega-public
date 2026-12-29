@@ -46,6 +46,22 @@ simulated, and no result says anything about a real market.
 Your data lives in the `data` folder: the database, the keys, and encrypted uploads. Back it up with
 `python -m scripts.backup create` ([OPERATIONS.md](OPERATIONS.md)).
 
+## Open it on your phone
+
+The phone must be on the same Wi-Fi as the computer.
+
+1. Register your account on the computer first: the first account is the administrator.
+2. Put `JARVIS_HOST=0.0.0.0` and `JARVIS_REGISTRATION_OPEN=false` in `.env` and restart. If the computer's firewall
+   asks, allow private networks only.
+3. Find the computer's address: `ipconfig` on Windows (the IPv4 address), `ipconfig getifaddr en0` on macOS, or
+   `hostname -I` on Linux.
+4. On the phone, open that address with `http://` in front and `:8000` behind, for example
+   `http://192.168.1.20:8000`.
+
+This connection is not encrypted. Use it only on a home network you trust, and remove the first line from `.env` when
+you no longer need it. Installing the page as an app needs HTTPS ([DEPLOYMENT.md](DEPLOYMENT.md)). These steps were
+tried over a network address in a browser set to a phone's screen, not on a real phone.
+
 ## If it does not start
 
 See [OPERATIONS.md](OPERATIONS.md#troubleshooting).
