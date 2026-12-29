@@ -14,6 +14,12 @@ coverage and verification in the entries below should not be relied on. They are
 - A new web application that works on phones, with a strict content security policy.
 - New database layout with a migration from the old one. Old paper orders are labelled simulated.
 
+### Fixed after trying it on real prices (2026-12-29)
+- Agents no longer take luck for a pattern, and the assistant says whether any test of prediction beat chance.
+- The assistant understands everyday names, plans orders for the side and quantity you ask about, and never suggests
+  selling more than you hold.
+- Coins have their full history, currency volatility is right, and cheap prices keep their decimals.
+
 ### Removed
 - The old made-up price feed, the old workstation page, and the earlier status reports.
 

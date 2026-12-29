@@ -87,8 +87,10 @@ What this application does not do, does only roughly, or has not been checked. R
 
 ## Speed
 
-- A full assistant answer, which runs about fifteen agents, takes around 3.3 seconds on 4 CPUs.
-- With 16 callers at once on simulated prices, the slowest 1% of requests take close to 2 seconds.
+- A full assistant answer, which runs about fifteen agents, takes around 3 seconds on 4 CPUs with simulated prices.
+- With real prices, the first question about an instrument takes 5 to 17 seconds, because its history is downloaded.
+  Later ones take 1 to 6 seconds.
+- With 16 callers at once on simulated prices, the slowest 1% of requests take more than 2 seconds.
 
 ## Not tried
 

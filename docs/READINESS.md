@@ -27,7 +27,7 @@ Linux, Python 3.11). No valuation of the software is given.
 
 | Check | Result |
 |---|---|
-| Tests, with PostgreSQL 16 and Chromium | 1,582 pass and none are skipped, in the GitHub workflow on commit `8bff6f7` |
+| Tests, with PostgreSQL 16 and Chromium | 1,738 pass and none are skipped, on 29 December 2026 |
 | Line coverage of the application code | 95% |
 | Formatting, lint, and type checks | No findings |
 | bandit and the repository's secret scan | No findings |
@@ -85,16 +85,19 @@ Medians on simulated prices, with no network in between (`python scripts/benchma
 | Task | Time |
 |---|---|
 | Price quote | 5 ms |
-| Technical analysis of 500 bars | 44 ms |
-| Order preview with risk checks | 21 ms |
-| Five agents | 120 ms |
-| A full assistant answer | 3.3 s |
-| Back-test of 1,500 bars | 0.44 s |
-| Price range from 10,000 paths | 72 ms |
-| Weights for four instruments | 75 ms |
+| Technical analysis of 500 bars | 38 ms |
+| Order preview with risk checks | 17 ms |
+| Five agents | 105 ms |
+| A full assistant answer | 2.8 s |
+| Back-test of 1,500 bars | 0.39 s |
+| Price range from 10,000 paths | 62 ms |
+| Weights for four instruments | 64 ms |
 
-Under load (`python scripts/stress_test.py`): 600 requests from 16 callers ran at 61 a second, with a median of
-71 ms, 95% within 1.1 s, 99% within 1.8 s, no server errors, and 378 MB peak memory.
+Under load (`python scripts/stress_test.py`): 600 requests from 16 callers ran at 73 a second, with a median of
+57 ms, 95% within 0.9 s, 99% within 2.3 s, no server errors, and 378 MB peak memory.
+
+On real prices the network counts too: the first question about an instrument takes 5 to 17 seconds, because its history
+is downloaded, and later ones take 1 to 6 seconds.
 
 Before and after: rewriting the trend filter, with the same results, took it from 5.3 ms to 0.29 ms for 600 bars.
 Comparing a second volatility model before forecasting made a five-agent run about 50 ms slower.
@@ -126,8 +129,8 @@ real devices.
 ## Deployment
 
 The container image builds in the GitHub workflow. The Compose setup with PostgreSQL started healthy on the build
-machine, from images built without Tesseract because its download was blocked there. Nothing has been deployed. A server needs HTTPS in front, the two secrets, and backups
-([DEPLOYMENT.md](DEPLOYMENT.md)).
+machine, from images built without Tesseract because its download was blocked there. Nothing has been deployed. A
+server needs HTTPS in front, the two secrets, and backups ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ## Gaps before wider use
 

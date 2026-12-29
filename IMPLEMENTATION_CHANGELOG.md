@@ -45,3 +45,35 @@ Commits of the rebuild on the branch `claude/project-thread-dtl88x`, oldest firs
 | `c4c31a4` | 2026-12-29 00:45 | Record the results from GitHub in the report and ledger |
 | `8bff6f7` | 2026-12-29 00:54 | Wait for other processes when switching a new SQLite database to write-ahead logging |
 | `ff7b986` | 2026-12-29 01:07 | Record the final results in the report and ledger |
+| `97d89cc` | 2026-12-29 01:18 | Fit the watchlists on a phone, and explain how to open the page from one |
+| `ec8c2ae` | 2026-12-29 02:29 | Show small quantities and cheap prices with every digit that counts |
+| `8bed22e` | 2026-12-29 02:29 | Correct the crypto and currency sources after trying them for real |
+| `ffa25af` | 2026-12-29 02:29 | Make the agents' answers right for coins and for currencies with one price a day |
+| `3f40821` | 2026-12-29 02:43 | Stop agents from taking luck for a pattern, and say what was ever proven |
+| `015c0f2` | 2026-12-29 05:08 | Let the assistant understand everyday names of instruments |
+| `d9fb986` | 2026-12-29 05:13 | Fetch enough history for every coin, and plan the order that a question names |
+| `f78565b` | 2026-12-29 05:23 | Suggest closing a position instead of selling more than is held |
+| `9e74568` | 2026-12-29 05:24 | Answer "how much can I buy" with a size |
+| `61eba11` | 2026-12-29 05:29 | Record what the tests on real prices showed |
+
+## Faults found on real prices
+
+On 29 December 2026 the application was used on real coin, currency, and Indian share prices. These faults showed. All
+are fixed, and each that concerns a calculation or an answer has a test.
+
+- Several agents took luck for a pattern. On prices made by pure chance, statistical arbitrage claimed one in 95 of 100
+  cases, hidden market states in 94, and regime detection in 68. They now do so in 0, 0, and 4
+  ([table](docs/READINESS.md#tried-on-real-prices)).
+- Daily currency rates came from a blend of several central banks, which made the volatility of EUR/USD look like 3.1%
+  a year instead of about 5.7%. The rates now come from the European Central Bank alone.
+- The assistant suggested selling 210 Reliance shares to someone who held 40. It now points to the open position, and
+  a new order leaves room for what is already held.
+- The assistant did not know "bitcoin" or "Reliance" by name, and answered one question about a coin with the risk of the
+  account.
+- Ether and Cardano had only 299 days of history, because Coinbase sends 300 bars at a time, so seven strategy agents
+  had nothing to work with. The pages are now joined, and the source with the most history is chosen.
+- Order plans were always for buying the smallest quantity. They now follow the side and quantity in the question, what
+  is held, or the risk limit.
+- Cheap coins lost decimals: small quantities and prices were cut to a few digits.
+- A market that never closes showed a next opening time, and one missing price source repeated its reason on every row.
+- When no price was available, the answer did not say so plainly or name what to set.

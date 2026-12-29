@@ -7,7 +7,7 @@ items in section 12 and the unchecked points in section 13 remain.
 
 The application was rebuilt inside the existing repository. It now shows only real or imported prices and says when it
 has none, runs 130 analysis agents with a supervisor, back-tests strategies with costs, and keeps a paper account that
-no agent or request can push past the risk limits. It cannot send a real-money order. All 1,582 tests pass, with
+no agent or request can push past the risk limits. It cannot send a real-money order. All 1,738 tests pass, with
 PostgreSQL and a real browser among them. Crypto, currency, and Indian share prices were then tried for real, with
 paper orders on them. What needs your key, your account, or your devices has not been proven. Nobody other than the
 builder has reviewed the work.
@@ -48,10 +48,11 @@ are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the reasons in
 | 130 | 130 | 130 |
 
 Ten divisions. Each agent has declared inputs, outputs, data needs, permissions, and limits, a test of its own
-behaviour, and passes a shared contract test. All 130 also ran on the real prices of two coins and a currency pair. Evidence: [agents_registry.json](agents_registry.json),
-[docs/AGENTS.md](docs/AGENTS.md), and `tests/agents`. "Verified" means that an agent does what it says, not
-that it predicts anything: for Reliance, TCS, and Bitcoin, none of the tests of prediction beat chance, and the
-assistant says so in its answers.
+behaviour, and passes a shared contract test. All 130 also ran on the real prices of two coins and a currency pair.
+Evidence: [agents_registry.json](agents_registry.json), [docs/AGENTS.md](docs/AGENTS.md), and `tests/agents`.
+
+"Verified" means that an agent does what it says, not that it predicts anything: for Reliance, TCS, and Bitcoin, none
+of the tests of prediction beat chance, and the assistant says so in its answers.
 
 ## 6. Market compatibility
 
@@ -98,13 +99,21 @@ is not used; no outside security review or penetration test.
 | `PYTHONPATH=. python scripts/security_scan.py` | Passed: no tracked secrets, live trading off |
 | `pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940` | No known vulnerabilities |
 | `python -m scripts.migrate`, `alembic downgrade base`, `alembic upgrade head` | Passed |
-| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,582 passed, 0 skipped; 95% line coverage (803 of 16,977 statements missed) |
+| `pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps` with `JARVIS_TEST_POSTGRES_URL` and `JARVIS_REQUIRE_BROWSER=1` | 1,738 passed, 0 skipped; 95% line coverage (790 of 17,410 statements missed) |
 | `PYTHONPATH=. python scripts/live_smoke_test.py` | Passed |
 | `docker build -f infrastructure/docker/Dockerfile .` | Built |
 
-These are the results of the GitHub workflow on commit `8bff6f7`. Later commits changed documents and the phone layout,
-and [pull request 1](https://github.com/ashokkumarn861054-debug/jarvis-trader-maximus-omega-public/pull/1) shows the
-results for the newest one. Repeated runs turned up two rare failures, both fixed:
+These are the results of a full run on 29 December 2026. GitHub's workflow repeats all of them on every push, and
+[pull request 1](https://github.com/ashokkumarn861054-debug/jarvis-trader-maximus-omega-public/pull/1) shows its
+results for the newest commit.
+
+The application was also used by hand on real prices: sources, agents, paper orders, alerts, risk figures, and
+back-tests ([results](docs/READINESS.md#tried-on-real-prices)). That found faults which made-up prices had hidden, all
+fixed and covered by tests. The largest were agents that took luck for a pattern, currency volatility at about half its
+true size, and an assistant that suggested selling more shares than were held
+([full list](IMPLEMENTATION_CHANGELOG.md#faults-found-on-real-prices)).
+
+Repeated runs turned up two rare failures, both fixed:
 
 - A flaky test named made-up accounts from a randomised number, so two could clash by chance.
 - A real fault: when two copies of the application started at the same moment on a new SQLite database, one could stop
@@ -116,10 +125,11 @@ fault remains.
 
 ## 10. Performance
 
-4 CPUs, Linux, Python 3.11, simulated prices, no network. A price quote takes 5 ms, an order preview 21 ms, five
-agents 120 ms, a full assistant answer 3.3 s, and a 1,500-bar back-test 0.44 s. Under 16 callers, 600 requests ran at
-61 a second with 99% within 1.8 s, no server errors, and 378 MB peak memory. Full table and the before-and-after
-figures: [docs/READINESS.md](docs/READINESS.md).
+4 CPUs, Linux, Python 3.11, simulated prices, no network. A price quote takes 5 ms, an order preview 17 ms, five
+agents 105 ms, a full assistant answer 2.8 s, and a 1,500-bar back-test 0.39 s. Under 16 callers, 600 requests ran at
+73 a second with 99% within 2.2 s, no server errors, and 378 MB peak memory. On real prices, the first question about an
+instrument takes 5 to 17 s because its history is downloaded. Full table and the before-and-after figures:
+[docs/READINESS.md](docs/READINESS.md).
 
 ## 11. Changes
 

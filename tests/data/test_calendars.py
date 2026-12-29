@@ -41,3 +41,11 @@ def test_the_holiday_table_says_which_years_it_covers() -> None:
     nse = get_calendar("XNSE")
     assert nse.holidays_known(date(2026, 1, 26)) and not nse.holidays_known(date(2035, 1, 1))
     assert get_calendar("24X7").holidays_known(date(2035, 1, 1))
+
+
+def test_a_market_that_never_closes_has_no_next_opening() -> None:
+    coins = get_calendar("24X7").describe(at(6, 12))
+    assert (coins["is_open"], coins["never_closes"], coins["next_open"]) == (True, True, None)
+    shares = get_calendar("XNSE").describe(at(6, 12))
+    assert shares["never_closes"] is False
+    assert shares["next_open"] is not None
