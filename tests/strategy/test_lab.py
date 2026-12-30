@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import dataclasses
+import zlib
+
 import numpy as np
 import pytest
+from sqlalchemy import select
 
+from core.contracts.vocabulary import DataClass
 from core.exceptions import InsufficientDataError, InvalidRequestError, NoMarketDataError, NotFoundError
+from infrastructure.database.models import DataSnapshotRecord, HoldoutLookRecord
+from services.market_data.providers.base import ProviderError
 from services.quantitative.regimes import Regime
 from services.research.backtest import BacktestConfig
 from services.research.lab import LabRequest, StrategyLab
+from services.research.records import keep_prices, stored_prices
 from tests.support.database import add_user
 from tests.support.series import random_walk
 from tests.support.trading import USER, make_desk
@@ -63,6 +71,62 @@ def test_repeating_gives_the_same_numbers_and_notices_changed_data(lab, desk):
     desk.market.clear_cache()
     changed = lab.repeat(USER, out["run_id"])
     assert not changed["same_data"] and "history" in changed["reasons"][0]
+    assert changed["used_stored_prices"] and changed["same_result"], "the prices of the first run were kept"
+    desk.provider.failure = ProviderError("The source is away.")
+    desk.market.clear_cache()
+    away = lab.repeat(USER, out["run_id"])
+    assert away["same_result"] and away["same_data"] is None and "could not be asked" in away["reasons"][0]
+
+
+def test_prices_are_kept_once_and_come_back_exactly(lab, desk):
+    first = lab.run(USER, request(strategy="ema_crossover", tune=False))
+    second = lab.run(USER, request(strategy="breakout_atr", tune=False))
+    assert first["snapshots"] == second["snapshots"] == [first["data_fingerprint"]]
+    with desk.db.session() as db:
+        kept = db.execute(select(DataSnapshotRecord)).scalars().all()
+        assert [k.fingerprint for k in kept] == first["snapshots"] and kept[0].bars == 1000
+        series = stored_prices(db, first["data_fingerprint"])
+        original = desk.market.get_candles(SYMBOL, "D1", 1000)
+        assert series.candles == original.candles and series.provenance() == original.provenance()
+        # Damaged prices are not used, because they no longer match their fingerprint.
+        raw = bytearray(zlib.decompress(kept[0].content))
+        raw[-8:] = np.float64(1.0).tobytes()
+        kept[0].content = zlib.compress(bytes(raw))
+        db.flush()
+        assert stored_prices(db, first["data_fingerprint"]) is None
+        assert stored_prices(db, "unknown") is None
+
+
+def test_buyer_volume_is_kept_too(desk):
+    prices = desk.market.get_candles(SYMBOL, "D1", 50)
+    prices = dataclasses.replace(prices, taker_buy_volume=tuple(float(i) for i in range(50)))
+    with desk.db.session() as db:
+        mark = keep_prices(db, [prices, prices])[0]
+        assert stored_prices(db, mark).taker_buy_volume == prices.taker_buy_volume
+
+
+def test_every_other_setting_on_the_same_bars_is_counted_for_each_person(lab, desk):
+    def before(user=USER, **changes) -> int:
+        return lab.run(user, request(tune=False, **changes))["luck"]["same_unseen_data"]["other_settings_before"]
+
+    assert before(params={"fast": 5, "slow": 20}) == 0
+    assert before(params={"fast": 5, "slow": 20}) == 0, "the same test again is not another look"
+    assert before(params={"fast": 6, "slow": 20}) == 1
+    assert before(strategy="breakout_atr") == 2
+    assert before(params={"fast": 6, "slow": 20}, bars=600) == 2, "a shorter test looks at some of the same bars"
+    compared = lab.compare(USER, SYMBOL, bars=1000)
+    assert compared["luck"]["settings_tried"] > len(compared["entries"])
+    assert before(params={"fast": 7, "slow": 20}) >= 3 + len(compared["entries"]) - 2
+    add_user(desk.db, "user_2")
+    assert before("user_2", params={"fast": 6, "slow": 20}) == 0
+
+
+def test_simulated_tests_do_not_use_up_real_data(desk):
+    desk.provider.capabilities = dataclasses.replace(desk.provider.capabilities, data_class=DataClass.SIMULATED)
+    lab = StrategyLab(desk.db, desk.market, clock=desk.clock)
+    lab.run(USER, request(strategy="breakout_atr", tune=False))
+    with desk.db.read_session() as db:
+        assert db.execute(select(HoldoutLookRecord)).first() is None
 
 
 def test_a_custom_rule_is_tested_like_any_other_strategy(lab):

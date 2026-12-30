@@ -137,6 +137,28 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await settled();
     await page.screenshot({ path: `${shots}/lab-result.png`, fullPage: true });
     check(await page.locator("figure.chart svg").count() >= 1, "there is no chart");
+    check(await page.locator("table.heat td.chosen").count() === 1, "the map of settings does not show which pair is in use");
+  });
+
+  await step("a saved strategy goes into its paper trial and an order can name it", async () => {
+    await page.getByRole("button", { name: "Save this strategy" }).click();
+    await page.locator("dialog input").first().fill("Browser trend");
+    await page.locator("dialog button.primary").click();
+    await page.getByRole("button", { name: "Start a paper trial" }).click();
+    await page.locator("dialog button.primary", { hasText: "Start the trial" }).click();
+    const trial = page.locator("section.card", { hasText: "Paper trial: Browser trend" });
+    await trial.getByText("0 of 90 days").waitFor();
+    check(await trial.locator(".way li.now").innerText() === "Paper trial", "the way does not show the present stage");
+    check(await trial.locator(".list .chip", { hasText: "Open" }).count() === 6, "the six conditions are not listed as open");
+    await settled();
+    await page.screenshot({ path: `${shots}/lab-trial.png`, fullPage: true });
+    await go("#/trade");
+    await page.locator(".ticket label.field", { hasText: "Strategy" }).locator("select").selectOption("Browser trend");
+    await go("#/lab");
+    await page.getByRole("button", { name: "Open the trial" }).click();
+    await trial.getByRole("button", { name: "Stop", exact: true }).click();
+    await page.locator("dialog button", { hasText: "Stop the trial" }).click();
+    await trial.locator(".notice", { hasText: "Stopped" }).waitFor();
   });
 
   await step("a price range shows how often it held before", async () => {

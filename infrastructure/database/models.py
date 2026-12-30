@@ -438,6 +438,75 @@ class ExperimentRecord(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
 
 
+class DataSnapshotRecord(Base):
+    """The exact prices an experiment used, so it can be repeated after the source has changed or gone."""
+
+    __tablename__ = "data_snapshots"
+
+    #: The fingerprint of the prices themselves, so the same prices are kept only once.
+    fingerprint: Mapped[str] = mapped_column(String(64), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(8), nullable=False)
+    source: Mapped[str] = mapped_column(String(64), nullable=False)
+    data_class: Mapped[str] = mapped_column(String(24), nullable=False)
+    bars: Mapped[int] = mapped_column(Integer, nullable=False)
+    first_ts: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    last_ts: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: How the source described the prices: when they were fetched, whether they are adjusted, and its notes.
+    details_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    #: Compressed numbers: open times, then open, high, low, close, and volume.
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+
+
+class HoldoutLookRecord(Base):
+    """One look at data that was kept unseen. After enough looks the data is not unseen any more."""
+
+    __tablename__ = "holdout_looks"
+    __table_args__ = (Index("ix_holdout_looks_market", "user_id", "instrument", "timeframe"),)
+
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), nullable=False)
+    instrument: Mapped[str] = mapped_column(String(32), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(8), nullable=False)
+    strategy: Mapped[str] = mapped_column(String(64), nullable=False)
+    settings_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    experiment_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    first_ts: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    last_ts: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sharpe: Mapped[float] = mapped_column(Float, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+
+
+class StrategyTrialRecord(Base):
+    """A saved strategy followed on prices that did not exist when the trial began."""
+
+    __tablename__ = "strategy_trials"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id"), index=True)
+    version_id: Mapped[str] = mapped_column(String(64), ForeignKey("strategy_versions.id"), index=True)
+    #: The back-test that allowed the trial. Its assumptions apply here too.
+    experiment_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    instrument: Mapped[str] = mapped_column(String(32), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(8), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="running", nullable=False)
+    code_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    config_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: What the back-test showed, to compare with.
+    expected_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: Only bars that open after this moment count.
+    counts_from_ts: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    last_ts: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    bars: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    trades: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    result_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+    checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
 class ForecastRecord(Base):
     """A probabilistic forecast and, later, what happened. Used for calibration and drift."""
 

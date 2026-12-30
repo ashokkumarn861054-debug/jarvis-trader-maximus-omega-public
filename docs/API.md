@@ -181,6 +181,11 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | GET | `/strategies/versions` | read | Your saved strategy versions and their stage. |
 | POST | `/strategies/versions` | analyze | Save a strategy's settings. A change makes a new version, and old ones never change. |
 | PUT | `/strategies/versions/{version_id}/stage` | analyze | Move a strategy version to another stage, with a note of the evidence. |
+| GET | `/strategies/trials` | read | Your paper trials: saved strategies that are followed on prices from after the trial began. |
+| GET | `/strategies/trials/{trial_id}` | read | One paper trial with its account curve, its trades, and what is still missing. |
+| POST | `/strategies/versions/{version_id}/trial` | analyze | Start a paper trial of a saved strategy. No order is sent, and the settings cannot change until it ends. |
+| POST | `/strategies/trials/{trial_id}/follow` | analyze | Add the bars that have closed since the last look. This also happens by itself every hour. |
+| POST | `/strategies/trials/{trial_id}/stop` | analyze | End a paper trial before it is decided. A new one starts from zero. |
 
 ## Agents
 

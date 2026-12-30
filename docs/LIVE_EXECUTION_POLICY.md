@@ -63,10 +63,14 @@ Each has a stable code, which the interface returns and the audit log keeps.
 
 | Question | Codes |
 |---|---|
-| **A. Who, and which account?** | `ACCOUNT_CONNECTED`, `MODE_VERIFIED`, `ACCOUNT_ACTIVE`, `MODE_ALLOWS_ORDERS`, `ROUTE_ELIGIBLE`, `AUTHORIZATION_BOUNDS` |
+| **A. Who, and which account?** | `ACCOUNT_CONNECTED`, `MODE_VERIFIED`, `ACCOUNT_ACTIVE`, `MODE_ALLOWS_ORDERS`, `ROUTE_ELIGIBLE`, `AUTHORIZATION_BOUNDS`, `STRATEGY_PROVEN` |
 | **B. Is this exactly the order that was meant?** | `INSTRUMENT_MAPPED`, `ORDER_TYPE_SUPPORTED`, `QUANTITY_VALID`, `PRICE_ON_TICK`, `SESSION_OPEN`, `PRICE_FRESH`, `PRICE_ENTITLED`, `PRICE_COLLAR`, `CIRCUIT_LIMITS`, `PRICE_AGREES`, `NOT_A_DUPLICATE`, `HOLDINGS_COVER_SALE` |
 | **C. Is it within the limits?** | `RISK_…`, one for each control of the independent risk authority, `RISK_CAN_BE_MEASURED`, `ENOUGH_MONEY`, `ONLY_REDUCES` |
 | **D. Is the account's state known?** | `EMERGENCY_STOP`, `NOTHING_UNRESOLVED`, `RECORDS_AGREE` |
+
+`STRATEGY_PROVEN` concerns orders with real money that name a strategy. Such a strategy needs a finished paper trial on
+that instrument: at least 90 days and 20 trades on prices that did not exist when it began
+([the standard](STRATEGIES.md#the-paper-trial)). An order that only makes a position smaller does not need it.
 
 Some numbers: a price older than 60 seconds is refused. A second source that differs by more than 1.5% stops the
 order. An order may reach at most 0.5% past the current price for shares (0.1% for currencies), and a waiting order may

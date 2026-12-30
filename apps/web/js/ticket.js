@@ -51,6 +51,18 @@ export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, o
   const product = select([["delivery", "Delivery"], ["intraday", "Closed the same day"]], "delivery");
   const valid = select([["DAY", "Today"], ["GTC", "Until cancelled"]], "DAY");
   const atBroker = h("div", { class: "fields" }, field("Kind of trade", product), field("Valid", valid));
+  // An order can name a saved strategy, so that its results are counted together.
+  const plan = select([["", "None"]], "");
+  const planField = field("Strategy", plan);
+  planField.hidden = true;
+  plan.addEventListener("change", () => forget());
+  if (ctx.can("analyze")) {
+    api.get("/strategies/versions").then((saved) => {
+      const names = [...new Set(saved.filter((v) => v.stage !== "retired").map((v) => v.name.slice(0, 64)))];
+      planField.hidden = !names.length;
+      put(plan, h("option", { value: "" }, "None"), names.map((name) => h("option", { value: name }, name)));
+    }).catch(() => {});
+  }
   const sizer = ctx.can("analyze") ? button("Size it by risk", () => size(), "small quiet", { title: "The quantity that loses 1% of the account at the stop, within your limits" }) : null;
   const pickAccount = () => {
     account = accounts.find((a) => a.id === where.value) || null;
@@ -86,6 +98,7 @@ export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, o
       instrument: instrument.value.trim().toUpperCase(), side: direction, order_type: kind,
       quantity_lots: value(quantity), stop_loss: value(stop), take_profit: value(target),
     };
+    if (plan.value) order.strategy_tag = plan.value;
     if (kind === "LIMIT") order.limit_price = value(entry);
     if (kind === "STOP") order.stop_price = value(entry);
     return order;
@@ -172,7 +185,7 @@ export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, o
     badge, whereField, fixed ? null : field("Instrument", place_),
     h("div", { class: "sides", role: "group", "aria-label": "Side" }, buttons), types,
     h("div", { class: "fields" }, field("Quantity", quantity), entryField, field("Stop loss", stop), field("Take profit", target)),
-    atBroker,
+    planField, atBroker,
     h("div", { class: "row" }, h("button", { type: "submit" }, "Check risk and cost"), sizer, place),
     result,
   );

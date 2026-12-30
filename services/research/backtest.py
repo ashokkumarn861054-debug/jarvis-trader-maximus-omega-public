@@ -18,7 +18,7 @@ import math
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import numpy as np
@@ -27,7 +27,7 @@ from scipy import stats
 from core.contracts.market import CandleSeries, FloatArray, finite_or_none
 from core.contracts.schemas import OrderSide
 from core.exceptions import InsufficientDataError, InvalidRequestError
-from services.execution.costs import Product, assumed_spread, cost_in_quote_currency, trading_costs
+from services.execution.costs import Product, assumed_spread, cost_in_quote_currency, holding_rates, trading_costs
 from services.execution.fills import BarFill, estimate_slippage, exit_on_bar
 from services.markets.calendars import TradingCalendar
 from services.markets.instruments import Instrument
@@ -62,6 +62,9 @@ class BacktestConfig:
     impact_coefficient: float = 1.0
     #: Multiplies spread, slippage, impact, and charges. Used to see how much cost the idea can carry.
     cost_multiple: float = 1.0
+    #: Yearly rate for borrowed money, for something sold short, and for holding a currency pair. ``None`` uses the
+    #: published or assumed rate of the market.
+    holding_rate: float | None = None
     regime_filter: bool = False
 
     def __post_init__(self) -> None:
@@ -74,6 +77,7 @@ class BacktestConfig:
             (0.0 <= self.cost_multiple <= 10.0, "The cost multiple must be between 0 and 10."),
             (self.impact_coefficient >= 0.0 and self.extra_commission >= 0.0, "Costs cannot be negative."),
             (self.fixed_commission is None or self.fixed_commission >= 0.0, "Costs cannot be negative."),
+            (self.holding_rate is None or 0.0 <= self.holding_rate <= 1.0, "Use 0% to 100% a year for holding costs."),
         )
         for passed, message in checks:
             if not passed:
@@ -100,6 +104,8 @@ class Trade:
     reason: str
     regime: str
     equity_before: float
+    #: The part of ``costs`` that was paid for keeping the position overnight.
+    holding: float = 0.0
 
     @property
     def net(self) -> float:
@@ -128,6 +134,7 @@ class Trade:
             "bars": self.exit_bar - self.entry_bar + 1,
             "net_profit": round(self.net, 2),
             "costs": round(self.costs, 2),
+            "holding_costs": round(self.holding, 2),
             "r_multiple": round(self.r_multiple, 3),
             "reason": self.reason,
             "regime": self.regime,
@@ -173,6 +180,7 @@ class BacktestResult:
                 "exposure_pct": round(100.0 * float(np.mean(self.held)), 2) if len(self.held) else 0.0,
                 "yearly_turnover": round(self.traded_value / float(np.mean(self.equity)) / years, 3),
                 "total_costs": round(costs, 2),
+                "holding_costs": round(sum(t.holding for t in self.trades), 2),
                 "costs_as_share_of_gross_gains_pct": finite_or_none(share, 2),
             }
         )
@@ -214,6 +222,7 @@ def performance(equity: FloatArray, trade_results: Sequence[float], periods_per_
         "longest_drawdown_bars": fall.longest if fall else 0,
         "calmar_ratio": finite_or_none(growth / depth if depth > 0 and years >= 0.5 else None, 3),
         "worst_bar_pct": round(100.0 * float(np.min(returns)), 3) if count else 0.0,
+        "worst_20_bars_pct": round(100.0 * float(np.min(equity[20:] / equity[:-20] - 1.0)), 3) if count >= 40 else None,
         "value_at_risk_95_pct": round(100.0 * historical_var(returns), 3) if tail else None,
         "expected_shortfall_95_pct": round(100.0 * expected_shortfall(returns), 3) if tail else None,
         "total_trades": len(results),
@@ -236,6 +245,8 @@ class MarketContext:
     daily_volatility: FloatArray
     last_of_session: np.ndarray
     regimes: np.ndarray
+    #: Nights between the bar before and this one. A weekend counts as three.
+    nights: np.ndarray
 
 
 def market_context(series: CandleSeries, calendar: TradingCalendar) -> MarketContext:
@@ -254,7 +265,14 @@ def market_context(series: CandleSeries, calendar: TradingCalendar) -> MarketCon
         bars_per_day = 1.0 / max(1.0, series.timeframe.seconds / 86_400 * 5 / 7)
         volume = lag(rolling_mean(series.volumes, min(20, count))) * bars_per_day
     volatility = lag(rolling_std(returns, min(20, max(2, count)))) * math.sqrt(bars_per_day)
-    return MarketContext(volume, volatility, last, regime_history(series))
+    return MarketContext(volume, volatility, last, regime_history(series), _nights(series, calendar))
+
+
+def _nights(series: CandleSeries, calendar: TradingCalendar) -> np.ndarray:
+    # Daily bars carry their trading date at midnight UTC, so their date must not be moved to another time zone.
+    zone = calendar.tz if series.timeframe.is_intraday else UTC
+    days = np.array([c.timestamp.astimezone(zone).date().toordinal() for c in series.candles], dtype=np.int64)
+    return np.concatenate([[0], np.diff(days)])
 
 
 def run_backtest(
@@ -268,6 +286,7 @@ def run_backtest(
     last_bar: int | None = None,
     context: MarketContext | None = None,
     capital: float | None = None,
+    fewest_bars: int = 20,
 ) -> BacktestResult:
     """Run one strategy with one set of settings.
 
@@ -278,9 +297,9 @@ def run_backtest(
     values = template.settings(params)
     start = max(template.warmup, 1) if first_bar is None else first_bar
     stop = len(series) if last_bar is None else min(last_bar, len(series))
-    if stop - start < 20:
+    if stop - start < fewest_bars:
         raise InsufficientDataError(
-            f"{template.name} needs {template.warmup} bars to warm up and at least 20 more to trade; "
+            f"{template.name} needs {template.warmup} bars to warm up and at least {fewest_bars} more to trade; "
             f"{len(series)} are available."
         )
     visible = series.head(stop)
@@ -309,6 +328,7 @@ class _Desk:
         #: Day trades may be short even where overnight short positions are not possible.
         self.may_short = short or (config.allow_short is None and signals.flat_at_close)
         self.product = Product.INTRADAY if signals.flat_at_close else Product.DELIVERY
+        self.rates = holding_rates(instrument, config.holding_rate)
         self.trades: list[Trade] = []
         self.skipped: Counter[str] = Counter()
         self.traded_value = 0.0
@@ -318,6 +338,7 @@ class _Desk:
     def _flat(self) -> None:
         self.side = 0
         self.quantity = self.entry_price = self.entry_cost = self.planned_risk = self.entry_equity = 0.0
+        self.borrowed = self.held_cost = 0.0
         self.stop: float | None = None
         self.target: float | None = None
         self.entry_bar = 0
@@ -338,6 +359,7 @@ class _Desk:
             if wanted != blocked:
                 blocked = 0
             if self.side:
+                self._keep_overnight(i)
                 reason = self._leaves_at_open(i, wanted)
                 if reason:
                     self._close(i, bar.open, reason)
@@ -366,6 +388,18 @@ class _Desk:
             dict(self.skipped), self.ambiguous, self.series.closes[self.start - 1 :],
             self.facts.regimes[self.start : count],
         )  # fmt: skip
+
+    def _keep_overnight(self, i: int) -> None:
+        """Pay for the nights since the bar before: interest on a loan, a borrowing fee, or a currency's financing."""
+        nights = int(self.facts.nights[i])
+        if nights <= 0:
+            return
+        value = self.quantity * self.instrument.contract_size * self.series.candles[i - 1].close
+        side = OrderSide.BUY if self.side > 0 else OrderSide.SELL
+        yearly = self.rates.on(side, value=value, borrowed=self.borrowed)
+        cost = yearly * nights / 365.0 * self.config.cost_multiple
+        self.cash -= cost
+        self.held_cost += cost
 
     def _leaves_at_open(self, i: int, wanted: int) -> str | None:
         if wanted == -self.side:
@@ -447,6 +481,7 @@ class _Desk:
         self.stop = max(fill - side * distance, 1e-9)
         reach = float(self.signals.target_distance[i - 1]) if self.signals.target_distance is not None else math.nan
         self.target = max(fill + side * reach, 1e-9) if math.isfinite(reach) and reach > 0 else None
+        self.borrowed = max(0.0, quantity * size * fill - self.cash)
         self.entry_cost = self._charges(OrderSide.BUY if side > 0 else OrderSide.SELL, quantity, fill)
         self.cash -= self.entry_cost
         self.planned_risk = distance * quantity * size
@@ -466,8 +501,8 @@ class _Desk:
         self.trades.append(
             Trade(
                 self.side, self.quantity, self.entry_bar, i, candles[self.entry_bar].timestamp, candles[i].timestamp,
-                self.entry_price, fill, gross, self.entry_cost + cost, self.planned_risk, reason, self.entry_regime,
-                self.entry_equity,
+                self.entry_price, fill, gross, self.entry_cost + self.held_cost + cost, self.planned_risk, reason,
+                self.entry_regime, self.entry_equity, self.held_cost,
             )
         )  # fmt: skip
         self._flat()

@@ -40,6 +40,7 @@ from services.monitoring.notifications import NotificationCenter
 from services.news.service import NewsService
 from services.research.forecasts import ForecastBook
 from services.research.lab import StrategyLab
+from services.research.trials import StrategyTrials
 from services.risk.authority import IndependentRiskAuthority
 from services.risk.dashboard import RiskDashboard
 from services.risk.policy import RiskPolicy
@@ -85,9 +86,10 @@ class AppContainer:
             clock=clock,
             stopped=self.switches.covers,
         )
+        self.trials = StrategyTrials(self.db, self.market_data, clock)
         self.brokers = assemble(
             self.db, settings, clock, self.market_data, self.risk_authority, self.switches, self.paper.user_limits,
-            client=broker_client,
+            self.trials.ready, client=broker_client,
         )  # fmt: skip
         self.accounts = AccountService(self.db, settings, clock=clock)
         self.pairings = Pairings(self.accounts, clock)
@@ -99,7 +101,7 @@ class AppContainer:
             settings.storage_dir, settings.encryption_key, settings.max_upload_bytes, settings.max_image_pixels
         )
         self.screenshots = ScreenshotService(self.db, settings.storage_dir, pipeline, clock)
-        self.lab = StrategyLab(self.db, self.market_data, clock=clock)
+        self.lab = StrategyLab(self.db, self.market_data, clock=clock, trials=self.trials)
         self.price_files = PriceFiles(self.db, self.market_data, clock)
         self.price_stream = PriceStream(self.market_data)
         self.leases = JobLeases(self.db, process_name(), clock)
@@ -117,6 +119,7 @@ class AppContainer:
                 extra=(
                     Job("broker_accounts", BROKER_SYNC_SECONDS, 120.0, self.sync_brokers),
                     Job("forecast_scores", 3_600.0, 900.0, self._score_forecasts),
+                    Job("paper_trials", 3_600.0, 1_800.0, self.trials.follow_all),
                 ),
             ),
         )

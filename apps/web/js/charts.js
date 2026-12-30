@@ -303,6 +303,21 @@ const [FALL, FLAT, RISE] = [[168, 34, 54], [52, 68, 94], [10, 122, 75]];
 /** Red for a fall, grey-blue for no change, green for a rise. White text stays readable on each. */
 export const changeColor = (value, most) => { const t = Math.max(-1, Math.min(1, value / most)); return t < 0 ? mix(FLAT, FALL, -t) : mix(FLAT, RISE, t); };
 
+/** A table of numbers with a colour behind each one. ``values[row][column]`` may be null where a pair makes no sense. */
+export function matrix({ label, across, down, columns, rows, values, chosen = null, format = (v) => num(v), most = null }) {
+  const known = values.flat().filter(finite);
+  const top = most ?? Math.max(...known.map(Math.abs), 1e-9);
+  const isChosen = (c, r) => chosen && c === chosen[0] && r === chosen[1];
+  return h("div", { class: "table", tabindex: "0", role: "region", "aria-label": label }, h("table", { class: "heat" },
+    h("caption", { class: "visually-hidden" }, label),
+    h("thead", null, h("tr", null, h("th", { scope: "col", class: "small faint" }, `${down} ↓  ${across} →`), columns.map((c) => h("th", { scope: "col", class: "right num" }, String(c))))),
+    h("tbody", null, rows.map((r, i) => h("tr", null, h("th", { scope: "row", class: "num" }, String(r)), columns.map((c, j) => {
+      const value = values[i][j];
+      if (!finite(value)) return h("td", { class: "none", title: "These two settings do not fit together" }, "–");
+      return h("td", { class: isChosen(c, r) ? "chosen" : null, title: `${across} ${c}, ${down} ${r}: ${format(value)}${isChosen(c, r) ? " (in use)" : ""}`, style: { background: changeColor(value, top) } }, format(value));
+    }))))));
+}
+
 /** A map of tiles: the area is the weight, the colour is the change, and each tile says its change as a number. */
 export function heatmap(items, { height = 260, most = 3, label = "Changes of the day" } = {}) {
   if (!items.length) return h("p", { class: "empty" }, "No changes to show yet.");

@@ -185,6 +185,24 @@ Stored market data. One row per symbol, timeframe, source, and bar open time.
 | `volume` | FLOAT | required |
 | `ingested_at` | DATETIME | required |
 
+## `data_snapshots`
+
+The exact prices an experiment used, so it can be repeated after the source has changed or gone.
+
+| Column | Type | Notes |
+|---|---|---|
+| `fingerprint` | VARCHAR(64) | primary key |
+| `symbol` | VARCHAR(32) | required |
+| `timeframe` | VARCHAR(8) | required |
+| `source` | VARCHAR(64) | required |
+| `data_class` | VARCHAR(24) | required |
+| `bars` | INTEGER | required |
+| `first_ts` | BIGINT | required |
+| `last_ts` | BIGINT | required |
+| `details_json` | JSON | required |
+| `content` | BLOB | required |
+| `created_at` | DATETIME | required |
+
 ## `datasets`
 
 An imported file: what it covered, its checksum, and its quality report.
@@ -310,6 +328,24 @@ A probabilistic forecast and, later, what happened. Used for calibration and dri
 | `outcome_price` | FLOAT |  |
 | `data_class` | VARCHAR(24) | required |
 | `scored_at` | DATETIME |  |
+| `created_at` | DATETIME | required |
+
+## `holdout_looks`
+
+One look at data that was kept unseen. After enough looks the data is not unseen any more.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | BIGINT | primary key |
+| `user_id` | VARCHAR(64) | refers to `users.id`, required |
+| `instrument` | VARCHAR(32) | required |
+| `timeframe` | VARCHAR(8) | required |
+| `strategy` | VARCHAR(64) | required |
+| `settings_fingerprint` | VARCHAR(64) | required |
+| `experiment_id` | VARCHAR(64) | required |
+| `first_ts` | BIGINT | required |
+| `last_ts` | BIGINT | required |
+| `sharpe` | FLOAT | required |
 | `created_at` | DATETIME | required |
 
 ## `instrument_master`
@@ -575,6 +611,32 @@ A person's code generator for the second step. The secret is encrypted.
 | `confirmed_at` | DATETIME |  |
 | `last_step` | BIGINT | required |
 | `created_at` | DATETIME | required |
+
+## `strategy_trials`
+
+A saved strategy followed on prices that did not exist when the trial began.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | VARCHAR(64) | primary key |
+| `user_id` | VARCHAR(64) | refers to `users.id`, required |
+| `version_id` | VARCHAR(64) | refers to `strategy_versions.id`, required |
+| `experiment_id` | VARCHAR(64) | required |
+| `instrument` | VARCHAR(32) | required |
+| `timeframe` | VARCHAR(8) | required |
+| `status` | VARCHAR(16) | required |
+| `code_version` | VARCHAR(64) | required |
+| `config_json` | JSON | required |
+| `expected_json` | JSON | required |
+| `counts_from_ts` | BIGINT | required |
+| `last_ts` | BIGINT |  |
+| `bars` | INTEGER | required |
+| `trades` | INTEGER | required |
+| `result_json` | JSON | required |
+| `note` | TEXT | required |
+| `started_at` | DATETIME | required |
+| `checked_at` | DATETIME |  |
+| `ended_at` | DATETIME |  |
 
 ## `strategy_versions`
 

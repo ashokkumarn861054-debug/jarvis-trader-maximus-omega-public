@@ -137,6 +137,7 @@ class Judge:
         switches: KillSwitches,
         desk: FactDesk,
         standing: Standing,
+        strategy_ready: Callable[[Session, str, str, str], tuple[bool, str]],
     ) -> None:
         self._settings = settings
         self._clock = clock
@@ -146,6 +147,7 @@ class Judge:
         self._switches = switches
         self._desk = desk
         self._standing = standing
+        self._strategy_ready = strategy_ready
 
     def judge(
         self,
@@ -167,6 +169,7 @@ class Judge:
         self._integrity(db, verdict, account, wanted, facts, adapter, quote, limits, changing)
         self._value(verdict, wanted, facts)
         self._bounds(db, verdict, account, wanted)
+        self._strategy(db, verdict, wanted)
         self._risk(db, verdict, account, wanted, facts, quote, limits, adapter)
         self._execution(db, verdict, account, wanted, facts)
         self._preview(verdict, account, wanted, facts, adapter, quote)
@@ -223,6 +226,13 @@ class Judge:
             Group.IDENTITY, "AUTHORIZATION_BOUNDS", not found, "The order is within the permission that you gave.",
             " ".join(found),
         )  # fmt: skip
+
+    def _strategy(self, db: Session, verdict: Verdict, wanted: Wanted) -> None:
+        """Real money follows a named strategy only after its paper trial. Closing a position is always allowed."""
+        if not wanted.strategy_tag or verdict.mode is AccountMode.PRACTICE or verdict.reduces:
+            return
+        passed, reason = self._strategy_ready(db, wanted.user_id, wanted.strategy_tag, wanted.instrument.symbol)
+        verdict.report.add(Group.IDENTITY, "STRATEGY_PROVEN", passed, reason, reason)
 
     # B. Is this the order that was meant, at a sensible price? --------------------------------------------
 

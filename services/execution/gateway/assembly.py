@@ -9,6 +9,7 @@ from datetime import datetime
 from decimal import Decimal
 
 import httpx
+from sqlalchemy.orm import Session
 
 from core.configuration.settings import Settings
 from infrastructure.database.session import DatabaseManager
@@ -47,6 +48,7 @@ def assemble(
     authority: IndependentRiskAuthority,
     switches: KillSwitches,
     limits: Callable[[str], RiskPolicy],
+    strategy_ready: Callable[[Session, str, str, str], tuple[bool, str]],
     *,
     client: httpx.Client | None = None,
     process_id: str | None = None,
@@ -57,7 +59,9 @@ def assemble(
     authorizations = LiveAuthorizations(db, settings, clock, switches, process_id or uuid.uuid4().hex)
     book, desk = OrderBook(db, clock), FactDesk(market_data, clock)
     standing = Standing(clock, Decimal(repr(settings.paper_starting_balance)))
-    judge = Judge(settings, clock, market_data, authority, authorizations, switches, desk, standing)
+    judge = Judge(
+        settings, clock, market_data, authority, authorizations, switches, desk, standing, strategy_ready
+    )  # fmt: skip
     sync = AccountSync(db, accounts, book, desk, standing, locks, clock)
     gateway = OrderGateway(
         db, clock, accounts, office, authority, switches, book, desk, judge, sync, locks, limits

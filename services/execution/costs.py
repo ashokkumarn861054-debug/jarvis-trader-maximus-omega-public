@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from core.contracts.schemas import OrderSide
+from core.contracts.schemas import MarketClass, OrderSide
 from core.exceptions import InvalidRequestError
-from services.markets.instruments import Instrument
+from services.markets.instruments import Instrument, MarketCategory
 
 
 class Product(StrEnum):
@@ -168,6 +168,64 @@ def assumed_spread(instrument: Instrument, price: float) -> float:
     """
     floor = 0.0 if instrument.pip_size is not None else 0.0002 * price
     return max(instrument.typical_spread, instrument.tick_for(price), floor)
+
+
+@dataclass(frozen=True)
+class HoldingRates:
+    """Yearly cost of keeping a position overnight, as a share of the amount it applies to."""
+
+    #: On money borrowed to buy more than the account holds.
+    borrowed_money: float
+    #: On the value of something that was borrowed in order to sell it short.
+    borrowed_asset: float
+    #: On the whole value of a currency pair, whichever side is held.
+    currency_position: float
+    basis: str
+
+    def on(self, side: OrderSide, *, value: float, borrowed: float) -> float:
+        """The yearly charge in money for a position of this value, of which ``borrowed`` was bought with a loan."""
+        if self.currency_position:
+            return self.currency_position * value
+        if side is OrderSide.SELL:
+            return self.borrowed_asset * value
+        return self.borrowed_money * borrowed
+
+
+def holding_rates(instrument: Instrument, override: float | None = None) -> HoldingRates:
+    """What keeping a position overnight costs. ``override`` replaces every yearly rate with one of your own.
+
+    The published figures were read on 30 December 2026. They change, and another broker's differ.
+    """
+    is_pair = instrument.market is MarketClass.FOREX
+    if override is not None:
+        return HoldingRates(override, override, override if is_pair else 0.0, f"{override:.2%} a year, as you entered")
+    if is_pair:
+        dear = {"TRY": 0.04, "CZK": 0.02, "HUF": 0.02, "SAR": 0.02, "THB": 0.02, "ZAR": 0.02}
+        rate = max(dear.get(c or "", 0.01) for c in (instrument.base_currency, instrument.quote_currency))
+        return HoldingRates(
+            0.0, 0.0, rate,
+            f"{rate:.0%} a year of the position, which is OANDA's average administration fee for this pair. The "
+            "difference between the two countries' interest rates is not included",
+        )  # fmt: skip
+    if instrument.category is MarketCategory.FUTURES:
+        return HoldingRates(0.0, 0.0, 0.0, "nothing, because the price of a future already contains the financing")
+    if instrument.market is MarketClass.CRYPTO:
+        return HoldingRates(
+            0.438, 0.438, 0.0, "0.02% every 4 hours on borrowed money or coins, which is Kraken's usual rollover fee"
+        )
+    if instrument.quote_currency == "INR":
+        return HoldingRates(
+            0.146, 0.146, 0.0,
+            "0.04% a day on borrowed money, which is Zerodha's rate for its margin trading facility. The same is "
+            "assumed for shares sold short",
+        )  # fmt: skip
+    if instrument.quote_currency == "USD":
+        return HoldingRates(
+            0.0675, 0.01, 0.0,
+            "6.75% a year on borrowed money, which is Alpaca's rate, and an assumed 1% on shares sold short. Shares "
+            "that are hard to borrow cost far more",
+        )  # fmt: skip
+    return HoldingRates(0.10, 0.03, 0.0, "an assumed 10% a year on borrowed money and 3% on something sold short")
 
 
 def round_trip_cost_fraction(instrument: Instrument, price: float, quantity: float = 1.0) -> float:

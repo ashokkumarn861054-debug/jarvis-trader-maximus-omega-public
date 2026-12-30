@@ -19,7 +19,12 @@ from core.exceptions import (
     NotFoundError,
     OrderRefusedError,
 )
-from infrastructure.database.models import BrokerAccountRecord, OrderIntentRecord, RiskSettingsRecord
+from infrastructure.database.models import (
+    BrokerAccountRecord,
+    OrderIntentRecord,
+    RiskSettingsRecord,
+    StrategyTrialRecord,
+)
 from tests.support.broker import KEY, make_broker_desk
 from tests.support.database import add_user
 from tests.support.trading import USER
@@ -392,6 +397,48 @@ def test_losing_sales_in_a_row_pause_new_positions():
     assert found.value.codes == ["RISK_LOSING_STREAK"]
 
 
+# A strategy needs its paper trial ---------------------------------------------------------------------------
+
+
+def test_real_money_follows_a_named_strategy_only_after_its_paper_trial():
+    desk = make_broker_desk()
+    error = refused(desk, strategy_tag="trend")
+    assert error.codes == ["STRATEGY_PROVEN"] and "not one of your saved strategies" in error.message
+    desk.prove("trend", status="running")
+    assert "still running" in refused(desk, strategy_tag="trend").message
+    desk.prove("other", instrument="TCS.NS")
+    assert "no paper trial on RELIANCE.NS" in refused(desk, strategy_tag="other").message
+    desk.prove("late", checked_at=desk.desk.clock() - timedelta(days=8))
+    assert "not been followed lately" in refused(desk, strategy_tag="late").message
+    desk.prove("good")
+    prepared = desk.prepare(strategy_tag="good")
+    assert prepared["state"] == "draft"
+    passed = {c["code"]: c for c in prepared["checks"]}["STRATEGY_PROVEN"]
+    assert passed["passed"] and "passed its paper trial" in passed["detail"]
+
+
+def test_a_strategy_that_loses_its_place_before_the_confirmation_is_refused():
+    desk = make_broker_desk()
+    desk.prove("good")
+    prepared = desk.prepare(strategy_tag="good")
+    with desk.desk.db.session() as db:
+        db.get_one(StrategyTrialRecord, "trl_good").status = "withdrawn"
+    with pytest.raises(OrderRefusedError) as found:
+        desk.confirm(prepared)
+    assert found.value.codes == ["STRATEGY_PROVEN"] and desk.broker.sent("POST") == 0
+
+
+def test_closing_and_practice_orders_need_no_paper_trial():
+    desk = make_broker_desk()
+    desk.broker.holdings[KEY] = (10, 900.0)
+    desk.sync.accept_broker_record(USER, desk.account_id, restart_limits=False)
+    assert desk.confirm(desk.gateway.prepare(USER, desk.sell(10, strategy_tag="unknown")))["state"] == "filled"
+    practice = make_broker_desk(authorize=False)
+    with practice.desk.db.session() as db:
+        db.get_one(BrokerAccountRecord, practice.account_id).environment = "practice"
+    assert practice.prepare(strategy_tag="unknown")["state"] == "draft"
+
+
 # D. Is the account's state known? -------------------------------------------------------------------------
 
 
@@ -405,6 +452,8 @@ def test_each_kind_of_emergency_stop_blocks_new_orders(scope, target):
 
 def test_a_stop_for_one_strategy_leaves_the_others_alone():
     desk = make_broker_desk()
+    desk.prove("breakout")
+    desk.prove("trend")
     desk.gateway.stop(USER, "strategy", "breakout")
     assert desk.prepare(strategy_tag="trend")["state"] == "draft"
 

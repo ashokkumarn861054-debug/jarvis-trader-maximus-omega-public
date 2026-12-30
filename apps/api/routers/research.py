@@ -43,6 +43,8 @@ class TradingAssumptions(_Body):
     participation_limit: float = Field(default=0.05, gt=0.0, le=1.0)
     impact_coefficient: float = Field(default=1.0, ge=0.0, le=5.0)
     cost_multiple: float = Field(default=1.0, ge=0.0, le=10.0)
+    #: Yearly rate for borrowed money, short positions, and currency pairs, such as 0.146 for 14.6%.
+    holding_rate: float | None = Field(default=None, ge=0.0, le=1.0)
     regime_filter: bool = False
 
     def build(self) -> BacktestConfig:
@@ -140,6 +142,11 @@ class VersionBody(_Body):
 class StageBody(_Body):
     stage: str = Field(max_length=24)
     experiment_id: str | None = None
+
+
+class TrialBody(_Body):
+    #: The saved back-test with the same settings. The trial uses its instrument, bar size, and assumptions.
+    experiment_id: str = Field(max_length=64)
 
 
 @router.get("/strategies")
@@ -302,3 +309,38 @@ def save_strategy(body: VersionBody, request: Request, caller: Analyst) -> dict[
 def set_strategy_stage(version_id: str, body: StageBody, request: Request, caller: Analyst) -> dict[str, Any]:
     """Move a strategy version to another stage, with a note of the evidence."""
     return get_container(request).lab.set_stage(caller.user_id, version_id, body.stage, body.experiment_id)
+
+
+# Paper trials -------------------------------------------------------------------------------------------------
+
+
+@router.get("/strategies/trials")
+def strategy_trials(request: Request, caller: Reader) -> list[dict[str, Any]]:
+    """Your paper trials: saved strategies that are followed on prices from after the trial began."""
+    return get_container(request).trials.all(caller.user_id)
+
+
+@router.get("/strategies/trials/{trial_id}")
+def strategy_trial(trial_id: str, request: Request, caller: Reader) -> dict[str, Any]:
+    """One paper trial with its account curve, its trades, and what is still missing."""
+    return get_container(request).trials.one(caller.user_id, trial_id)
+
+
+@router.post("/strategies/versions/{version_id}/trial")
+def start_strategy_trial(version_id: str, body: TrialBody, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Start a paper trial of a saved strategy. No order is sent, and the settings cannot change until it ends."""
+    return get_container(request).trials.start(caller.user_id, version_id, body.experiment_id)
+
+
+@router.post("/strategies/trials/{trial_id}/follow")
+def follow_strategy_trial(trial_id: str, request: Request, caller: Analyst) -> dict[str, Any]:
+    """Add the bars that have closed since the last look. This also happens by itself every hour."""
+    container = get_container(request)
+    with container.heavy_work():
+        return container.trials.follow(caller.user_id, trial_id)
+
+
+@router.post("/strategies/trials/{trial_id}/stop")
+def stop_strategy_trial(trial_id: str, request: Request, caller: Analyst) -> dict[str, Any]:
+    """End a paper trial before it is decided. A new one starts from zero."""
+    return get_container(request).trials.stop(caller.user_id, trial_id)

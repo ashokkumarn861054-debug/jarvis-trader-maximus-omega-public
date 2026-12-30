@@ -27,6 +27,7 @@ from services.research.validation import (
     probability_of_overfitting,
     random_timing_test,
     sensitivity,
+    settings_map,
     sharpe_probability,
     walk_forward,
 )
@@ -242,3 +243,87 @@ def test_the_report_discloses_what_the_brief_requires():
         assert name in report["out_of_sample"], name
     assert report["regimes"] and report["benchmark"] and report["costs"]["runs"] and report["trades"]
     assert len(report["equity_curve"]) <= 401
+
+
+# Three parts, and unseen data that wears out ---------------------------------------------------------------
+
+
+def test_settings_are_searched_confirmed_and_judged_on_three_separate_parts():
+    series = trending()
+    report = evaluate_strategy(series, AAPL, get_template("ema_crossover"), folds=2)
+    parts = {p["part"]: p for p in report["parts"]}
+    assert list(parts) == ["training", "validation", "unseen"]
+    stamps = [c.timestamp.isoformat() for c in series.candles]
+    edges = [(stamps.index(p["from"]), stamps.index(p["to"])) for p in report["parts"]]
+    assert edges[0][1] + 1 == edges[1][0] and edges[1][1] + 1 == edges[2][0] and edges[2][1] == len(series) - 1
+    assert [stop - start + 1 for start, stop in edges] == [p["bars"] for p in report["parts"]]
+    best = report["finalists"][0]
+    assert best["settings"] == report["settings"] and 1 <= len(report["finalists"]) <= 5
+    weaker = [min(f["training_sharpe"], f["validation_sharpe"]) for f in report["finalists"]]
+    assert weaker == sorted(weaker, reverse=True)
+    assert report["validation"]["sharpe_ratio"] == best["validation_sharpe"]
+    assert report["luck"]["tuning"]["settings_tried"] >= len(report["finalists"])
+
+
+def test_the_unseen_part_never_influences_the_choice():
+    """Replacing everything after the split must leave the search, the finalists, and the settings as they were."""
+    series, template = trending(), get_template("ema_crossover")
+    count = len(series)
+    other = trending(seed=99)
+    split = int(count * 0.7)
+    mixed = dataclasses.replace(series, candles=series.candles[:split] + tuple(
+        c.model_copy(update={"timestamp": s.timestamp})
+        for c, s in zip(other.candles[split:], series.candles[split:], strict=True)
+    ))  # fmt: skip
+    one, two = (evaluate_strategy(s, AAPL, template, folds=2) for s in (series, mixed))
+    for name in ("settings", "finalists", "training", "validation", "settings_map"):
+        assert one[name] == two[name], name
+    assert one["out_of_sample"] != two["out_of_sample"]
+
+
+def test_a_short_history_has_no_separate_part_for_confirming():
+    report = evaluate_strategy(trending(330), AAPL, get_template("breakout_atr"), folds=2)
+    assert [p["part"] for p in report["parts"]] == ["training", "unseen"] and report["validation"] is None
+    fixed = evaluate_strategy(trending(), AAPL, get_template("ema_crossover"), {"fast": 5, "slow": 20}, tune=False)
+    assert [p["part"] for p in fixed["parts"]] == ["earlier", "unseen"] and fixed["finalists"] == []
+
+
+def test_unseen_data_wears_out_with_every_other_setting_judged_on_it():
+    series, template = trending(), get_template("ema_crossover")
+    first = evaluate_strategy(series, AAPL, template, {"fast": 10, "slow": 25}, tune=False)
+    reuse = first["luck"]["same_unseen_data"]
+    assert reuse["other_settings_before"] == 0 and reuse["sharpe_expected_from_luck"] == 0
+    assert reuse["probability_of_skill"] == pytest.approx(first["luck"]["probability_of_skill_unseen"])
+    rng = np.random.default_rng(1)
+    earlier = {f"mark {i}": float(v) for i, v in enumerate(rng.normal(0, 1.5, 30))}
+    later = evaluate_strategy(series, AAPL, template, {"fast": 10, "slow": 25}, tune=False, earlier=earlier)
+    worn = later["luck"]["same_unseen_data"]
+    assert worn["other_settings_before"] == 30 and worn["sharpe_expected_from_luck"] > 1
+    assert worn["probability_of_skill"] < reuse["probability_of_skill"]
+    checks = {c["check"]: c for c in later["checks"]}
+    assert (
+        checks["unseen_data_is_fresh"]["passed"] is False
+        and "not unseen any more" in checks["unseen_data_is_fresh"]["detail"]
+    )
+    assert later["verdict"]["evidence"] != "some" and later["out_of_sample"] == first["out_of_sample"]
+
+
+def test_the_settings_map_shows_the_neighborhood_on_older_data_only():
+    series = trending()
+    trial = Trial(series, AAPL, get_template("ema_crossover"), BacktestConfig())
+    params = trial.template.settings({"fast": 10, "slow": 25})
+    found = settings_map(trial, params, 210, 1750)
+    row, column = found["rows"].index(params[found["down"]]), found["columns"].index(params[found["across"]])
+    here = trial.run(params, 210, 1750).metrics()
+    assert (
+        found["sharpe"][row][column] == here["sharpe_ratio"] and found["return_pct"][row][column] == here["return_pct"]
+    )
+    assert found["chosen"] == [params[found["across"]], params[found["down"]]]
+    assert len(found["columns"]) <= 6 and len(found["rows"]) <= 6
+    impossible = [
+        (c, r) for r, line in zip(found["rows"], found["sharpe"], strict=True)
+        for c, value in zip(found["columns"], line, strict=True) if value is None
+    ]  # fmt: skip
+    assert all(fast >= slow for fast, slow in impossible)
+    with pytest.raises(InvalidRequestError):
+        settings_map(Trial(series, AAPL, dataclasses.replace(trial.template, parameters=())), {}, 210, 1750)

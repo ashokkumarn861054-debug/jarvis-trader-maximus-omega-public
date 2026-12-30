@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import re
 import shutil
+from contextlib import suppress
 
 from PySide6.QtCore import QObject, QProcess, Signal
 
@@ -98,7 +99,8 @@ class Voice(QObject):
         if process is self._process:
             self._process = None
             self.finished.emit()
-        process.deleteLater()
+        with suppress(RuntimeError):  # it is gone already when the whole companion ends
+            process.deleteLater()
 
     def stop(self) -> None:
         process, self._process = self._process, None

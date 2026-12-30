@@ -40,6 +40,20 @@ class Search:
     sharpes: tuple[float, ...]
     #: One column of per-bar returns for each combination.
     returns: np.ndarray
+    #: Settings that traded often enough to be ranked, best first, with their yearly Sharpe ratio.
+    ranked: tuple[tuple[dict[str, Any], float], ...] = ()
+
+
+@dataclass(frozen=True)
+class Choice:
+    """Settings found on one stretch of history and confirmed on the next one, before the unseen data is touched."""
+
+    settings: dict[str, Any]
+    search: Search
+    #: The first bar after the search. ``None`` when there was too little history for a separate part.
+    validation_from: int | None
+    #: The few best of the search, with their result on both parts.
+    finalists: tuple[dict[str, Any], ...] = ()
 
 
 class Trial:
@@ -70,7 +84,7 @@ class Trial:
         self, start: int, stop: int, *, minimum_trades: int = 10, limit: int = 60, fixed: Params | None = None
     ) -> Search:
         """Try the listed settings on one stretch of history and keep the best yearly Sharpe ratio."""
-        scores, columns, best, best_score = [], [], None, -math.inf
+        scores, columns, ranked = [], [], []
         for combination in self._grid(limit, fixed):
             result = self.run(combination, start, stop)
             returns = result.returns
@@ -78,12 +92,34 @@ class Trial:
             score = float(np.mean(returns)) / spread * math.sqrt(result.periods_per_year) if spread > 1e-12 else 0.0
             scores.append(score)
             columns.append(returns)
-            if len(result.trades) >= minimum_trades and score > best_score:
-                best, best_score = combination, score
-        return Search(
-            best or self.template.settings(fixed), best_score if best else None, len(scores), tuple(scores),
-            np.column_stack(columns),
-        )  # fmt: skip
+            if len(result.trades) >= minimum_trades:
+                ranked.append((combination, score))
+        ranked.sort(key=lambda r: r[1], reverse=True)
+        best, best_score = ranked[0] if ranked else (self.template.settings(fixed), None)
+        return Search(best, best_score, len(scores), tuple(scores), np.column_stack(columns), tuple(ranked))
+
+    def choose(self, start: int, stop: int, *, fixed: Params | None = None, finalists: int = 5) -> Choice:
+        """Search on the older 70%, then let the newer 30% decide among the best few.
+
+        The winner is the one whose weaker result of the two is the best, so a setting that shone only once loses.
+        """
+        cut = start + int((stop - start) * 0.7)
+        if cut - start < 150 or stop - cut < 60:
+            found = self.search(start, stop, fixed=fixed)
+            return Choice(found.best, found, None)
+        found = self.search(start, cut, fixed=fixed)
+        rows = []
+        for settings, trained in found.ranked[:finalists]:
+            later = self.run(settings, cut, stop).metrics()
+            rows.append(
+                {
+                    "settings": settings, "training_sharpe": round(trained, 3),
+                    "validation_sharpe": later["sharpe_ratio"], "validation_return_pct": later["return_pct"],
+                    "validation_trades": later["total_trades"],
+                }
+            )  # fmt: skip
+        rows.sort(key=lambda r: min(r["training_sharpe"], r["validation_sharpe"]), reverse=True)
+        return Choice(rows[0]["settings"] if rows else found.best, found, cut, tuple(rows))
 
     def _grid(self, limit: int, fixed: Params | None) -> list[dict[str, Any]]:
         if not self.template.text_settings:
@@ -316,6 +352,44 @@ def sensitivity(trial: Trial, params: Params, start: int, stop: int) -> dict[str
         "profitable_share": round(profitable / len(rows), 3) if rows else None,
         "stable": bool(rows) and profitable / len(rows) >= 0.6,
     }
+
+
+def settings_map(trial: Trial, params: Params, start: int, stop: int, *, most: int = 6) -> dict[str, Any]:
+    """Two settings changed together. One good spot in a bad neighborhood is luck; a broad good area is not.
+
+    Only the older data is used, so that picking another spot from the map does not use up the unseen data.
+    """
+    numbers = [p for p in trial.template.parameters if len(p.choices) >= 2]
+    if len(numbers) < 2:
+        raise InvalidRequestError("This strategy has fewer than two settings to change together.")
+    across, down = numbers[:2]
+    columns, rows = _around(across, params, most), _around(down, params, most)
+    sharpes: list[list[float | None]] = []
+    returns: list[list[float | None]] = []
+    for low in rows:
+        line: list[dict[str, Any] | None] = []
+        for right in columns:
+            changed = {**params, across.name: right, down.name: low}
+            impossible = "fast" in changed and "slow" in changed and changed["fast"] >= changed["slow"]
+            line.append(None if impossible else trial.run(changed, start, stop).metrics())
+        sharpes.append([m["sharpe_ratio"] if m else None for m in line])
+        returns.append([m["return_pct"] if m else None for m in line])
+    known = [v for line in returns for v in line if v is not None]
+    return {
+        "across": across.name, "down": down.name, "columns": columns, "rows": rows, "sharpe": sharpes,
+        "return_pct": returns, "chosen": [params[across.name], params[down.name]],
+        "profitable_share": round(sum(v > 0 for v in known) / len(known), 3) if known else None,
+    }  # fmt: skip
+
+
+def _around(parameter: Any, params: Params, most: int) -> list[Any]:
+    """The listed choices and the value in use, in order, and at most ``most`` of them around that value."""
+    used = parameter.check(params[parameter.name])
+    values = sorted({parameter.check(v) for v in parameter.choices} | {used})
+    if len(values) <= most:
+        return values
+    start = min(max(0, values.index(used) - most // 2), len(values) - most)
+    return values[start : start + most]
 
 
 def cost_sensitivity(

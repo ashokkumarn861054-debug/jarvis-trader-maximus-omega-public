@@ -1,9 +1,11 @@
 import { api } from "../api.js";
-import { bars, lineChart } from "../charts.js";
-import { button, card, check, chip, dataClass, day, dialog, evidence, facts, field, h, input, load, money, notice, num, pageHead, pct, price, problem, put, select, signed, sourceName, stat, stats, table, tabs, toast, when, words } from "../ui.js";
+import { bars, lineChart, matrix } from "../charts.js";
+import { trialCard, trialTable, way } from "../trialview.js";
+import { button, card, check, chip, confirm, dataClass, day, dialog, evidence, facts, field, h, input, load, money, notice, num, pageHead, pct, price, problem, put, select, signed, sourceName, stat, stats, table, tabs, toast, when, words } from "../ui.js";
 
 const FRAMES = [["D1", "Daily"], ["W1", "Weekly"], ["H4", "4 hours"], ["H1", "1 hour"], ["M15", "15 minutes"], ["M5", "5 minutes"]];
-const VERDICT = { strong: "good", moderate: "good", promising: "good", weak: "warn", none: "bad" };
+const VERDICT = { some: "good", weak: "warn", none: "bad" };
+const PARTS = { training: ["Search for settings", "series-1"], validation: ["Confirming them", "series-3"], earlier: ["Older data", "series-1"], unseen: ["Unseen data", "series-2"] };
 
 export async function page(root, _params, ctx) {
   if (!ctx.can("analyze")) return void put(root, pageHead("Strategy lab"), notice("", "Your role can read but not run analyses", "Ask an administrator for the trader role."));
@@ -35,7 +37,8 @@ export async function page(root, _params, ctx) {
       const symbol = symbolBox(first);
       const strategy = select(templates.map((t) => [t.strategy_id, t.name]), "ema_crossover");
       const capital = input({ type: "number", min: "1000", step: "any", value: "1000000" });
-      const riskBox = input({ type: "number", min: "0.1", max: "10", step: "any", value: "1" });
+      const riskBox = input({ type: "number", min: "0.1", max: "5", step: "any", value: "1" });
+      const holding = input({ type: "number", min: "0", max: "100", step: "any", placeholder: "Usual rate" });
       const [tuneNode, tune] = check("Search for the best settings on the older data", true);
       const [regimeNode, regime] = check("Trade only in market states the strategy is made for", false);
       const settings = h("div");
@@ -56,9 +59,9 @@ export async function page(root, _params, ctx) {
         const params = {};
         for (const [name, node] of boxes) { const box = node.querySelector("input"); if (box.value !== "") params[name] = box.type === "number" ? Number(box.value) : box.value; }
         return { instrument: symbol.value.trim(), timeframe: frame.value, strategy: strategy.value, params: Object.keys(params).length ? params : null, bars: Number(amount.value), tune: tune.checked && !Object.keys(params).length,
-          assumptions: { initial_capital: Number(capital.value), risk_per_trade: Number(riskBox.value) / 100, regime_filter: regime.checked } };
+          assumptions: { initial_capital: Number(capital.value), risk_per_trade: Number(riskBox.value) / 100, regime_filter: regime.checked, holding_rate: holding.value === "" ? null : Number(holding.value) / 100 } };
       };
-      put(setup, form([field("Instrument", symbol), field("Strategy", strategy), field("Bar size", frame), field("Bars of history", amount), field("Starting money", capital), field("Risk per trade (%)", riskBox)],
+      put(setup, form([field("Instrument", symbol), field("Strategy", strategy), field("Bar size", frame), field("Bars of history", amount), field("Starting money", capital), field("Risk per trade (%)", riskBox), field("Overnight cost (% a year)", holding, "For borrowed money, short positions, and currency pairs")],
         () => { ctx.lastSymbol = symbol.value.trim(); run(() => api.post("/research/backtest", collect()), (r) => result(r)); }, h("div", { class: "stack" }, about, settings, h("div", { class: "row" }, tuneNode, regimeNode))));
     } else if (kind === "compare") {
       const symbol = symbolBox(first);
@@ -78,24 +81,29 @@ export async function page(root, _params, ctx) {
     }
   }
 
-  const metricRows = [["Return after charges", "return_pct", (v) => pct(v)], ["Per year", "annual_return_pct", (v) => pct(v)], ["Return for the risk (Sharpe)", "sharpe_ratio", (v) => num(v)], ["Deepest fall", "max_drawdown_pct", (v) => pct(v)], ["Trades", "total_trades", (v) => num(v, 0)], ["Winning trades", "win_rate", (v) => (v === null ? "–" : pct(v * 100, 0))], ["Gains ÷ losses", "profit_factor", (v) => num(v)], ["Bad day (1 in 20)", "value_at_risk_95_pct", (v) => pct(v)]];
-  const compareMetrics = (columns) => table([{ title: "", cell: (r) => r[0] }, ...columns.map(([title, m]) => ({ title, right: true, cell: (r) => (m && m[r[1]] !== undefined ? r[2](m[r[1]]) : "–") }))], metricRows, { caption: "Results" });
+  const metricRows = [["Return after charges", "return_pct", (v) => pct(v)], ["Per year", "annual_return_pct", (v) => pct(v)], ["Return for the risk (Sharpe)", "sharpe_ratio", (v) => num(v)], ["Deepest fall", "max_drawdown_pct", (v) => pct(v)], ["Trades", "total_trades", (v) => num(v, 0)], ["Winning trades", "win_rate", (v) => (v === null ? "–" : pct(v * 100, 0))], ["Gains ÷ losses", "profit_factor", (v) => num(v)], ["Bad bar (1 in 20)", "value_at_risk_95_pct", (v) => pct(v)], ["Average of those", "expected_shortfall_95_pct", (v) => pct(v)], ["Worst 20 bars", "worst_20_bars_pct", (v) => pct(v)], ["Longest time below a peak", "longest_drawdown_bars", (v) => `${num(v, 0)} bars`], ["Overnight costs", "holding_costs", (v) => num(v, 0)]];
+  const compareMetrics = (columns) => table([{ title: "", cell: (r) => r[0] }, ...columns.map(([title, m]) => ({ title, right: true, cell: (r) => (m && m[r[1]] !== undefined && m[r[1]] !== null ? r[2](m[r[1]]) : "–") }))], metricRows, { caption: "Results" });
   const real = (r) => (r.is_real_data === false ? notice("bad", "Simulated prices", "This test used made-up prices, so it says nothing about a real market.") : null);
 
   function result(r) {
-    const split = new Date(r.split_at).getTime();
-    const before = r.equity_curve.map((p) => (new Date(p.time).getTime() <= split ? p.equity : null));
-    const after = r.equity_curve.map((p) => (new Date(p.time).getTime() >= split ? p.equity : null));
+    // A test from an earlier version has only two parts.
+    const parts = r.parts || [{ part: "earlier", from: r.equity_curve[0].time, to: r.split_at }, { part: "unseen", from: r.split_at, to: r.equity_curve.at(-1).time }];
+    const line = ({ part, from, to }, i) => {
+      const [start, end] = [new Date(from).getTime(), new Date(i + 1 < parts.length ? parts[i + 1].from : to).getTime()];
+      return { name: PARTS[part][0], color: PARTS[part][1], values: r.equity_curve.map((p) => { const t = new Date(p.time).getTime(); return t >= start && t <= end ? p.equity : null; }) };
+    };
     const time = (t) => (r.timeframe === "D1" || r.timeframe === "W1" ? day(t) : when(t));
     const template = byId.get(r.strategy);
     return card(`${template?.name || r.strategy} on ${r.instrument}`, { kind: "calculated", actions: [button("Save this strategy", () => save(r), "small"), button("Repeat to confirm", () => again(r.run_id), "small")] },
       h("div", { class: "stack" }, real(r),
         notice(VERDICT[r.verdict.evidence] || "", `Evidence: ${r.verdict.evidence}`, r.verdict.summary),
         stats(stat("Unseen data: return", signed(r.out_of_sample.return_pct, (v) => pct(v)), "After charges"), stat("Holding instead", signed(r.benchmark.return_pct, (v) => pct(v)), "Same period"), stat("Unseen data: Sharpe", num(r.out_of_sample.sharpe_ratio), `Uncertainty ± ${num(r.out_of_sample.sharpe_standard_error)}`), stat("Deepest fall", pct(r.out_of_sample.max_drawdown_pct)), stat("Trades on unseen data", num(r.out_of_sample.total_trades, 0), r.out_of_sample.enough_trades ? null : "Too few to be sure")),
-        lineChart({ label: "Account value during the test", times: r.equity_curve.map((p) => p.time), timeFormat: time, lines: [{ name: "Older data, used for settings", color: "series-1", values: before }, { name: "Unseen data", color: "series-2", values: after }], format: (v) => num(v, 0), height: 240 }),
+        lineChart({ label: "Account value during the test", times: r.equity_curve.map((p) => p.time), timeFormat: time, lines: parts.map(line), format: (v) => num(v, 0), height: 240 }),
         h("div", { class: "grid" },
-          h("div", { class: "w6" }, h("h3", null, "Numbers"), compareMetrics([["Older data", r.in_sample], ["Unseen", r.out_of_sample], ["Walk-forward", r.walk_forward?.metrics], ["Holding", r.benchmark]])),
+          h("div", { class: "w6" }, h("h3", null, "Numbers"), compareMetrics([...(r.validation ? [["Search", r.training], ["Confirming", r.validation]] : [["Older data", r.in_sample]]), ["Unseen", r.out_of_sample], ["Walk-forward", r.walk_forward?.metrics], ["Holding", r.benchmark]])),
           h("div", { class: "w6" }, h("h3", null, "Checks"), h("ul", { class: "list small" }, r.checks.map((c) => h("li", null, chip(c.passed === null ? "Not tested" : c.passed ? "Passed" : "Failed", c.passed === null ? "plain" : c.passed ? "good" : "bad"), ` ${words(c.check)}: ${c.detail}`))))),
+        settingsMap(r.settings_map),
+        r.finalists?.length > 1 ? h("details", null, h("summary", null, "The best settings of the search"), h("p", { class: "small muted" }, "Each of them was tried on the next part of the data. The one whose weaker result is the best was chosen."), table([{ title: "Settings", cell: (x) => Object.entries(x.settings).map(([k, v]) => `${words(k)} ${v}`).join(", ") }, { title: "Search: Sharpe", right: true, cell: (x) => num(x.training_sharpe) }, { title: "Confirming: Sharpe", right: true, cell: (x) => num(x.validation_sharpe) }, { title: "Trades", right: true, cell: (x) => num(x.validation_trades, 0) }], r.finalists)) : null,
         h("details", null, h("summary", null, "Settings used"), facts(Object.entries(r.settings).map(([k, v]) => [words(k), String(v)]))),
         r.costs?.runs ? h("details", null, h("summary", null, "If charges were higher"), table([{ title: "Charges", cell: (x) => `${num(x.cost_multiple, 1)}×` }, { title: "Return", right: true, cell: (x) => pct(x.return_pct) }, { title: "Sharpe", right: true, cell: (x) => num(x.sharpe_ratio) }], r.costs.runs)) : null,
         r.walk_forward?.folds ? h("details", null, h("summary", null, "Walk-forward periods"), table([{ title: "Tested", cell: (x) => `${day(x.test_start)} to ${day(x.test_end)}` }, { title: "Return", right: true, cell: (x) => signed(x.test_return_pct, (v) => pct(v)) }, { title: "Sharpe", right: true, cell: (x) => num(x.test_sharpe) }, { title: "Trades", right: true, cell: (x) => num(x.test_trades, 0) }], r.walk_forward.folds)) : null,
@@ -103,6 +111,15 @@ export async function page(root, _params, ctx) {
         h("details", null, h("summary", null, `Trades (${r.trades.length})`), table([{ title: "In", cell: (t) => time(t.entry_time) }, { title: "Out", cell: (t) => time(t.exit_time) }, { title: "Side", cell: (t) => words(t.side) }, { title: "Prices", right: true, cell: (t) => `${price(t.entry_price)} → ${price(t.exit_price)}` }, { title: "Result", right: true, cell: (t) => signed(t.net_profit, (v) => num(v, 0)) }, { title: "Why it ended", cell: (t) => words(t.reason) }], r.trades.slice(-200).reverse())),
         h("details", null, h("summary", null, "How this was tested"), h("dl", { class: "facts small" }, Object.entries(r.disclosure).filter(([, v]) => typeof v === "string" || Array.isArray(v)).flatMap(([k, v]) => [h("dt", null, words(k)), h("dd", null, Array.isArray(v) ? v.join(" ") : v)]))),
         h("div", { class: "small muted row" }, dataClass(r.disclosure.data.data_class), `${r.disclosure.data.bars} bars from ${sourceName(r.disclosure.data.source)}, ${day(r.disclosure.data.first_bar)} to ${day(r.disclosure.data.last_bar)}. Test ${r.run_id}.`)));
+  }
+
+  function settingsMap(map) {
+    if (!map?.sharpe) return null;
+    const [across, down] = [words(map.across), words(map.down)];
+    return h("details", { open: "" }, h("summary", null, "Map of settings"),
+      h("div", { class: "stack" }, h("p", { class: "small muted" }, `Return for the risk (Sharpe) on the older data for ${across.toLowerCase()} and ${down.toLowerCase()} together. A broad green area is a good sign. One green spot among red ones is luck. The framed one is in use.`),
+        matrix({ label: "Return for the risk with other settings", across, down, columns: map.columns, rows: map.rows, values: map.sharpe, chosen: map.chosen, most: 2 }),
+        h("p", { class: "small muted" }, `${pct(map.profitable_share * 100, 0)} of these pairs made money.`)));
   }
 
   function comparison(r) {
@@ -142,11 +159,36 @@ export async function page(root, _params, ctx) {
   }
   async function again(id) {
     const r = await api.post(`/research/experiments/${id}/repeat`);
-    toast(r.same_result ? "The same test gives the same result." : `The result changed. ${r.reasons.join(" ")}`, r.same_result ? "" : "bad");
+    toast(r.same_result ? ["The same test gives the same result.", ...r.reasons].join(" ") : `The result changed. ${r.reasons.join(" ")}`, r.same_result ? "" : "bad");
   }
-  const records = () => load(saved, async () => { const [versions, tests] = await Promise.all([api.get("/strategies/versions"), api.get("/research/experiments?limit=30")]); return { versions, tests }; }, ({ versions, tests }) => h("div", { class: "stack" },
-    versions.length ? table([{ title: "Strategy", cell: (v) => [v.name, h("span", { class: "sub" }, `Version ${v.version}, ${byId.get(v.strategy_id)?.name || v.strategy_id}`)] }, { title: "Stage", cell: (v) => chip(words(v.stage), v.stage === "paper" ? "good" : "plain") }, { title: "Saved", tight: true, cell: (v) => when(v.created_at) }], versions, { caption: "Saved strategies", cards: true }) : null,
-    table([{ title: "Test", cell: (t) => [words(t.strategy === "all" ? "Comparison" : t.strategy), h("span", { class: "sub" }, `${t.instrument}, ${t.timeframe}`)] }, { title: "Unseen return", right: true, cell: (t) => (t.return_pct === null || t.return_pct === undefined ? "–" : pct(t.return_pct)) }, { title: "Evidence", cell: (t) => (t.evidence ? chip(words(t.evidence), VERDICT[t.evidence] || "plain") : "–") }, { title: "Run", tight: true, cell: (t) => when(t.created_at) }, { title: "", cell: (t) => (t.kind === "strategy" ? button("Open", async () => { put(output, result(await api.get(`/research/experiments/${t.run_id}`))); output.scrollIntoView({ behavior: "smooth" }); }, "small") : null) }], tests, { empty: "No tests yet.", caption: "Earlier tests", cards: true })), { keep: true });
+
+  const show = (node) => { put(output, node); output.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  const drawTrial = (trial) => put(output, trialCard(trial, { again: drawTrial, changed: records }));
+  const openTrial = async (id) => { drawTrial(await api.get(`/strategies/trials/${encodeURIComponent(id)}`)); output.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  async function begin(version) {
+    const sure = await confirm("Start the paper trial?", "The strategy is followed on new prices with paper money for at least 90 days and 20 finished trades. Its settings stay fixed. No order is sent anywhere.", "Start the trial");
+    if (!sure) return;
+    const trial = await api.post(`/strategies/versions/${encodeURIComponent(version.id)}/trial`, { experiment_id: version.experiment_id });
+    toast("The trial has begun.");
+    drawTrial(trial);
+    await records();
+  }
+  async function retire(version) {
+    if (!(await confirm("Retire this strategy?", "A running trial ends. The strategy stays in the list, so its record is kept.", "Retire"))) return;
+    await api.put(`/strategies/versions/${encodeURIComponent(version.id)}/stage`, { stage: "retired" });
+    await records();
+  }
+  const next = (v, trials) => {
+    const trial = trials.find((t) => t.version_id === v.id && ["running", "passed"].includes(t.status));
+    return h("div", { class: "row" },
+      trial ? button("Open the trial", () => openTrial(trial.id), "small") : v.experiment_id && v.stage !== "retired" ? button("Start a paper trial", () => begin(v), "small") : null,
+      v.stage === "retired" ? null : button("Retire", () => retire(v), "small quiet"));
+  };
+  const records = () => load(saved, async () => { const [versions, trials, tests] = await Promise.all([api.get("/strategies/versions"), api.get("/strategies/trials"), api.get("/research/experiments?limit=30")]); return { versions, trials, tests }; }, ({ versions, trials, tests }) => h("div", { class: "stack" },
+    versions.length ? table([{ title: "Strategy", cell: (v) => [v.name, h("span", { class: "sub" }, `Version ${v.version}, ${byId.get(v.strategy_id)?.name || v.strategy_id}`)] }, { title: "Progress", full: true, cell: (v) => way(v.stage) }, { title: "Saved", tight: true, cell: (v) => when(v.created_at) }, { title: "", cell: (v) => next(v, trials) }], versions, { caption: "Saved strategies", cards: true }) : null,
+    trials.length ? [h("h3", null, "Paper trials"), trialTable(trials, openTrial)] : null,
+    h("h3", null, "Earlier tests"),
+    table([{ title: "Test", cell: (t) => [words(t.strategy === "all" ? "Comparison" : t.strategy), h("span", { class: "sub" }, `${t.instrument}, ${t.timeframe}`)] }, { title: "Unseen return", right: true, cell: (t) => (t.return_pct === null || t.return_pct === undefined ? "–" : pct(t.return_pct)) }, { title: "Evidence", cell: (t) => (t.evidence ? chip(words(t.evidence), VERDICT[t.evidence] || "plain") : "–") }, { title: "Run", tight: true, cell: (t) => when(t.created_at) }, { title: "", cell: (t) => (t.kind === "strategy" ? button("Open", async () => show(result(await api.get(`/research/experiments/${t.run_id}`))), "small") : null) }], tests, { empty: "No tests yet.", caption: "Earlier tests", cards: true })), { keep: true });
   build("test");
   await records();
   void evidence; void money;

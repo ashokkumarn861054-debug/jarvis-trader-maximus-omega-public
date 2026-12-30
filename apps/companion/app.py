@@ -528,10 +528,15 @@ class OnlyOne(QObject):
         """Say ``show`` or ``end`` to the companion that is already there."""
         socket = QLocalSocket()
         socket.connectToServer(self._name)
-        if socket.waitForConnected(1000):
-            socket.write(word)
-            socket.waitForBytesWritten(1000)
-            socket.disconnectFromServer()
+        if not socket.waitForConnected(1000):
+            return
+        socket.write(word)
+        socket.waitForBytesWritten(1000)
+        # The listener hangs up once it has read the word. Hanging up first can lose the word on Windows.
+        ends = time.monotonic() + 3
+        while socket.state() is QLocalSocket.LocalSocketState.ConnectedState and time.monotonic() < ends:
+            QCoreApplication.processEvents()
+            time.sleep(0.005)
 
     def gone(self, wait_ms: int = 8000) -> bool:
         """Whether the other companion has ended."""
@@ -541,11 +546,14 @@ class OnlyOne(QObject):
         socket = self._server.nextPendingConnection() if self._server else None
         if socket is None:
             return
-        socket.waitForReadyRead(300)
+        if not socket.bytesAvailable():
+            socket.waitForReadyRead(1000)
         word = bytes(socket.readAll().data())
         socket.disconnectFromServer()
         socket.deleteLater()
-        (self.ended if word == b"end" else self.called).emit()
+        signal = {b"show": self.called, b"end": self.ended}.get(word)
+        if signal is not None:
+            signal.emit()
 
 
 def stop(folder: Path) -> int:

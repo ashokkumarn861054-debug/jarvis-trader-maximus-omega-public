@@ -13,7 +13,13 @@ from core.contracts.market import CandleSeries, series_from_arrays
 from core.contracts.schemas import OrderSide
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import InsufficientDataError, InvalidRequestError
-from services.execution.costs import Product, cost_in_quote_currency, round_trip_cost_fraction, trading_costs
+from services.execution.costs import (
+    Product,
+    cost_in_quote_currency,
+    holding_rates,
+    round_trip_cost_fraction,
+    trading_costs,
+)
 from services.markets.calendars import get_calendar
 from services.markets.instruments import get_instrument
 from services.quantitative.regimes import Regime, classify_regime, regime_history
@@ -24,7 +30,7 @@ from tests.support.series import walk_series
 
 FREE = BacktestConfig(
     initial_capital=100_000.0, risk_per_trade=0.01, spread=0.0, fixed_commission=0.0, impact_coefficient=0.0,
-    allow_short=True,
+    holding_rate=0.0, allow_short=True,
 )  # fmt: skip
 AAPL = get_instrument("AAPL")
 
@@ -382,3 +388,78 @@ def test_opening_range_uses_the_first_minutes_only():
     )
     assert np.flatnonzero(signals.direction)[0] == 10 and signals.stop_distance[10] == pytest.approx(2.0)
     assert signals.direction[:10].sum() == 0
+
+
+# Keeping a position overnight -----------------------------------------------------------------------------
+
+USUAL = dataclasses.replace(FREE, holding_rate=None)
+
+
+def held(config, side=1, *, instrument=AAPL, price=100.0, stop=5.0):
+    """One position on a flat price, from Wednesday 3 to Wednesday 10 January 2024: seven nights with a weekend."""
+    days = [datetime(2024, 1, 1, tzinfo=UTC) + timedelta(days=i) for i in range(35)]
+    series = bars(flat(25, price), symbol=instrument.symbol)
+    candles = zip(series.candles, [d for d in days if d.weekday() < 5], strict=True)
+    series = dataclasses.replace(series, candles=tuple(c.model_copy(update={"timestamp": d}) for c, d in candles))
+    result = run_backtest(series, instrument, scripted({1: side, 6: 0}, stop=stop), None, config, first_bar=1)
+    assert (result.trades[0].exit_time - result.trades[0].entry_time).days == 7
+    return result
+
+
+def test_a_share_bought_with_own_money_costs_nothing_overnight():
+    trade = held(USUAL).trades[0]
+    assert (trade.quantity, trade.holding, trade.costs) == (200, 0.0, 0.0)
+
+
+def test_only_the_borrowed_part_of_a_position_pays_interest():
+    trade = held(dataclasses.replace(USUAL, risk_per_trade=0.05, max_leverage=2.0), stop=2.5).trades[0]
+    # 2,000 shares for 200,000 in an account of 100,000, so 100,000 is borrowed at 6.75% a year.
+    assert trade.quantity == 2000 and trade.holding == pytest.approx(100_000 * 0.0675 * 7 / 365)
+    assert trade.net == pytest.approx(-trade.holding)
+
+
+def test_a_short_position_and_a_currency_pair_pay_on_their_whole_value():
+    short = held(USUAL, -1).trades[0]
+    assert short.holding == pytest.approx(200 * 100 * 0.01 * 7 / 365)
+    euro = get_instrument("EURUSD")
+    lira = dataclasses.replace(euro, quote_currency="TRY")
+    for side, pair, rate in ((1, euro, 0.01), (-1, euro, 0.01), (1, lira, 0.04)):
+        trade = held(USUAL, side, instrument=pair, price=1.1, stop=0.05).trades[0]
+        value = trade.quantity * pair.contract_size * 1.1
+        assert trade.side == side and trade.holding == pytest.approx(value * rate * 7 / 365)
+
+
+def test_an_own_rate_replaces_the_usual_one_and_every_cost_can_be_multiplied():
+    own = dataclasses.replace(USUAL, holding_rate=0.10)
+    result = held(own, -1)
+    trade = result.trades[0]
+    assert trade.holding == pytest.approx(200 * 100 * 0.10 * 7 / 365)
+    assert held(dataclasses.replace(own, cost_multiple=2.0), -1).trades[0].holding == pytest.approx(2 * trade.holding)
+    assert result.equity[-1] == pytest.approx(100_000 + trade.net)
+    assert result.metrics()["holding_costs"] == pytest.approx(trade.holding, abs=0.01)
+    assert trade.as_dict()["holding_costs"] == pytest.approx(trade.holding, abs=0.01)
+
+
+def test_a_day_trade_pays_nothing_overnight():
+    series = series_from_arrays(
+        "AAPL", Timeframe.H1, *(np.full(40, 100.0) for _ in range(4)), np.full(40, 1e9),
+        start=datetime(2024, 1, 2, 15, tzinfo=UTC),
+    )  # fmt: skip
+    trade = run_backtest(series, AAPL, scripted({1: -1, 3: 0}), None, USUAL, first_bar=1).trades[0]
+    assert (trade.exit_time - trade.entry_time).total_seconds() == 7200 and trade.holding == 0.0
+
+
+@pytest.mark.parametrize(
+    ("symbol", "source"), [("RELIANCE.NS", "Zerodha"), ("AAPL", "Alpaca"), ("EURUSD", "OANDA"), ("BTCUSD", "Kraken")]
+)
+def test_every_market_says_what_its_overnight_cost_is_based_on(symbol, source):
+    item = get_instrument(symbol)
+    rates = holding_rates(item)
+    assert source in rates.basis and max(rates.borrowed_money, rates.currency_position) > 0
+    assert "as you entered" in holding_rates(item, 0.2).basis
+
+
+def test_the_worst_stretch_of_twenty_bars_is_reported():
+    equity = np.concatenate([np.full(30, 100.0), np.linspace(100, 80, 11), np.full(30, 90.0)])
+    assert performance(equity, [], 252)["worst_20_bars_pct"] == pytest.approx(-20.0)
+    assert performance(equity[:30], [], 252)["worst_20_bars_pct"] is None

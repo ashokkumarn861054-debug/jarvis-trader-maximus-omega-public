@@ -10,6 +10,7 @@ import pytest
 
 from core.contracts.market import OrderBookSnapshot, TradePrint
 from core.contracts.vocabulary import Timeframe
+from infrastructure.database.models import ExperimentRecord
 from tests.support.server import SHARE, Person, Server, running_server
 
 OTHERS = ("TCS.NS", "INFY.NS")
@@ -105,6 +106,40 @@ def test_saved_strategy_versions_move_only_with_evidence(person: Person) -> None
     retired = ok(person.put(f"/strategies/versions/{saved['id']}/stage", {"stage": "retired"}))
     assert retired["stage"] == "retired"
     assert [v["name"] for v in ok(person.get("/strategies/versions"))] == ["steady"]
+
+
+def test_a_paper_trial_is_started_followed_and_stopped(server: Server, person: Person) -> None:
+    other = server.person("trial_reader", role="viewer")
+    settings = {"fast": 5, "slow": 20}
+    saved = ok(person.post("/strategies/versions", {"name": "trial", "strategy": "ema_crossover", "params": settings}))
+    with server.container.db.session() as db:
+        now = server.clock()
+        db.add(
+            ExperimentRecord(
+                id="exp_trial", user_id=person.user_id, kind="strategy", strategy="ema_crossover", instrument=SHARE,
+                timeframe="D1", data_fingerprint="d", config_fingerprint="c", code_version="v", seed=7,
+                config_json={"instrument": SHARE, "timeframe": "D1", "config": {}}, is_real_data=True, created_at=now,
+                result_json={
+                    "settings": saved["settings"], "verdict": {"evidence": "weak", "summary": "It may be luck."},
+                    "out_of_sample": {
+                        "return_pct": 5.0, "sharpe_ratio": 0.9, "max_drawdown_pct": 8.0, "average_r": 0.2,
+                    },
+                },
+            )
+        )  # fmt: skip
+    start = f"/strategies/versions/{saved['id']}/trial"
+    assert person.post(start, {"experiment_id": "exp_none"}).status_code == 404
+    assert other.post(start, {"experiment_id": "exp_trial"}).status_code == 403
+    trial = ok(person.post(start, {"experiment_id": "exp_trial"}))
+    assert (trial["status"], trial["stage"], trial["days_needed"]) == ("running", "paper", 90)
+    assert person.post(start, {"experiment_id": "exp_trial"}).status_code == 409
+    assert [t["id"] for t in ok(person.get("/strategies/trials"))] == [trial["id"]]
+    assert ok(person.post(f"/strategies/trials/{trial['id']}/follow"))["checked_at"]
+    assert ok(person.get(f"/strategies/trials/{trial['id']}"))["finished_trades"] == []
+    assert other.get(f"/strategies/trials/{trial['id']}").status_code == 404
+    assert person.put(f"/strategies/versions/{saved['id']}/stage", {"stage": "ready"}).status_code == 400
+    assert ok(person.post(f"/strategies/trials/{trial['id']}/stop"))["status"] == "stopped"
+    assert person.post(f"/strategies/trials/{trial['id']}/follow").status_code == 409
 
 
 def test_portfolio_weights_back_test_and_pairs(person: Person) -> None:

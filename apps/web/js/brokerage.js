@@ -60,6 +60,7 @@ function sheet(o) {
     ["Broker", h("strong", null, words(o.broker))], ["Account", h("strong", null, accountName(o))],
     ["Price", priceLine(o)],
     ["Valid", `${o.time_in_force === "GTC" ? "Until you cancel it" : "Today"}, ${o.product === "intraday" ? "closed the same day" : "for delivery"}`],
+    o.strategy_tag ? ["Strategy", o.strategy_tag] : null,
     ["Value", h("strong", null, money(o.order_value, p.currency || "INR"), p.currency !== p.account_currency ? ` (${own(o.account_value)})` : "")],
     ["Loss at the stop", o.reduces ? "Makes a position smaller" : p.risk_amount ? `${own(p.risk_amount)}, ${num((p.risk_pct || 0) * 100, 2)}% of the account` : "Not limited: no stop"],
     o.stop_loss ? ["Stop-loss", price(o.stop_loss)] : null, o.take_profit ? ["Take profit", price(o.take_profit)] : null,

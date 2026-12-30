@@ -17,10 +17,16 @@ import httpx
 from core.configuration.settings import Settings
 from core.contracts.broker import BrokerOrderRequest, Environment
 from core.contracts.schemas import OrderSide, OrderType
-from infrastructure.database.models import BrokerAccountRecord, SecondFactorRecord
+from infrastructure.database.models import (
+    BrokerAccountRecord,
+    SecondFactorRecord,
+    StrategyTrialRecord,
+    StrategyVersionRecord,
+)
 from services.execution.gateway.assembly import BrokerTrading, assemble
 from services.execution.gateway.authorizations import PHRASE, PROOF, LiveBounds
 from services.execution.gateway.switches import KillSwitches
+from services.research.trials import StrategyTrials
 from tests.support.market import NSE_OPEN, Clock
 from tests.support.trading import USER, Desk, make_desk
 
@@ -265,6 +271,24 @@ class BrokerDesk:
             USER, self.account_id, LiveBounds(**{**bounds, **changes}), PHRASE, PROOF
         )
 
+    def prove(self, name: str, instrument: str = RELIANCE, **changes: Any) -> None:
+        """A saved strategy that passed its paper trial on this share a moment ago."""
+        now, key = self.desk.clock(), f"stv_{name}"
+        with self.desk.db.session() as db:
+            db.add(
+                StrategyVersionRecord(
+                    id=key, user_id=USER, name=name, version=1, template_id="ema_crossover", params_json={},
+                    fingerprint="f", stage="ready", created_at=now,
+                )
+            )  # fmt: skip
+            db.flush()
+            fields: dict[str, Any] = {
+                "id": f"trl_{name}", "user_id": USER, "version_id": key, "experiment_id": "exp_1",
+                "instrument": instrument, "timeframe": "D1", "status": "passed", "code_version": "c", "config_json": {},
+                "expected_json": {}, "counts_from_ts": 0, "result_json": {}, "started_at": now, "checked_at": now,
+            }  # fmt: skip
+            db.add(StrategyTrialRecord(**{**fields, **changes}))
+
     def wait(self, seconds: float) -> None:
         self.desk.clock.advance(seconds=seconds)
         self.desk.market.clear_cache()
@@ -278,7 +302,8 @@ class BrokerDesk:
 def build(desk: Desk, settings: Settings, broker: FakeUpstox, process_id: str = "first-run") -> BrokerTrading:
     return assemble(
         desk.db, settings, desk.clock, desk.market, desk.authority, KillSwitches(desk.db, desk.clock),
-        desk.engine.user_limits, client=broker.client(), process_id=process_id,
+        desk.engine.user_limits, StrategyTrials(desk.db, desk.market, desk.clock).ready, client=broker.client(),
+        process_id=process_id,
     )  # fmt: skip
 
 
