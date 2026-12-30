@@ -1,13 +1,13 @@
 # Verification report
 
-APEX-QUANTUM 5.0.0, checked on 2026-12-30 13:37 UTC at commit `79e8642b8ffe` with 37 files changed since. This page is made from the files in `docs/evidence` by `python scripts/build_verification_report.py`; no number is typed by hand.
+APEX-QUANTUM 5.0.0, checked on 2026-12-30 13:42 UTC at commit `eb84ce829cdd`. This page is made from the files in `docs/evidence` by `python scripts/build_verification_report.py`; no number is typed by hand.
 
 ## How far each kind of proof goes
 
 | Level | What it means | Result |
 |---|---|---|
-| L0 | Rules and calculations on their own, and checks of the files | 0 tests passed, and formatting, lint, types, and security rules are clean |
-| L1 | Parts working together, with stand-ins for everything outside | 0 tests passed |
+| L0 | Rules and calculations on their own, and checks of the files | 1,283 tests passed, and formatting, lint, types, and security rules are clean |
+| L1 | Parts working together, with stand-ins for everything outside | 1,405 tests passed |
 | L2 | A provider's practice or sandbox account | **Not reached.** No practice account was available |
 | L3 | Real outside services, reading only | 19 of 19 questions to real sources answered on 2026-12-30 |
 | L4 | Real orders with real money | **Never.** This software has not sent one real order |
@@ -18,7 +18,7 @@ A stand-in proves that our side is right. It does not prove that a broker or an 
 
 ## Commands and outcomes
 
-`python scripts/verify.py --static --report docs/evidence/verify.json` runs them all, in 7 seconds on the computer below.
+`python scripts/verify.py --parts 4 --save-times` runs them all, in 230 seconds on the computer below.
 
 | Check | Command | Outcome | What it said |
 |---|---|---|---|
@@ -30,8 +30,14 @@ A stand-in proves that our side is right. It does not prove that a broker or an 
 | known vulnerabilities | `pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940` | passed | No known vulnerabilities found, 1 ignored |
 | web scripts | `node --check on every file of apps/web` | passed | 44 files |
 | migrations | `python -m scripts.migrate; alembic downgrade base; alembic upgrade head` | passed | up, down, and up again |
+| all tests together | `pytest` | passed | 2690 of 2690 tests ran, 0 failed, 2 skipped |
+| coverage | `coverage report` | passed | TOTAL 27742 1325 95% |
+| the running server | `python -m scripts.live_smoke_test` | passed | SMOKE_PASS version=5.0.0 agents_run=15 connection_tools=12 audit_events=4 |
 
-**Counts.** 0 tests: 0 passed, 0 failed, 0 left out.
+**Counts.** 2,690 tests: 2,688 passed, 0 failed, 2 left out.
+
+- Left out: `tests.companion.test_hologram::test_windows_reads_a_sentence_and_tells_each_word: the voices are a part of Windows`
+- Left out: `tests.companion.test_hologram::test_starting_with_windows_is_turned_on_and_off: this is about the sign-in of Windows`
 
 **Coverage** is the share of code lines that ran during the tests. coverage.py measures it over `apps`, `core`, `services`, `adapters`, and `infrastructure`. The scripts, the web pages, and the companion's own process are not in it. A line that ran is not yet a line that is right.
 
@@ -45,7 +51,7 @@ A stand-in proves that our side is right. It does not prove that a broker or an 
 | system | Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39 |
 | processors | 4 |
 | Node.js | v22.24.0 |
-| PostgreSQL | not used |
+| PostgreSQL | used |
 | fastapi | 0.169.1 |
 | pydantic | 2.14.4 |
 | sqlalchemy | 2.1.10 |
@@ -101,19 +107,19 @@ GitHub repeats the checks on every push, on Linux with Python 3.11 and on Window
 
 ## What it needs from a computer
 
-`python scripts/measure_pc.py` starts the real server with simulated prices and measures it. It uses no graphics card.
+`python scripts/measure_pc.py` starts the real server with simulated prices and measures it. It uses no graphics card. The Linux column was measured on this build machine. The Windows column was measured on GitHub's hosted Windows machine, with the script set to two cores; a home Windows PC is not measured yet.
 
-|  | Linux 6.18.44-fc-v5796, 2 cores, Python 3.11.18 |
-|---|---|
-| From start to ready | 1.8 s |
-| Memory after the start | 239 MB |
-| Memory after agents, a back-test, and the assistant | 302 MB |
-| Memory after 30 seconds of hard work | 382 MB |
-| One processor core while nobody asks | 0.4% |
-| First assistant answer | 2,402 ms |
-| First back-test of 1,500 bars | 401 ms |
-| A price while strategy tests and agents run, typical | 17 ms |
-| The same, 95 of 100 are faster than | 55 ms |
+|  | Linux 6.18.44-fc-v5796, 2 cores, Python 3.11.18 | Windows 2025Server, 2 cores, Python 3.15.3 |
+|---|---|---|
+| From start to ready | 1.8 s | 4.1 s |
+| Memory after the start | 239 MB | 227 MB |
+| Memory after agents, a back-test, and the assistant | 302 MB | 274 MB |
+| Memory after 30 seconds of hard work | 382 MB | 328 MB |
+| One processor core while nobody asks | 0.4% | 0.3% |
+| First assistant answer | 2,402 ms | 3,147 ms |
+| First back-test of 1,500 bars | 401 ms | 444 ms |
+| A price while strategy tests and agents run, typical | 17 ms | 13 ms |
+| The same, 95 of 100 are faster than | 55 ms | 43 ms |
 
 ## Known defects and risks
 
@@ -141,6 +147,7 @@ No failing test and no open defect is known at this commit. What the software do
 ## Evidence
 
 - [`docs/evidence/pc-linux.json`](evidence/pc-linux.json)
+- [`docs/evidence/pc-windows.json`](evidence/pc-windows.json)
 - [`docs/evidence/sources.json`](evidence/sources.json)
 - [`docs/evidence/verify.json`](evidence/verify.json)
 - The tests themselves, in `tests`. [TESTING.md](TESTING.md) says what each folder checks.

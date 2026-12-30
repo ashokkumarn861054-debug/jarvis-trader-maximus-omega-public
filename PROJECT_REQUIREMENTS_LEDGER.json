@@ -1958,7 +1958,7 @@
   {
    "id": "V5-12",
    "area": "Version 5: prices and news",
-   "description": "Each price has one word for its state (live, delayed, historical, cached, simulated, unavailable), and its way from the source can be opened.",
+   "description": "Each price has one word for its state (live, delayed, historical, cached, unconfirmed, simulated, estimated, or unavailable), and its way from the source can be opened.",
    "priority": "P0",
    "depends_on": [],
    "implementation": [

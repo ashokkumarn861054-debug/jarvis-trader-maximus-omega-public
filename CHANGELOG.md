@@ -29,7 +29,7 @@
 ### Added: prices and news
 - Every listed Indian share, fund, index, and future, about as many as the exchange has, read once a day.
 - Prices that jump or contradict themselves are set aside. One word beside each price says what it is (live, delayed,
-  historical, cached, simulated, unavailable), and its way from the source can be opened.
+  historical, cached, unconfirmed, simulated, estimated, or unavailable), and its way from the source can be opened.
 - Headlines of eight official feeds with source, time, and what is confirmed, contradictions between them, and the
   official calendar of 2027. News of single Indian companies comes through your own Upstox account.
 

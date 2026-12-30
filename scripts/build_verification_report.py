@@ -184,7 +184,9 @@ def _computers(evidence: Mapping[str, Any]) -> list[str]:
         "## What it needs from a computer",
         "",
         "`python scripts/measure_pc.py` starts the real server with simulated prices and measures it. It "
-        "uses no graphics card.",
+        "uses no graphics card. The Linux column was measured on this build machine. The Windows column was "
+        "measured on GitHub's hosted Windows machine, with the script set to two cores; a home Windows PC is not "
+        "measured yet.",
         "",
         *_table(head, rows),
     ]

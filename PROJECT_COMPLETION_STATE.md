@@ -219,7 +219,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 |---|---|---|---|---|
 | V5-10 | P1 | Every listed Indian share, fund, index, and future, read once a day. | LIVE READ-ONLY VERIFIED |  |
 | V5-11 | P0 | Prices that jump or contradict themselves are set aside and never used for an order. | LOCALLY VERIFIED |  |
-| V5-12 | P0 | Each price has one word for its state (live, delayed, historical, cached, simulated, unavailable), and its way from the source can be opened. | LOCALLY VERIFIED |  |
+| V5-12 | P0 | Each price has one word for its state (live, delayed, historical, cached, unconfirmed, simulated, estimated, or unavailable), and its way from the source can be opened. | LOCALLY VERIFIED |  |
 | V5-13 | P2 | Live prices over one connection for each instrument; late ones are dropped and gaps reported. | LIVE READ-ONLY VERIFIED |  |
 | V5-14 | P1 | News of official publishers with source, time, and what is confirmed; contradictions are shown; the official calendar of 2027. | LIVE READ-ONLY VERIFIED |  |
 | V5-15 | P2 | News and dates of single Indian companies through your own Upstox account. | LOCALLY VERIFIED | Try it with a real sign-in. |

@@ -78,7 +78,8 @@ language, the voice, its speed, and where speech becomes text.
 - The browser turns speech into text. Chrome sends the sound to Google, Edge to Microsoft, and Safari to Apple. The page
   says which one before the first recording, and asks. A browser that can do it on the computer is offered as a choice.
 - The application gets only the text. It has no route that accepts sound, and it keeps no recording.
-- While it listens, the button and the orb show it. Speaking again interrupts an answer that is being read.
+- While it listens, the button and the orb show it. The browser decides when a sentence has ended and then stops by itself;
+  the button shows that it has stopped. Speaking again interrupts an answer that is being read.
 - A wake word is off, and can be turned on only where speech stays on the computer.
 - "Buy 10 Reliance at 1500" fills in the order form and stops there. You read it and press the button yourself, and a
   real order still needs its own confirmation. Voice alone never authorizes anything.
