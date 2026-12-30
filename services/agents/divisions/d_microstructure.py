@@ -39,7 +39,7 @@ D = Division("D")
         "walls": "Up to five levels a side that hold at least four times the average of the others, largest first",
     },
     limits=(
-        "Orders can be cancelled at any moment.",
+        "Orders can be canceled at any moment.",
         "Exists only where a source publishes its book, such as Binance.",
     ),
 )

@@ -65,7 +65,7 @@ workers, since jobs take a lease; rate limits are then per process. SQLite is fo
 
 ## Cost
 
-The software has no licence fee of its own here. What can cost money: a server or hosting plan, a paid data plan, and
+The software has no license fee of its own here. What can cost money: a server or hosting plan, a paid data plan, and
 paid AI models (capped by `APEX_AI_DAILY_BUDGET_USD`). Free data tiers have daily limits and are for personal use.
 
 ## Checked so far

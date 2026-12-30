@@ -450,7 +450,7 @@ class IndependentRiskAuthority:
             report.add(
                 "volatility",
                 ok,
-                f"Annualised volatility is {market.annual_volatility:.0%}; the limit is "
+                f"Annualized volatility is {market.annual_volatility:.0%}; the limit is "
                 f"{policy.max_annual_volatility:.0%}.",
                 market.annual_volatility,
                 policy.max_annual_volatility,

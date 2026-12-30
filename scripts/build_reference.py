@@ -139,7 +139,7 @@ _INSTRUMENT_LISTS = [
     "one of MCX. After its last day it stays readable and is marked as ended.",
     "- `NIFTY-IT.IX` is an index. Nobody can buy an index itself.",
     "- Futures are for research. There is no paper trading in them, because margin calls and the settlement on "
-    "the last day are not modelled, and no broker connection takes them. Options are left out.",
+    "the last day are not modeled, and no broker connection takes them. Options are left out.",
     "- When the lists are loaded, a code that is not in them is refused instead of guessed.",
     "",
     "## How wrong prices are kept out",
@@ -248,7 +248,7 @@ def markets_page() -> str:
         "## Price sources",
         "",
         "Besides these, you can import your own CSV or NSE/BSE UDiFF files, which are used first. Simulated prices "
-        "exist for development only: they are off by default, refused in production, and labelled everywhere.",
+        "exist for development only: they are off by default, refused in production, and labeled everywhere.",
         "",
         "| Source | Needs | Kind of data | Bar lengths | Terms | Called for real |",
         "|---|---|---|---|---|---|",

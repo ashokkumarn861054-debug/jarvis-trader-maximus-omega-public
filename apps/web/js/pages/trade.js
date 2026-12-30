@@ -3,7 +3,7 @@ import { bars, lineChart } from "../charts.js";
 import { positionColumns, ticket } from "../ticket.js";
 import { amount, button, card, check, chip, dataClass, dialog, field, h, input, keepFresh, load, money, notice, num, pageHead, pct, price, put, select, signed, stat, stats, table, tabs, toast, when, words } from "../ui.js";
 
-const STATUS = { PENDING: ["Waiting", "warn"], FILLED: ["Open", "good"], CLOSED: ["Closed", "plain"], REJECTED: ["Refused", "bad"], CANCELLED: ["Cancelled", "plain"] };
+const STATUS = { PENDING: ["Waiting", "warn"], FILLED: ["Open", "good"], CLOSED: ["Closed", "plain"], REJECTED: ["Refused", "bad"], CANCELLED: ["Canceled", "plain"] };
 export const statusChip = (s) => { const [text, kind] = STATUS[s] || [words(s), "plain"]; return chip(text, kind); };
 
 /** A reason in full, but folded when it is long. */
@@ -50,7 +50,7 @@ export async function page(root, _params, ctx) {
         { title: "Level", right: true, cell: (o) => price(o.limit_price ?? o.stop_price) },
         { title: "Stop / target", right: true, cell: (o) => [price(o.stop_loss), h("span", { class: "sub" }, price(o.take_profit))] },
         { title: "Placed", tight: true, cell: (o) => when(o.created_at) },
-        { title: "", cell: (o) => (canTrade ? button("Cancel", async () => { await api.post(`/demo/orders/${o.order_id}/cancel`); toast("Order cancelled."); await refresh(); }, "small") : null) },
+        { title: "", cell: (o) => (canTrade ? button("Cancel", async () => { await api.post(`/demo/orders/${o.order_id}/cancel`); toast("Order canceled."); await refresh(); }, "small") : null) },
       ], p.pending_orders, { empty: "No waiting orders.", caption: "Waiting orders", cards: true }));
       return h("div", { class: "stack" },
         p.emergency_stop ? notice("bad", "Emergency stop is on", "New positions are blocked. Press the red button at the top again to turn it off.") : null,

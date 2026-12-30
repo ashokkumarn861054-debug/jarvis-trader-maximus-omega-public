@@ -58,7 +58,7 @@ def upgrade_database(database_url: str) -> MigrationResult:
     """Bring a database to the latest schema.
 
     * An empty database gets the current schema directly.
-    * A database made by an older release, which never recorded a revision, is recognised by its tables and
+    * A database made by an older release, which never recorded a revision, is recognized by its tables and
       upgraded.
     * Everything happens in one transaction, so a failure leaves the database as it was.
     """
@@ -83,7 +83,7 @@ def upgrade_database(database_url: str) -> MigrationResult:
                 broken = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
                 if broken:
                     raise ConfigurationError(
-                        f"The upgrade was cancelled: {len(broken)} row(s) refer to records that do not exist."
+                        f"The upgrade was canceled: {len(broken)} row(s) refer to records that do not exist."
                     )
             return MigrationResult("upgraded", before or _LEGACY_REVISION, head)
     finally:

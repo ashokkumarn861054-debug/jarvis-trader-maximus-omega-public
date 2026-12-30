@@ -154,6 +154,6 @@ server needs HTTPS in front, the two secrets, and backups ([DEPLOYMENT.md](DEPLO
 3. It has not run for days at a time.
 4. The price sources have been used for days, not weeks.
 5. No AI model, broker account, or practice account has been tried.
-6. The repository has no licence file.
+6. The repository has no license file.
 
 [KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md) has the full list.

@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from core.contracts.vocabulary import source_name
 from services.agents.framework import AGENTS, AgentResult, AgentStatus, Need
 
 MAX_ITEMS = 24
@@ -81,11 +82,12 @@ def gather(results: Sequence[AgentResult]) -> list[Evidence]:
         if r.status is not AgentStatus.OK or set(AGENTS[r.agent_id].needs) & _PRIVATE:
             continue
         times = [str(s.get("price_time") or s.get("last_bar") or "") for s in r.sources]
+        prices = [f"{s['symbol']} from {source_name(str(s['source']))}" for s in r.sources if s.get("source")]
         found.append(
             Evidence(
                 f"E{len(found) + 1}", r.agent_id, r.title, r.division, r.summary, _short(r.data), r.stance,
                 r.confidence, r.is_real_data, max(times, default="") or None,
-                tuple(dict.fromkeys(f"{s['symbol']} from {s['source']}" for s in r.sources if s.get("source")))[:3],
+                tuple(dict.fromkeys(prices))[:3],
                 r.run_id,
             )
         )  # fmt: skip

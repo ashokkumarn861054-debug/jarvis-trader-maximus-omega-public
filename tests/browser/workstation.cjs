@@ -622,7 +622,7 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await page.getByLabel("Chart picture").setInputFiles({ name: "other.png", mimeType: "image/png", buffer: Buffer.from(picture, "base64") });
     await page.getByRole("button", { name: "Read picture" }).click();
     const verdict = page.locator(".verdict");
-    await verdict.getByRole("link", { name: "Analyse RELIANCE.NS" }).waitFor({ timeout: 60000 });
+    await verdict.getByRole("link", { name: "Analyze RELIANCE.NS" }).waitFor({ timeout: 60000 });
     check(/not found in real prices|not compared/i.test(await verdict.innerText()), `made-up bars were found: ${await verdict.innerText()}`);
     const kept = await page.locator("section.card tbody tr").count();
     await page.getByRole("button", { name: "Only draw, without saving" }).click();
@@ -740,7 +740,7 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await box().getByRole("button", { name: "Send this real order to Upstox" }).click();
     await box().locator(".chip", { hasText: "Open" }).waitFor();
     await box().getByRole("button", { name: "Cancel this order" }).click();
-    await box().locator(".chip", { hasText: "Cancelled" }).waitFor();
+    await box().locator(".chip", { hasText: "Canceled" }).waitFor();
     await box().getByRole("button", { name: "Close", exact: true }).click();
   });
 
@@ -837,10 +837,10 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await page.setViewportSize({ width: 1366, height: 900 });
   });
 
-  await step("the colours are kept after a reload", async () => {
+  await step("the colors are kept after a reload", async () => {
     await go("#/settings");
     for (const theme of ["light", "dark"]) {
-      await page.getByLabel("Colours").selectOption(theme);
+      await page.getByLabel("Colors").selectOption(theme);
       await page.reload();
       await settled();
       check(await page.evaluate(() => document.documentElement.dataset.theme) === theme, `${theme} was forgotten`);

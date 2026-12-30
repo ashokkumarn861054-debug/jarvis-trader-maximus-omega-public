@@ -16,7 +16,7 @@ from services.council.evidence import Evidence
 def evidence(number: int, agent: str = "momentum", stance: float | None = 0.5, **changes: Any) -> Evidence:
     base = Evidence(
         f"E{number}", agent, agent.title(), "B", "RSI is 61 and momentum points up.", {"rsi": 61.4}, stance, 0.4, True,
-        "2026-12-28", ("RELIANCE.NS from upstox",), None,
+        "2026-12-28", ("RELIANCE.NS from Upstox",), None,
     )  # fmt: skip
     return replace(base, **changes)
 
@@ -121,7 +121,7 @@ def test_what_the_members_share_is_said_plainly() -> None:
     both = overlap(claims, ITEMS, makers, ["jarvis", "ultron", "technical"], "RELIANCE.NS")
     assert both["repeated"] == [["C1", "C2"]] and both["separate"] == 1
     assert both["makers"] == ["Anthropic", "OpenAI"] and "share the same mistakes" in both["notes"][1]
-    assert "RELIANCE.NS from upstox" in both["notes"][0] and "weak support" in both["notes"][0]
+    assert "RELIANCE.NS from Upstox" in both["notes"][0] and "weak support" in both["notes"][0]
     alone = overlap(claims[:1], ITEMS, makers, ["ultron"], "RELIANCE.NS")
     assert "Only one company's model" in alone["notes"][1]
     nobody = overlap([], ITEMS, makers, ["technical"], "RELIANCE.NS")

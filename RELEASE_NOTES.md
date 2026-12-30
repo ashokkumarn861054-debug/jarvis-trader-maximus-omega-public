@@ -16,7 +16,7 @@ checked, and [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) what it cannot do.
 
 ## If you used a version before that
 
-- Your old paper orders are kept and labelled simulated, because their prices were made up.
+- Your old paper orders are kept and labeled simulated, because their prices were made up.
 - API keys made then keep the permissions they were given, and the default included paper trading. Revoke any you no
   longer use.
 

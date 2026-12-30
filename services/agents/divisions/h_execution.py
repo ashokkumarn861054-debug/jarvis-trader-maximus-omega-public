@@ -386,7 +386,7 @@ def limit_order_logic(ctx: AgentContext, params: LimitParams) -> AgentOutput:
     outputs={
         "safe": "Whether all checks passed",
         "problems": "Checks that failed",
-        "worst_price": "Price beyond which the order should be cancelled",
+        "worst_price": "Price beyond which the order should be canceled",
         "spread": "Present spread as a fraction of the price",
         "move_in_deviations": "Move since the last close in usual daily moves",
     },

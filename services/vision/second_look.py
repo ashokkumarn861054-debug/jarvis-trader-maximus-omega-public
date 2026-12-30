@@ -1,7 +1,7 @@
 """A second look at a candle that seems to differ from the real bar.
 
-Bands, averages, and labels lie over the candles of most charts. One in the colour of the candles makes a candle look
-longer or moves its open or close, and one in another colour hides a part of it. So before a candle is called
+Bands, averages, and labels lie over the candles of most charts. One in the color of the candles makes a candle look
+longer or moves its open or close, and one in another color hides a part of it. So before a candle is called
 different, the pixels are asked whether the real candle can lie there after all.
 """
 
@@ -44,7 +44,7 @@ class SecondLook:
                 rest = min(int((self._filled[rows, c] & ~self._lines[rows, c]).sum()) for c in columns)
             else:
                 rest = max(int((~self._filled[rows, c] & ~self._over[rows, c]).sum()) for c in columns)
-            if rest > limit and not self._crossed(place, rows):
+            if rest > limit and not self._crossed(place, float(read[end])):
                 return False
         return True
 
@@ -62,15 +62,13 @@ class SecondLook:
         half = self._candles.pixels.width / 2
         return self._inside([round(self._candles.x[place] - half + 0.5), round(self._candles.x[place] + half - 0.5)])
 
-    def _crossed(self, place: int, rows: Rows) -> bool:
-        """Whether something in the colour of the candles stands beside these rows, where neither candle has its body.
+    def _crossed(self, place: int, end: float) -> bool:
+        """Whether something in the color of the candles stands beside this end, where neither candle has its body.
 
-        That is a line which could not be followed, for example in a compressed picture.
+        That is a line which could not be followed, for example in a compressed picture. It can have made the end.
         """
-        if not len(rows):
-            return False
-        room = round(1.5 * self._candles.spacing)  # A steep line is higher on one side of the candle than on the other.
-        near = np.arange(max(0, rows[0] - room), min(len(self._filled), rows[-1] + room + 1))
+        room = 1.5 * self._candles.spacing  # A steep line is higher on one side of the candle than on the other.
+        near = self._between(end - room, end + room)
         for side in (-1, 1):
             middle = self._candles.x[place] + side * self._candles.spacing / 2
             beside = near

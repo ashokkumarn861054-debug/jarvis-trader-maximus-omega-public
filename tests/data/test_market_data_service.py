@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -175,8 +176,47 @@ class TestFreshness:
         assert quote.last == 104 and quote.data_class is DataClass.END_OF_DAY and quote.spread_is_estimated
         assert quote.timestamp == datetime(2026, 6, 12, 10, 10, tzinfo=UTC)
 
+    @pytest.mark.parametrize(
+        ("data_class", "last", "stale"),
+        [(DataClass.END_OF_DAY, 104.0, False), (DataClass.LIVE, 103.0, True)],
+    )
+    def test_an_old_close_gives_way_to_a_newer_daily_bar(self, data_class: DataClass, last: float, stale: bool) -> None:
+        # Upstox did this in the night after a session: its answer was a stored copy without the last close.
+        clock = Clock(SATURDAY)
+        source = ScriptedProvider(clock, data_class=data_class)
+        source.set_closes("RELIANCE.NS", "D1", [100, 101, 102, 103, 104])
+        source.set_price("RELIANCE.NS", 103.0)
+        source.quote_time = datetime(2026, 6, 11, 10, 0, tzinfo=UTC)
+        quote = service(clock, source).get_quote("RELIANCE.NS")
+        assert (quote.last, quote.is_stale) == (last, stale)
+
+    def test_an_old_close_stays_when_the_daily_bars_are_as_old(self) -> None:
+        clock = Clock(SATURDAY)
+        source = ScriptedProvider(clock, data_class=DataClass.END_OF_DAY)
+        source.series = daily_bars_until(datetime(2026, 6, 12, 5, 0, tzinfo=UTC), [101, 102, 103])
+        source.set_price("RELIANCE.NS", 103.0)
+        source.quote_time = datetime(2026, 6, 11, 10, 10, tzinfo=UTC)
+        quote = service(clock, source).get_quote("RELIANCE.NS")
+        assert quote.last == 103 and quote.stale_reason == "the newest close available is from 11 Jun 2026"
+
+
+def daily_bars_until(now: datetime, closes: Sequence[float]) -> dict[tuple[str, Timeframe], RawBars]:
+    """What a source had at an earlier moment."""
+    earlier = ScriptedProvider(Clock(now))
+    earlier.set_closes("RELIANCE.NS", "D1", closes)
+    return earlier.series
+
 
 class TestBars:
+    def test_an_older_copy_does_not_hide_a_bar_that_is_stored(self) -> None:
+        clock, db = Clock(SATURDAY), memory_database()
+        source = ScriptedProvider(clock)
+        source.set_closes("RELIANCE.NS", "D1", [100, 101, 102, 103, 104])
+        service(clock, source, db=db).get_candles("RELIANCE.NS", "D1", 5)
+        source.series = daily_bars_until(datetime(2026, 6, 12, 5, 0, tzinfo=UTC), [98, 99, 100, 101, 102, 103])
+        series = service(clock, source, db=db).get_candles("RELIANCE.NS", "D1", 10)
+        assert [c.close for c in series.candles] == [98, 99, 100, 101, 102, 103, 104]
+
     def test_bar_still_forming_is_kept_apart(self) -> None:
         clock = Clock(datetime(2026, 6, 10, 15, 30, tzinfo=UTC))
         source = ScriptedProvider(clock)

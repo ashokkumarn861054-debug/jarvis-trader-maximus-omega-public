@@ -206,7 +206,7 @@
   {
    "id": "ARC-05",
    "area": "Architecture",
-   "description": "Configuration drives behaviour and a bad one stops the start.",
+   "description": "Configuration drives behavior and a bad one stops the start.",
    "priority": "P0",
    "depends_on": [],
    "implementation": [
@@ -449,7 +449,7 @@
   {
    "id": "AGT-02",
    "area": "Specialist agents",
-   "description": "Each agent has a test of its own behaviour.",
+   "description": "Each agent has a test of its own behavior.",
    "priority": "P1",
    "depends_on": [
     "AGT-01"
@@ -536,7 +536,7 @@
    "implementation": [
     "services/agents/divisions"
    ],
-   "acceptance": "Each capability has an agent with a behaviour test.",
+   "acceptance": "Each capability has an agent with a behavior test.",
    "evidence": [
     "file:tests/agents/test_division_a.py"
    ],
@@ -555,7 +555,7 @@
    "implementation": [
     "services/agents/divisions"
    ],
-   "acceptance": "Each capability has an agent with a behaviour test.",
+   "acceptance": "Each capability has an agent with a behavior test.",
    "evidence": [
     "file:tests/agents/test_division_b.py"
    ],
@@ -574,7 +574,7 @@
    "implementation": [
     "services/agents/divisions"
    ],
-   "acceptance": "Each capability has an agent with a behaviour test.",
+   "acceptance": "Each capability has an agent with a behavior test.",
    "evidence": [
     "file:tests/agents/test_division_c.py"
    ],
@@ -593,7 +593,7 @@
    "implementation": [
     "services/agents/divisions"
    ],
-   "acceptance": "Each capability has an agent with a behaviour test.",
+   "acceptance": "Each capability has an agent with a behavior test.",
    "evidence": [
     "file:tests/agents/test_division_d.py"
    ],
@@ -612,7 +612,7 @@
    "implementation": [
     "services/agents/divisions"
    ],
-   "acceptance": "Each capability has an agent with a behaviour test.",
+   "acceptance": "Each capability has an agent with a behavior test.",
    "evidence": [
     "file:tests/agents/test_division_e.py"
    ],
@@ -631,7 +631,7 @@
    "implementation": [
     "services/agents/divisions"
    ],
-   "acceptance": "Each capability has an agent with a behaviour test.",
+   "acceptance": "Each capability has an agent with a behavior test.",
    "evidence": [
     "file:tests/agents/test_division_f.py"
    ],
@@ -650,7 +650,7 @@
    "implementation": [
     "services/agents/divisions"
    ],
-   "acceptance": "Each capability has an agent with a behaviour test.",
+   "acceptance": "Each capability has an agent with a behavior test.",
    "evidence": [
     "file:tests/agents/test_division_g.py"
    ],
@@ -669,7 +669,7 @@
    "implementation": [
     "services/agents/divisions"
    ],
-   "acceptance": "Each capability has an agent with a behaviour test.",
+   "acceptance": "Each capability has an agent with a behavior test.",
    "evidence": [
     "file:tests/agents/test_division_h.py"
    ],
@@ -688,7 +688,7 @@
    "implementation": [
     "services/agents/divisions"
    ],
-   "acceptance": "Each capability has an agent with a behaviour test.",
+   "acceptance": "Each capability has an agent with a behavior test.",
    "evidence": [
     "file:tests/agents/test_division_i.py"
    ],
@@ -707,7 +707,7 @@
    "implementation": [
     "services/agents/divisions"
    ],
-   "acceptance": "Each capability has an agent with a behaviour test.",
+   "acceptance": "Each capability has an agent with a behavior test.",
    "evidence": [
     "file:tests/agents/test_division_j.py"
    ],
@@ -953,7 +953,7 @@
    "implementation": [
     "services/markets"
    ],
-   "acceptance": "Unsupported and research-only markets are labelled.",
+   "acceptance": "Unsupported and research-only markets are labeled.",
    "evidence": [
     "tests/api/test_remaining_routes.py::test_the_instrument_catalogue_and_its_categories",
     "tests/release/test_generated_pages.py::test_the_reference_page_is_current",
@@ -1905,7 +1905,7 @@
   {
    "id": "V5-02",
    "area": "Version 5: name and workstation",
-   "description": "A workstation at a professional level: mission control, up to four linked charts with an engine of its own, risk centre, dark and light, phone width.",
+   "description": "A workstation at a professional level: mission control, up to four linked charts with an engine of its own, risk center, dark and light, phone width.",
    "priority": "P1",
    "depends_on": [],
    "implementation": [
@@ -2026,6 +2026,34 @@
    "status": "LOCALLY VERIFIED",
    "remaining": "Try it with a real sign-in.",
    "blocker": "A real Upstox account that is signed in on the Brokers page."
+  },
+  {
+   "id": "V5-16",
+   "area": "Version 5: prices and news",
+   "description": "Read a picture of a chart: candles, scale, averages, instrument, and bar size; structure and zones as hypotheses; all of it compared with real prices.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/vision/reading.py",
+    "services/vision/candles.py",
+    "services/vision/compare.py",
+    "services/vision/second_look.py",
+    "services/vision/scale.py",
+    "apps/web/js/pictureview.js",
+    "scripts/measure_chart_reader.py"
+   ],
+   "acceptance": "What the picture shows, what it may mean, and what real prices say stay apart, each with its certainty; a genuine chart is found and a changed candle is named; without prices or a name it says that nothing was compared.",
+   "evidence": [
+    "tests/quant/test_chart_pictures.py",
+    "tests/api/test_intelligence_api.py",
+    "tests/security/test_screenshot_reading.py",
+    "tests/browser/test_workstation.py",
+    "file:docs/evidence/chart-pictures.json",
+    "file:docs/CHART_PICTURES.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "Try pictures from other charting programs.",
+   "blocker": ""
   },
   {
    "id": "V5-20",

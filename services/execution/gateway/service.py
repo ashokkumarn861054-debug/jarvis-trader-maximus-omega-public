@@ -153,7 +153,7 @@ class OrderGateway:
             return None if value is None else exact(value)
 
         if request.expires_at is not None:
-            raise InvalidRequestError("Broker orders end with the day, or stay until cancelled. Choose one of these.")
+            raise InvalidRequestError("Broker orders end with the day, or stay until canceled. Choose one of these.")
         if request.signal_timestamp is not None and request.signal_timestamp.tzinfo is None:
             raise InvalidRequestError("The signal's time needs a time zone.")
         return Wanted(
@@ -463,7 +463,7 @@ class OrderGateway:
             detail = exc.message if isinstance(exc, ApexError) else "The broker's answer could not be read."
             reason = f"{detail} The order is being looked at again."
         else:
-            reason = "The broker is cancelling it."
+            reason = "The broker is canceling it."
         with self._db.session() as db:
             fresh = self._book.own(db, user_id, order_id, lock=True)
             if OrderState(fresh.state) in _WORKING:
@@ -649,7 +649,7 @@ class OrderGateway:
     # Emergency stops ------------------------------------------------------------------------------------
 
     def stop(self, user_id: str, scope: str, target: str = "", reason: str = "", *, is_admin: bool = False) -> Stop:
-        """Turn a stop on. New orders are blocked before anything is cancelled."""
+        """Turn a stop on. New orders are blocked before anything is canceled."""
         if scope == "account":
             self._accounts.get(user_id, target)
         return self._switches.set(user_id, scope, target, reason, is_admin=is_admin)

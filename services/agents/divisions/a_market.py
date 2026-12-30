@@ -251,7 +251,7 @@ def commodity_market(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     "index_market",
     "Index analysis",
     purpose="Reads the health of the home market's index and compares expected with actual volatility.",
-    method="Distance from the yearly high, 200-day average, and the volatility index minus realised volatility",
+    method="Distance from the yearly high, 200-day average, and the volatility index minus realized volatility",
     needs=_GROUP,
     outputs={
         "index": "The index that was read",

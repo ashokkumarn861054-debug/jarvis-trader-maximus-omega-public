@@ -25,7 +25,7 @@ from core.contracts.broker import (
     TimeInForce,
 )
 from core.contracts.schemas import MarketClass, MarketQuote, OrderSide, OrderType, RiskDecision
-from core.contracts.vocabulary import DataClass
+from core.contracts.vocabulary import DataClass, source_name
 from core.money import plain
 from infrastructure.database.models import BrokerAccountRecord, OrderIntentRecord
 from services.brokers.accounts import CONNECTED
@@ -327,7 +327,7 @@ class Judge:
         add("PRICE_FRESH", fresh, "The price is current.", f"The price cannot be used: {reason or 'it is out of date'}")
         accepted = (DataClass.LIVE,) if live else (DataClass.LIVE, DataClass.DELAYED)
         entitled = quote is not None and quote.data_class in accepted
-        source = quote.provider if quote is not None else ""
+        source = source_name(quote.provider) if quote is not None else ""
         add(
             "PRICE_ENTITLED", entitled, f"The price is {'live' if live else 'recent'} and comes from {source}.",
             f"Orders need a live price that you are entitled to. The price at hand is "
@@ -402,8 +402,8 @@ class Judge:
             return
         verdict.report.add(
             Group.INTEGRITY, "PRICE_AGREES", apart <= MAX_DISAGREEMENT,
-            f"The broker and {own.provider} agree on the price to {apart:.2%}.",
-            f"The broker and {own.provider} disagree on the price by {apart:.2%}. The most allowed is "
+            f"The broker and {source_name(own.provider)} agree on the price to {apart:.2%}.",
+            f"The broker and {source_name(own.provider)} disagree on the price by {apart:.2%}. The most allowed is "
             f"{MAX_DISAGREEMENT:.1%}.",
         )  # fmt: skip
 

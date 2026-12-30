@@ -24,7 +24,7 @@ The choices that shape this build, and why. Change one only with a reason at lea
 | Prices come only from named sources or imported files; "no data" is a normal answer | The earlier release showed made-up prices as real | Some pages are empty until a source is set up |
 | Where a price bar does not say what happened first, assume the worse outcome | Results should err against the strategy | Back-tests look weaker |
 | The paper account and the back-tester share fill and fee rules | A tested strategy is then paper-traded on the same assumptions | A change affects both |
-| API keys can read, analyse, and paper-trade, never manage or administer | A leaked key cannot take over an account | Automation cannot change settings |
+| API keys can read, analyze, and paper-trade, never manage or administer | A leaked key cannot take over an account | Automation cannot change settings |
 | Audit entries are chained and signed with the server's secret | Edits and deletions are detectable | Losing the secret makes old entries unverifiable |
 | NSE files are imported by hand, and Upstox closes registration | Their terms allow private use only, or no automated collection | Less convenient |
 | Machine-learning libraries are used for research results only | Too little data to trust them with orders | No model-driven trading |

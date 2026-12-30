@@ -22,7 +22,7 @@ _SYSTEM = (Need.SYSTEM,)
 
 
 class QuestionParams(AgentParams):
-    question: str = Field(default="Analyse this market", max_length=2000, description="What you want to know")
+    question: str = Field(default="Analyze this market", max_length=2000, description="What you want to know")
 
 
 @I.agent(
@@ -38,7 +38,7 @@ class QuestionParams(AgentParams):
         "agents": "Agents that would work on it, in order",
         "needs_instrument": "Whether an instrument must be chosen first",
     },
-    limits=("Recognises English words only. The AI planner, when a model is set up, understands more.",),
+    limits=("Recognizes English words only. The AI planner, when a model is set up, understands more.",),
 )
 def task_planning(ctx: AgentContext, params: QuestionParams) -> AgentOutput:
     instrument = instrument_in(params.question) or (ctx.instrument.symbol if ctx.has_instrument else None)
@@ -63,7 +63,7 @@ def task_planning(ctx: AgentContext, params: QuestionParams) -> AgentOutput:
         "by_status": "Runs by outcome",
         "slowest": "The five slowest runs",
         "failing": "Agents that failed or timed out, with counts",
-        "registered": "Number of agents in the catalogue",
+        "registered": "Number of agents in the catalog",
     },
     limits=("Covers your own most recent 500 runs.",),
 )

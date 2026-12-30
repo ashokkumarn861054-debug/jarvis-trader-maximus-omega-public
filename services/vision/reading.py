@@ -25,6 +25,7 @@ from services.markets.names import instruments_in
 from services.ocr.extractor import Word, as_printed, words_in
 from services.quantitative.indicators import atr, ema, sma
 from services.quantitative.structure import (
+    StructureEvent,
     candle_patterns,
     chart_patterns,
     market_structure,
@@ -85,7 +86,8 @@ class _Fit:
         off = checked & (distance > limit)
         # Compression blurs thin ends away. That makes a candle shorter, never longer, and leaves its body in place.
         high, low, _, close = match.off.T
-        unclear = off & (covered | ((np.abs(close) <= limit) & (high >= -limit) & (low <= limit)))
+        shorter = (np.abs(close) <= limit) & (high >= -limit) & (low <= limit)
+        unclear = off & (covered | shorter | (candles.beside & (distance <= 5 * limit)))
         look = SecondLook(candles, limit)
         for i in np.flatnonzero(off & ~unclear):
             unclear[i] = look.fits(int(i), match.off[i])
@@ -186,15 +188,20 @@ def interpretation(bars: CandleSeries, *, share_read: float, has_prices: bool) -
 
     if len(bars) >= 17:
         found = market_structure(bars)
-        why = "No close has passed an earlier turning point."
+        statement, why = f"The chart shows {_TREND[found.trend]}.", "No close has passed an earlier turning point."
+        turned = False
         if found.breaks:
             sign = found.breaks[-1]
+            turned = sign.event is StructureEvent.CHANGE_OF_CHARACTER
             what, side = ("rose above", "high") if sign.direction == 1 else ("fell below", "low")
             level = f" at {_money(sign.level)}" if has_prices else ""
             ago = len(bars) - 1 - sign.index
             when = "in the last candle" if ago == 0 else f"{ago} candle{'s' if ago > 1 else ''} before the last"
             why = f"The newest sign: a close {what} the {side} before it{level}, {when}."
-        add("trend", f"The chart shows {_TREND[found.trend]}.", why, sure if len(found.breaks) > 1 else "weak")
+        if turned:
+            statement = f"{_TREND[-found.trend].capitalize()} may have turned into {_TREND[found.trend]}."
+            why += " It is the first of its kind. A second one would confirm the turn."
+        add("trend", statement, why, sure if len(found.breaks) > 1 and not turned else "weak")
     for zone in zones_of(bars):
         place = f"between {_money(zone['low'])} and {_money(zone['high'])}" if has_prices else (
             "below the last price" if zone["kind"] == "support" else "above the last price"
@@ -248,19 +255,25 @@ class ChartReader:
                 "drawing": None,
             }  # fmt: skip
         fit, tried = self._search(candles, reading.covered, symbols, frames)
-        times = _times_the_real_prices(reading.scale, candles, fit.match) if fit and reading.scale else None
-        misread = fit is not None and reading.scale is not None and times is None
-        if misread:
-            reading = replace(reading, scale=None)
+        remark, scale = None, reading.scale
+        if fit is not None and scale is not None:
+            times = _times_the_real_prices(scale, candles, fit.match)
+            points = 0 if times is None or times <= 0 else round(float(np.log10(times)))
+            if times is None:
+                remark = (
+                    "The numbers beside the chart do not fit these prices. They were read wrongly or changed, so the "
+                    "real prices are used."
+                )
+                reading = replace(reading, scale=None)
+            elif points and abs(times / 10.0**points - 1) < 0.01:
+                remark = "The decimal points beside the chart could not be read. They were set as in the real prices."
+                reading = replace(reading, scale=scale.divided_by(10.0**points))
         price_at = reading.scale.price_at if reading.scale else fit.match.price_at if fit else None
         lowest = float(np.nanmax(candles.bottom)) + 1
         bars = _as_bars(candles, price_at or (lambda row: lowest - row))
         market = self._market(candles, reading, fit, tried, symbols, frame_read)
-        if misread:
-            market["notes"].append(
-                "The numbers beside the chart do not fit these prices. They were read wrongly or changed, so the real "
-                "prices are used."
-            )
+        if remark:
+            market["notes"].append(remark)
         question = None
         if not symbols:
             question = "Which instrument is it? With its name, the picture can be compared with real prices."
@@ -340,7 +353,7 @@ class ChartReader:
             where = " and ".join(dict.fromkeys(t["instrument"] for t in looked))
             if candles.share_seen < 0.85 or candles.seen.sum() < 25:
                 return _not_compared("Too few candles were read clearly to find them among the real prices.", tried)
-            if candles.doubtful.mean() > 0.2:
+            if (candles.doubtful | candles.beside).mean() > 0.2:
                 return _not_compared("Lines in the colors of the candles hide too much of them to find them.", tried)
             return {
                 "state": "differs", "tried": tried,

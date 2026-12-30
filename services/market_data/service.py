@@ -369,6 +369,10 @@ class MarketDataService:
                 if best is not None and len(best) >= count:
                     break
             if best is not None:
+                # A source may answer from a copy that was made before its last bar was added.
+                kept = self._stored(instrument, tf, count, end) if self._is_behind(best, instrument) else None
+                if kept is not None and len(kept) >= len(best) and not self._is_behind(kept, instrument):
+                    return kept
                 return best
             if stored is not None:
                 note = "No source could supply newer bars, so these may be out of date."
@@ -660,7 +664,7 @@ class MarketDataService:
                     continue
                 quote = self.screen_quote(quote, instrument)
                 if quote.doubt is None:
-                    return quote
+                    return self._or_newer_close(quote, instrument)
                 # Another source may confirm the price or have the right one.
                 doubtful = doubtful or quote
             if doubtful is not None:
@@ -692,6 +696,16 @@ class MarketDataService:
         stored = self._stored(instrument, Timeframe.D1, 1, None)
         fresh = stored is not None and stored.end is not None and self._clock() - stored.end <= timedelta(days=12)
         return stored.candles[-1].close if stored is not None and fresh else None
+
+    def _or_newer_close(self, quote: MarketQuote, instrument: Instrument) -> MarketQuote:
+        """The daily bars' close instead, when it is newer than the end-of-day price that a source gave."""
+        if quote.data_class in (DataClass.LIVE, DataClass.DELAYED):
+            return quote
+        session = instrument.calendar.last_completed_session(self._clock())
+        if session is None or trading_day(quote.timestamp, instrument) >= session.day:
+            return quote
+        daily = self._quote_from_daily(instrument)
+        return daily if daily is not None and daily.timestamp > quote.timestamp else quote
 
     def _quote_from_daily(self, instrument: Instrument) -> MarketQuote | None:
         """Last daily close as an end-of-day quote, when no source has a current price."""

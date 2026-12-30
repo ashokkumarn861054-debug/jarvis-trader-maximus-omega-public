@@ -21,7 +21,7 @@ The results of the last build are in [VERIFICATION_REPORT.md](VERIFICATION_REPOR
 | Level | Meaning | Where |
 |---|---|---|
 | L0 | Rules and calculations on their own, and checks of the files | `pytest -m L0`, and the static checks |
-| L1 | Parts working together, with labelled stand-ins for prices, brokers, AI models, and clocks | `pytest -m L1` |
+| L1 | Parts working together, with labeled stand-ins for prices, brokers, AI models, and clocks | `pytest -m L1` |
 | L2 | A provider's practice or sandbox account | Not reached. It needs your account ([BROKERS.md](BROKERS.md)) |
 | L3 | Real outside services, reading only | `python scripts/check_sources.py`, which you start yourself |
 | L4 | A real order with real money | Never done |
@@ -33,8 +33,8 @@ right and says nothing about the real service, so no automated test counts as mo
 
 | Folder | Level | What it covers |
 |---|---|---|
-| `tests/agents` | L0 | Every agent: its own behaviour, the contract each must keep, and what it says without data. Two files run the whole team (L1) |
-| `tests/quant` | L0 | Indicators, statistics, volatility, portfolio, and model code against known answers and reference libraries |
+| `tests/agents` | L0 | Every agent: its own behavior, the contract each must keep, and what it says without data. Two files run the whole team (L1) |
+| `tests/quant` | L0 | Indicators, statistics, volatility, portfolio, and model code against known answers and reference libraries; drawn charts read back and compared with their prices |
 | `tests/strategy` | L0 | Back-test rules, costs, validation, look-ahead checks, saved strategies, and paper trials |
 | `tests/risk` | L0 | Every risk limit, both ways, and attempts to get round the layer |
 | `tests/security` | L0 | Settings, cryptography, guards, secrets in logs, the upload path, and permissions |

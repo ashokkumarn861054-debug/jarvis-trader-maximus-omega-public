@@ -266,7 +266,7 @@ def hyperparameter_optimization(ctx: AgentContext, params: TuneParams) -> AgentO
         "memorised": "Share of its apparent skill that disappears on unseen bars",
         "chance_of_rise": "Probability for the newest bar",
     },
-    limits=("Boosted trees memorise noisy prices easily.", _PAST_ONLY),
+    limits=("Boosted trees memorize noisy prices easily.", _PAST_ONLY),
 )
 def xgboost_model(ctx: AgentContext, params: LearnParams) -> AgentOutput:
     if not ml.xgboost_available():

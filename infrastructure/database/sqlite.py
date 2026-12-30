@@ -1,4 +1,4 @@
-"""SQLite behaviour shared by the application's engine and the one used for schema changes."""
+"""SQLite behavior shared by the application's engine and the one used for schema changes."""
 
 from __future__ import annotations
 

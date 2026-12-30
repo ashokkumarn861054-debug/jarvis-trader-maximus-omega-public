@@ -37,6 +37,13 @@ class PriceScale:
         value = (row - self.offset) / self.slope
         return float(np.exp(value)) if self.logarithmic else float(value)
 
+    def divided_by(self, factor: float) -> PriceScale:
+        """The same scale with every price divided by a factor, for numbers whose decimal point was not read."""
+        moved = tuple((row, price / factor) for row, price in self.labels)
+        if self.logarithmic:
+            return replace(self, offset=self.offset + float(np.log(factor)) * self.slope, labels=moved)
+        return replace(self, slope=self.slope * factor, labels=moved)
+
     def per_pixel(self, row: float) -> float:
         """The price between a row and the next. No reading of the picture can be finer than this."""
         return abs(self.price_at(row) - self.price_at(row + 1))

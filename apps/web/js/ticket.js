@@ -49,7 +49,7 @@ export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, o
   const whereField = field("Account", where);
   whereField.hidden = true;
   const product = select([["delivery", "Delivery"], ["intraday", "Closed the same day"]], "delivery");
-  const valid = select([["DAY", "Today"], ["GTC", "Until cancelled"]], "DAY");
+  const valid = select([["DAY", "Today"], ["GTC", "Until canceled"]], "DAY");
   const atBroker = h("div", { class: "fields" }, field("Kind of trade", product), field("Valid", valid));
   // An order can name a saved strategy, so that its results are counted together.
   const plan = select([["", "None"]], "");

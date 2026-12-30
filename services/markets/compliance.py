@@ -1,6 +1,6 @@
 """Jurisdiction and eligibility rules.
 
-These rules decide how an instrument is labelled, what the interface tells the user, and through which brokers a
+These rules decide how an instrument is labeled, what the interface tells the user, and through which brokers a
 real-money order could go at all. They never enable anything by themselves: an open route still needs the operator's
 switch, the owner's authorization, and every other check. They are a reading of public regulator pages on the date
 shown, not legal advice. A jurisdiction without loaded rules is reported as not assessed, and what is not assessed is
@@ -102,10 +102,10 @@ _INDIA: dict[MarketCategory, EligibilityRule] = {
     ),
     MarketCategory.FOREIGN_EXCHANGE: EligibilityRule(
         Eligibility.PERMITTED_WITH_CONDITIONS,
-        "Residents may deal only with authorised persons, on RBI-authorised platforms, or on NSE, BSE, and MSE.",
+        "Residents may deal only with authorized persons, on RBI-authorized platforms, or on NSE, BSE, and MSE.",
         (
             "Rupee currency derivatives are allowed only to hedge a contracted exposure.",
-            "Offshore retail forex platforms are not authorised, and RBI's Alert List of them is not exhaustive.",
+            "Offshore retail forex platforms are not authorized, and RBI's Alert List of them is not exhaustive.",
             "Remitting margin for online forex trading is not allowed.",
         ),
         (_RBI_FAQ, _LRS),
@@ -196,7 +196,7 @@ def effective_support(instrument: Instrument, jurisdiction: str) -> SupportState
     """Support after jurisdiction rules. A rule can only reduce support, never raise it.
 
     Paper trading of a product that is not permitted stays available as research only, so a user is not
-    encouraged to practise trades they may not place.
+    encouraged to practice trades they may not place.
     """
     if jurisdiction.upper() != "IN":
         return instrument.support

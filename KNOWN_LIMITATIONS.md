@@ -41,7 +41,7 @@ What this application does not do, does only roughly, or has not been checked. R
 - Just after a trade, stops and targets are checked against live prices only, until the next full bar.
 - An order filled inside a bar is stamped with the time the bar started.
 - The orders-per-hour limit does not count rejected orders.
-- Paper orders created by an earlier release are labelled simulated, because that release used made-up prices.
+- Paper orders created by an earlier release are labeled simulated, because that release used made-up prices.
 
 ## Market data
 
@@ -77,7 +77,10 @@ What this application does not do, does only roughly, or has not been checked. R
 - The assistant knows everyday names, such as "bitcoin" or "Reliance", only for the instruments listed in the
   application. For another Indian share, write its exchange symbol, such as `ABC.NS`.
 - News tone comes from a word list, which misses irony and context.
-- Reading a chart screenshot reports what is in the picture and never gives a direction.
+- A picture of a chart is read only if its candles are green and red. Pictures from other programs were not tried, only
+  drawn charts that imitate them and this program's own. Where lines have the color of the candles, some candles are
+  "not clear", and in compressed pictures about 1 in 100 real ones is wrongly called different
+  ([figures](docs/VERIFICATION_REPORT.md#reading-chart-pictures)). It never gives a direction.
 - An agent that runs out of time is reported as timed out, but its calculation stops only when it next checks.
 
 ## Broker accounts
@@ -130,4 +133,4 @@ What this application does not do, does only roughly, or has not been checked. R
 - A real phone or tablet. The pages were checked in a browser set to a phone-sized screen.
 - The container's text-recognition install step was run only by the automatic checks on GitHub.
 
-The repository has no licence file, so others have no stated right to use the code.
+The repository has no license file, so others have no stated right to use the code.

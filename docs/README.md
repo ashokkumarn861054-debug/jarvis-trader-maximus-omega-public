@@ -16,6 +16,7 @@ Start with the [front page](../README.md) and [Installation](INSTALLATION.md). T
 | How strategies are tested, and what counts as proof | [STRATEGIES.md](STRATEGIES.md) |
 | What the 130 agents do | [AGENTS.md](AGENTS.md) |
 | How ChatGPT, Claude, Gemini, and Perplexity take part | [AI_MODELS.md](AI_MODELS.md) |
+| What it reads from a picture of a chart | [CHART_PICTURES.md](CHART_PICTURES.md) |
 | How to use it from the Claude app | [MCP.md](MCP.md) |
 | The hologram and voice | [desktop/DESKTOP_COMPANION.md](desktop/DESKTOP_COMPANION.md) |
 | What protects you, and against what | [SECURITY.md](SECURITY.md), [security/THREAT_MODEL.md](security/THREAT_MODEL.md) |

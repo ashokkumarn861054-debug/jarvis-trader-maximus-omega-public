@@ -1,7 +1,7 @@
 """What an agent is: a named calculation with declared inputs, outputs, limits, and permissions.
 
 An agent gets data only through its :class:`AgentContext`, which refuses anything the agent did not declare. There is
-no permission for placing, changing, or cancelling an order, so no agent can do that whatever its code says. The
+no permission for placing, changing, or canceling an order, so no agent can do that whatever its code says. The
 furthest an agent can go is to ask the risk layer whether an order *would* be allowed.
 """
 

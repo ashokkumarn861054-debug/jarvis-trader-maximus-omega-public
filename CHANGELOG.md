@@ -10,7 +10,7 @@
   file from the Settings page. Docker volumes have new names; [OPERATIONS.md](docs/OPERATIONS.md) says how to keep the
   old ones.
 - A new workstation design, dark by default and light on request: mission control, a world clock with the hours of
-  eight markets, a price tape, a market map, and a risk centre with dials.
+  eight markets, a price tape, a market map, and a risk center with dials.
 - Charts are drawn by a new engine: candles, hollow candles, bars, line, area, and Heikin Ashi; zoom, drag, and pinch;
   21 indicators; trend lines, levels, boxes, Fibonacci levels, and a ruler that are kept; your trades on the chart.
 - The server needs a third less memory after the start (239 MB instead of 348) and starts in about 2 seconds, because
@@ -33,6 +33,11 @@
 - Headlines of eight official feeds with source, time, and what is confirmed, contradictions between them, and the
   official calendar of 2027. News of single Indian companies comes through your own Upstox account.
 
+### Added: chart pictures
+- A picture of a chart is read and compared with real prices: which instrument, bar size, and dates it shows, which
+  averages run over it, and which candles differ. What it shows, what it may mean, and what real prices say are kept
+  apart, and everything read is drawn over the picture ([how, and how well](docs/CHART_PICTURES.md)).
+
 ### Added: thinking
 - The AI council: JARVIS (ChatGPT), ULTRON (Claude), OPTIMUS PRIME (Gemini), and BUMBLEBEE (Perplexity) answer
   separately. Each claim is measured against the evidence, and disagreement is shown.
@@ -51,7 +56,8 @@
   order through its steps.
 - A copy of the database every day and before every upgrade; `restore-backup.bat` brings one back.
 - `python scripts/verify.py` runs every check with one command, `scripts/check_sources.py` asks the real price and news
-  sources, and `scripts/measure_pc.py` measures the program on your computer.
+  sources, `scripts/measure_pc.py` measures the program on your computer, and `scripts/measure_chart_reader.py` how well
+  chart pictures are read.
 
 ### Security
 - A [threat model](docs/security/THREAT_MODEL.md) for 14 kinds of attack, each with the tests that prove what stands
@@ -74,7 +80,7 @@ coverage and verification in the entries below should not be relied on. They are
 - New research tools, 130 specialist agents with a supervisor, and access to local or cloud language models.
 - Sign-in, roles, API key scopes, a signed audit log, and safer handling of uploads.
 - A new web application that works on phones, with a strict content security policy.
-- New database layout with a migration from the old one. Old paper orders are labelled simulated.
+- New database layout with a migration from the old one. Old paper orders are labeled simulated.
 
 ### Fixed after trying it on real prices (2026-12-29)
 - Agents no longer take luck for a pattern, and the assistant says whether any test of prediction beat chance.

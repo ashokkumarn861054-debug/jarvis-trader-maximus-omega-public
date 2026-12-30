@@ -15,7 +15,7 @@ const PROBLEMS = {
 const PAGES = {
   dashboard: ["mission control", "dashboard", "home"], markets: ["markets", "market overview"], charts: ["charts", "chart workspace"], trade: ["paper trading", "trading", "positions"],
   brokers: ["brokers"], portfolio: ["portfolio"], risk: ["risk center", "risk", "limits"], assistant: ["assistant", "ask jarvis"], council: ["council", "ai council"], agents: ["agents"],
-  lab: ["strategy lab", "lab", "strategies"], news: ["news", "news and events", "calendar"], screenshot: ["screenshot"], alerts: ["alerts", "notifications"], system: ["system health", "system"], settings: ["settings"],
+  lab: ["strategy lab", "lab", "strategies"], news: ["news", "news and events", "calendar"], screenshot: ["chart picture", "screenshot"], alerts: ["alerts", "notifications"], system: ["system health", "system"], settings: ["settings"],
 };
 
 const Engine = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;

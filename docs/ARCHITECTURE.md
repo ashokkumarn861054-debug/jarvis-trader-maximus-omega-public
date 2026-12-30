@@ -79,12 +79,12 @@ A dotted line decides nothing. What crosses each border, and who may decide what
 | `brokers` | Connections, encrypted tokens, permits, and comparison with what the broker says |
 | `companion` | Pairing codes and the few things a companion may do |
 | `accounts`, `monitoring`, `jobs` | People and keys; health and findings; what runs in the background and who runs it |
-| `ocr`, `vision` | Text and lines in screenshots of charts |
+| `ocr`, `vision` | Text, candles, scale, and averages in pictures of charts, compared with real prices ([CHART_PICTURES.md](CHART_PICTURES.md)) |
 
 ## Rules the design keeps
 
 - **A price is never made up.** If no source can answer, the request fails and says what each source said. Simulated
-  prices exist only when switched on and are labelled on every value.
+  prices exist only when switched on and are labeled on every value.
 - **The risk authority decides every new position** and signs its approval. The paper venue and the order gateway refuse
   an order without one. It imports nothing from agents, strategies, or models, and a test reads the imports.
 - **Agents, strategies, and AI models propose; they cannot act.** None of them can reach a broker, and a model's

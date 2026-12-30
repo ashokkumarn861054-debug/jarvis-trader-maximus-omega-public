@@ -13,7 +13,7 @@ const SEAT = { not_configured: ["No key yet", ""], not_tested: ["Key set, not tr
 const MEMBER = { asking: "Answering", answered: "Answered", no_key: "No key, so left out", skipped: "Left out", failed: "Could not answer", silent: "Had too little data" };
 const CHECK = {
   holds: ["Holds", "good", "Its numbers and direction agree with the evidence that it names."], reported: ["Reported", "fact", "A page on the web says so. It was not checked any further."],
-  opinion: ["Judgement", "model", "There is nothing to check it against, so it does not count."], contested: ["Contested", "warn", "The evidence that it names does not fully support it."],
+  opinion: ["Judgment", "model", "There is nothing to check it against, so it does not count."], contested: ["Contested", "warn", "The evidence that it names does not fully support it."],
   dropped: ["Dropped", "bad", "It failed a check and does not count."], unchecked: ["Being checked", "plain", ""],
 };
 const WAY = { up: ["▲", "Points up"], down: ["▼", "Points down"], flat: ["▬", "Points sideways"], none: ["•", "No direction"] };
@@ -21,7 +21,7 @@ const LEAN = { leans_up: "▲ Leans up", leans_down: "▼ Leans down", mixed: "M
 const ENDED = { stopped: "You stopped this session.", failed: "This session could not be finished.", interrupted: "The application was restarted during this session." };
 const ORDER = ["jarvis", "ultron", "optimus", "bumblebee"];
 const list = (items) => h("ul", { class: "plain" }, items.map((x) => h("li", null, x)));
-const way = (name) => h("span", { class: `way ${name}`, title: WAY[name][1] }, h("span", { "aria-hidden": "true" }, WAY[name][0]), h("span", { class: "visually-hidden" }, WAY[name][1]));
+const way = (name) => h("span", { class: `points ${name}`, title: WAY[name][1] }, h("span", { "aria-hidden": "true" }, WAY[name][0]), h("span", { class: "visually-hidden" }, WAY[name][1]));
 
 /** How a person gives a member its key. The key is never typed into this page. */
 function explainKey(seat, file) {
@@ -262,10 +262,10 @@ export async function page(root, params, ctx) {
     h("div", { class: "seats" }, ORDER.filter((id) => seats.has(id)).map((id) => seats.get(id).node)),
     ready ? null : h("div", { class: "seats-note" }, icon("council"), h("p", null, h("strong", null, "The council works without a key. "), "Until you add one, only the four desks of this program answer, and an empty seat stays empty. No other model plays it.")),
     h("div", { class: "grid" },
-      h("div", { class: "w8 stack" }, card("Convene the council", { wide: "hud" }, can ? form : notice("", "Your role can read sessions but not open one", "Ask an administrator for the trader role.")), place),
+      h("div", { class: "w8 stack" }, card("Convene the council", { wide: "hud" }, can ? form : notice("", "Your role can read sessions but not open one", "Ask an administrator for the trader role.")), place, card("Earlier sessions", {}, history)),
       h("div", { class: "w4 stack" }, card("Eight steps", {}, progress),
         card("The desks", { note: "They are ordinary programs, so they are always here and cost nothing." }, h("ul", { class: "desks" }, info.desks.map((d) => h("li", null, sigil(d.id), h("div", null, h("strong", null, d.title), h("span", { class: "sub" }, d.does)))))),
-        card("Earlier sessions", {}, history), card("Use and cost", {}, usage))));
+        card("Use and cost", {}, usage))));
   showSteps(null);
   put(place, card(null, {}, chamber(info, null)));
   await Promise.all([showHistory(), showUsage()]);

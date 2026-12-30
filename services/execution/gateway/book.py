@@ -213,7 +213,7 @@ def _reason(order: OrderIntentRecord, step: Step, report: BrokerOrder) -> str:
         price = f" at an average of {plain(float(order.average_price))}" if order.average_price else ""
         return f"Filled completely{price}."
     if step.state in (OrderState.CANCELLED, OrderState.EXPIRED):
-        what = "Cancelled" if step.state is OrderState.CANCELLED else "Ended by the broker"
+        what = "Canceled" if step.state is OrderState.CANCELLED else "Ended by the broker"
         return (
             f"{what} after {filled} had been filled. {said}".strip() if step.filled > 0 else f"{what}. {said}".strip()
         )

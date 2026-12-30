@@ -6,7 +6,7 @@ a split, or a crash, and in that moment nobody can know.
 
 A doubtful bar is left out of the series and written down with its numbers. It comes back when the next bar agrees or
 when the newest price, once believed, is near it. A doubtful newest price counts as out of date, so nothing is bought,
-sold, or signalled on it. It is believed as soon as a second source shows the same or it is still there two minutes
+sold, or signaled on it. It is believed as soon as a second source shows the same or it is still there two minutes
 later. An administrator can decide earlier, and each decision is logged.
 """
 

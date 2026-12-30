@@ -165,7 +165,7 @@ export function chartPane(ctx, { symbol, settings = {}, height = 460, changed = 
     if (document.fullscreenElement) await document.exitFullscreen();
     else await whole_.requestFullscreen?.().catch(() => toast("This browser does not allow a full screen here.", "bad"));
   });
-  const bar = h("div", { class: "toolbar" }, head, frames, style, menu, h("span", { class: "divider" }),
+  const bar = h("div", { class: "toolbar" }, head, frames, style, menu,
     h("span", { class: "tools", role: "group", "aria-label": "Drawing tools" }, [...tools.values()], tool("trash", "Remove the chosen drawing, or all of them", () => { if (chart.hasChosen()) chart.removeChosen(); else chart.clearShapes(); })), h("span", { class: "divider" }),
     tool("fit", "Show every bar", () => chart.fit()), tool("camera", "Save as a picture", async () => {
       const blob = await chart.picture();

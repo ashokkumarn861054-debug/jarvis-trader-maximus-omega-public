@@ -1,7 +1,7 @@
 """Emergency stops for everything, one account, or one strategy.
 
 A stop blocks new orders the moment it is stored. What happens to orders that are already at a broker is a fixed policy:
-those that have not filled are cancelled, and positions stay as they are. Nothing is ever sold automatically.
+those that have not filled are canceled, and positions stay as they are. Nothing is ever sold automatically.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ SCOPES = ("server", "all", "account", "strategy")
 
 OPEN_ORDER_POLICY = (
     "New orders that would add risk are blocked at once. Orders at a broker that have not filled and would add risk are"
-    " cancelled, and each cancellation is checked. Orders that only make a position smaller, such as a stop-loss, stay "
+    " canceled, and each cancellation is checked. Orders that only make a position smaller, such as a stop-loss, stay "
     "in place. Positions stay open: the application never sells anything by itself. You can still close positions."
 )
 

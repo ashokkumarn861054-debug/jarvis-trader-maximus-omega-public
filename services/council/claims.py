@@ -37,7 +37,7 @@ class ClaimOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str = Field(description="One sentence, at most 45 words")
-    kind: Kind = Field(description="fact: stated by the evidence. reading: follows from it. opinion: your judgement")
+    kind: Kind = Field(description="fact: stated by the evidence. reading: follows from it. opinion: your judgment")
     direction: Direction = Field(description="Which way it points for the price, or none")
     certainty: Certainty
     evidence: list[str] = Field(description="Ids of the evidence it rests on, such as E3")
@@ -206,7 +206,7 @@ def check(claim: Claim, evidence: Mapping[str, Evidence], desks: frozenset[str])
     if unsupported_numbers(claim.text, everything):
         return told("dropped", "It contains a number that is nowhere in the evidence.")
     if claim.kind == "opinion":
-        return told("opinion", "A judgement. There is nothing to check it against.")
+        return told("opinion", "A judgment. There is nothing to check it against.")
     if not named:
         return told("dropped", "It names no evidence.")
     if unsupported_numbers(claim.text, [[e.says, e.values] for e in named]):

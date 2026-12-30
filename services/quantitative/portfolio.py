@@ -53,7 +53,7 @@ def minimum_variance(covariance: Matrix, *, ceiling: float = 1.0) -> FloatArray:
 def maximum_sharpe(means: FloatArray, covariance: Matrix, *, ceiling: float = 1.0) -> FloatArray:
     """Highest expected return per unit of risk. Very sensitive to the expected returns, which are hard to know."""
     if float(np.max(means)) <= 0:
-        raise InvalidRequestError("No asset has a positive expected return, so there is nothing to optimise.")
+        raise InvalidRequestError("No asset has a positive expected return, so there is nothing to optimize.")
     return _solve(lambda w: -float(w @ means) / math.sqrt(float(w @ covariance @ w)), len(covariance), ceiling)
 
 

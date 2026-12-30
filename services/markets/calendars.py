@@ -285,9 +285,9 @@ class TradingCalendar:
         return (sess.close - sess.open).total_seconds()
 
     def periods_per_year(self, timeframe: Timeframe | str) -> float:
-        """Bars in a year, used to annualise volatility and Sharpe ratios.
+        """Bars in a year, used to annualize volatility and Sharpe ratios.
 
-        Hourly NSE bars and hourly crypto bars annualise very differently (about 1,550 against 8,760), so
+        Hourly NSE bars and hourly crypto bars annualize very differently (about 1,550 against 8,760), so
         this must come from the venue's own trading hours.
         """
         tf = Timeframe.parse(timeframe)
@@ -328,7 +328,7 @@ CALENDARS: dict[str, TradingCalendar] = {
         close_time=time(17, 0),
         kind="fx",
         typical_days_per_year=260.0,
-        notes=("Trades from Sunday 17:00 to Friday 17:00 New York time.", "Thin holiday sessions are not modelled."),
+        notes=("Trades from Sunday 17:00 to Friday 17:00 New York time.", "Thin holiday sessions are not modeled."),
     ),
     "XNSE": TradingCalendar(
         "XNSE",
@@ -342,7 +342,7 @@ CALENDARS: dict[str, TradingCalendar] = {
         closing_auction_minutes=10,
         notes=(
             "A closing auction runs from 15:30 to 15:40 IST.",
-            "Muhurat and other special sessions are not modelled.",
+            "Muhurat and other special sessions are not modeled.",
         ),
     ),
     "XBOM": TradingCalendar(
@@ -420,7 +420,7 @@ CALENDARS: dict[str, TradingCalendar] = {
         open_time=time(9, 0),
         close_time=time(15, 30),
         typical_days_per_year=245.0,
-        notes=("The lunch break and exchange holidays are not modelled.",),
+        notes=("The lunch break and exchange holidays are not modeled.",),
     ),
     "XHKG": TradingCalendar(
         "XHKG",
@@ -429,7 +429,7 @@ CALENDARS: dict[str, TradingCalendar] = {
         open_time=time(9, 30),
         close_time=time(16, 0),
         typical_days_per_year=246.0,
-        notes=("The lunch break and exchange holidays are not modelled.",),
+        notes=("The lunch break and exchange holidays are not modeled.",),
     ),
 }
 

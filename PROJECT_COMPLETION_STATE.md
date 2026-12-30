@@ -12,11 +12,11 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 | NOT STARTED | Left out, with the reason | 3 |
 | IN PROGRESS | Being built | 0 |
 | IMPLEMENTED | Built, and it still needs something that is not in the repository, or a person's look | 7 |
-| LOCALLY VERIFIED | Tests with labelled stand-ins pass (levels L0 and L1) | 117 |
+| LOCALLY VERIFIED | Tests with labeled stand-ins pass (levels L0 and L1) | 118 |
 | SANDBOX VERIFIED | It worked with a provider's practice account (L2) | 0 |
 | LIVE READ-ONLY VERIFIED | It worked with the real service, reading only (L3) | 5 |
 | LIVE EXECUTION VERIFIED | A real order went through it (L4) | 0 |
-| **All** | | 132 |
+| **All** | | 133 |
 
 - **Critical unresolved defects:** None known.
 - **Current priority:** Review of pull request 1.
@@ -62,7 +62,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 | ARC-02 | P2 | Strong typing and static checks. | LOCALLY VERIFIED |  |
 | ARC-03 | P1 | Structured logs and one place that turns errors into answers. | LOCALLY VERIFIED |  |
 | ARC-04 | P1 | Explicit time zones and trading calendars. | LOCALLY VERIFIED |  |
-| ARC-05 | P0 | Configuration drives behaviour and a bad one stops the start. | LOCALLY VERIFIED |  |
+| ARC-05 | P0 | Configuration drives behavior and a bad one stops the start. | LOCALLY VERIFIED |  |
 | ARC-06 | P0 | Reliable storage with migrations and idempotent orders. | LOCALLY VERIFIED |  |
 | ARC-07 | P1 | Bounded resources and graceful failure. | LOCALLY VERIFIED |  |
 
@@ -84,7 +84,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 | ID | Priority | Requirement | State | What is left |
 |---|---|---|---|---|
 | AGT-01 | P1 | At least 100 distinct agents in ten divisions, each with inputs, outputs, and needs. | LOCALLY VERIFIED |  |
-| AGT-02 | P1 | Each agent has a test of its own behaviour. | LOCALLY VERIFIED |  |
+| AGT-02 | P1 | Each agent has a test of its own behavior. | LOCALLY VERIFIED |  |
 | AGT-03 | P1 | Errors, time limits, and permissions are handled for every agent. | LOCALLY VERIFIED |  |
 | AGT-04 | P1 | A machine-readable registry with status and test evidence, and documented limits. | LOCALLY VERIFIED |  |
 | AGT-05 | P2 | Runs are recorded and visible to their owner only. | LOCALLY VERIFIED |  |
@@ -211,7 +211,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 | ID | Priority | Requirement | State | What is left |
 |---|---|---|---|---|
 | V5-01 | P1 | The new name everywhere, while accounts, settings, and folders from before keep working. | LOCALLY VERIFIED |  |
-| V5-02 | P1 | A workstation at a professional level: mission control, up to four linked charts with an engine of its own, risk centre, dark and light, phone width. | LOCALLY VERIFIED |  |
+| V5-02 | P1 | A workstation at a professional level: mission control, up to four linked charts with an engine of its own, risk center, dark and light, phone width. | LOCALLY VERIFIED |  |
 
 ## Version 5: prices and news
 
@@ -223,6 +223,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 | V5-13 | P2 | Live prices over one connection for each instrument; late ones are dropped and gaps reported. | LIVE READ-ONLY VERIFIED |  |
 | V5-14 | P1 | News of official publishers with source, time, and what is confirmed; contradictions are shown; the official calendar of 2027. | LIVE READ-ONLY VERIFIED |  |
 | V5-15 | P2 | News and dates of single Indian companies through your own Upstox account. | LOCALLY VERIFIED | Try it with a real sign-in. |
+| V5-16 | P1 | Read a picture of a chart: candles, scale, averages, instrument, and bar size; structure and zones as hypotheses; all of it compared with real prices. | LOCALLY VERIFIED | Try pictures from other charting programs. |
 
 ## Version 5: broker accounts and real orders
 

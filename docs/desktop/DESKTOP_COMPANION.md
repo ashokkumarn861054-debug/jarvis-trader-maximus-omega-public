@@ -33,7 +33,7 @@ start shows the companion that is already there, and `python -m apps.companion -
 | Working | A ring that fills | An AI council session is running: the step, who is working, and how far it is |
 | Alert | Red or amber pulse with a mark | An unread warning. The panel says how serious it is and what to do |
 | Quiet | A moon, no movement | You asked for calm. Only serious alerts are shown |
-| Not running, not connected | Grey, no movement | The application is off, or the companion has no key |
+| Not running, not connected | Gray, no movement | The application is off, or the companion has no key |
 
 What you are doing comes first, then a serious alert, then work, then a lesser warning. The rules are in
 `apps/companion/moods.py` and are tested without a screen. New notifications also appear as a message of Windows.

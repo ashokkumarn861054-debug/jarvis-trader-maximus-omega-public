@@ -1,7 +1,7 @@
 """A made-up price path for development and demonstrations.
 
 Off unless ``APEX_SIMULATION_ENABLED`` is true, and refused in production. Every value it produces is
-labelled ``simulated`` and the decision engine never issues a buy or sell from it.
+labeled ``simulated`` and the decision engine never issues a buy or sell from it.
 
 The path is a fixed function of the symbol and the clock, so a quote always agrees with the bar that contains
 it, and asking twice gives the same answer. It has no predictive structure: it is noise with a realistic size.

@@ -13,7 +13,7 @@ export const PAGES = [
     ["trade", "Paper trading", "orders positions buy sell fills journal"], ["brokers", "Brokers", "account real money live practice sandbox connect permission upstox zerodha alpaca oanda order"], ["portfolio", "Portfolio", "holdings allocation performance exposure"], ["risk", "Risk center", "limits drawdown stress value at risk"]]],
   ["Intelligence", [
     ["assistant", "Ask JARVIS", "assistant question chat ai"], ["council", "AI council", "jarvis ultron optimus prime bumblebee chatgpt claude gemini perplexity models debate"], ["agents", "Agents", "specialists run agent"], ["lab", "Strategy lab", "back-test backtest compare price range forecast"],
-    ["news", "News and events", "calendar headlines"], ["screenshot", "Screenshot", "image picture chart reader"]]],
+    ["news", "News and events", "calendar headlines"], ["screenshot", "Chart picture", "screenshot image reader"]]],
   ["Manage", [
     ["alerts", "Alerts", "notifications conditions"], ["system", "System health", "sources providers audit jobs data import"], ["companion", "Desktop companion", "hologram orb windows tray desktop robot face voice"], ["settings", "Settings", "password keys theme people claude app"]]],
 ];
@@ -51,7 +51,7 @@ export function frame(app, ctx) {
 
   const show = palette({ pages: PAGES.flatMap(([, items]) => items), actions: [
     { title: "Emergency stop", words: "kill switch halt stop trading", icon: "stop", hint: "Block new orders", when: () => ctx.can("demo"), run: () => stopSwitch() },
-    { title: "Change between dark and light", words: "theme colours light dark", icon: "settings", run: () => { localStorage.setItem("theme", document.documentElement.dataset.theme === "light" ? "dark" : "light"); ctx.applyTheme(); } },
+    { title: "Change between dark and light", words: "theme colors colours light dark", icon: "settings", run: () => { localStorage.setItem("theme", document.documentElement.dataset.theme === "light" ? "dark" : "light"); ctx.applyTheme(); } },
     { title: "Show or hide the names in the menu", words: "sidebar slim menu", icon: "panel", hint: "[", run: () => shrink(!shell.classList.contains("slim")) },
     { title: "Keyboard shortcuts", words: "help keys", icon: "search", hint: "?", run: shortcuts },
     { title: "API reference", words: "documentation routes", icon: "system", run: () => { location.href = "/api/docs"; } },

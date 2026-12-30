@@ -1,4 +1,4 @@
-"""Loads every division, so that ``AGENTS`` holds the whole catalogue."""
+"""Loads every division, so that ``AGENTS`` holds the whole catalog."""
 
 from __future__ import annotations
 

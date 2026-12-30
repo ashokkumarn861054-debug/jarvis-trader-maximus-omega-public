@@ -22,7 +22,7 @@ STATES = {
     "NOT STARTED": "Left out, with the reason",
     "IN PROGRESS": "Being built",
     "IMPLEMENTED": "Built, and it still needs something that is not in the repository, or a person's look",
-    "LOCALLY VERIFIED": "Tests with labelled stand-ins pass (levels L0 and L1)",
+    "LOCALLY VERIFIED": "Tests with labeled stand-ins pass (levels L0 and L1)",
     "SANDBOX VERIFIED": "It worked with a provider's practice account (L2)",
     "LIVE READ-ONLY VERIFIED": "It worked with the real service, reading only (L3)",
     "LIVE EXECUTION VERIFIED": "A real order went through it (L4)",

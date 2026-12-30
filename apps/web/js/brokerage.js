@@ -14,8 +14,8 @@ export const modeBadge = (mode, { short = false } = {}) => h("span", { class: `b
 
 const STATES = {
   draft: ["Waiting for you", "warn"], refused: ["Refused before it left", "bad"], withdrawn: ["Withdrawn", "plain"], sending: ["On its way", "warn"], uncertain: ["Not clear yet", "bad"],
-  not_sent: ["Never left", "plain"], accepted: ["At the broker", "fact"], working: ["Open", "good"], partially_filled: ["Partly filled", "warn"], cancel_pending: ["Being cancelled", "warn"],
-  filled: ["Filled", "good"], cancelled: ["Cancelled", "plain"], rejected: ["Rejected by the broker", "bad"], expired: ["Expired", "plain"],
+  not_sent: ["Never left", "plain"], accepted: ["At the broker", "fact"], working: ["Open", "good"], partially_filled: ["Partly filled", "warn"], cancel_pending: ["Being canceled", "warn"],
+  filled: ["Filled", "good"], cancelled: ["Canceled", "plain"], rejected: ["Rejected by the broker", "bad"], expired: ["Expired", "plain"],
 };
 export const stateChip = (state) => chip(...(STATES[state] || [words(state), "plain"]));
 const MOVING = new Set(["sending", "uncertain", "accepted", "working", "partially_filled", "cancel_pending"]);
@@ -242,8 +242,8 @@ export const stopTitle = (stop, accounts = []) => (stop.scope === "account" ? ac
 function report(done) {
   const cancelled = done.accounts.reduce((sum, a) => sum + a.cancelled.length, 0);
   const failed = done.accounts.flatMap((a) => a.failed);
-  if (failed.length) toast(`The stop is on, but ${failed.length} order${failed.length === 1 ? "" : "s"} could not be cancelled: ${failed.map((f) => `${f.order} (${f.reason})`).join("; ")}. Look at the broker's own page.`, "bad");
-  else toast(cancelled ? `The stop is on. ${cancelled} waiting order${cancelled === 1 ? "" : "s"} cancelled at the broker.` : "The emergency stop is on.");
+  if (failed.length) toast(`The stop is on, but ${failed.length} order${failed.length === 1 ? "" : "s"} could not be canceled: ${failed.map((f) => `${f.order} (${f.reason})`).join("; ")}. Look at the broker's own page.`, "bad");
+  else toast(cancelled ? `The stop is on. ${cancelled} waiting order${cancelled === 1 ? "" : "s"} canceled at the broker.` : "The emergency stop is on.");
   window.dispatchEvent(new Event("accountchange"));
   brokersChanged();
 }
@@ -259,7 +259,7 @@ export async function stopNow(ctx, scope = "all", target = "") {
   show();
   const why = input({ type: "text", maxlength: "300", placeholder: "Optional" });
   const answer = await dialog("Stop trading?", h("div", { class: "stack" },
-    h("p", null, "New orders are blocked at once, and waiting orders that would add risk are cancelled. Orders that only make a position smaller stay, and so do your positions: nothing is sold by itself."),
+    h("p", null, "New orders are blocked at once, and waiting orders that would add risk are canceled. Orders that only make a position smaller stay, and so do your positions: nothing is sold by itself."),
     h("div", { class: "fields" }, field("What to stop", what), named, field("Why", why))),
   [["Cancel", null], ["Stop now", () => ({ scope: what.value.split(":")[0], target: what.value.startsWith("account:") ? what.value.slice(8) : what.value === "strategy" ? strategy.value.trim() : "", reason: why.value.trim() }), "danger"]]);
   if (!answer) return false;
@@ -269,7 +269,7 @@ export async function stopNow(ctx, scope = "all", target = "") {
 
 /** Turn a stop off. This one asks who is there. */
 export async function releaseStop(stop, title) {
-  const done = await askProof("Allow trading again?", [h("p", null, `${title}: ${stop.reason || "no reason was written down"}. It has been on since ${when(stop.set_at)}.`), h("p", { class: "muted" }, "Orders will pass through the usual checks again. Nothing that was cancelled comes back.")], (who) => api.post(`/emergency-stops/${encodeURIComponent(stop.id)}/clear`, who), { label: "Turn the stop off" });
+  const done = await askProof("Allow trading again?", [h("p", null, `${title}: ${stop.reason || "no reason was written down"}. It has been on since ${when(stop.set_at)}.`), h("p", { class: "muted" }, "Orders will pass through the usual checks again. Nothing that was canceled comes back.")], (who) => api.post(`/emergency-stops/${encodeURIComponent(stop.id)}/clear`, who), { label: "Turn the stop off" });
   if (!done) return false;
   toast("The emergency stop is off.");
   window.dispatchEvent(new Event("accountchange"));

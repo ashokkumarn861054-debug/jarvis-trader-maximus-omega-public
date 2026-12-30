@@ -138,6 +138,8 @@ Two weaknesses showed when the price ranges were measured on real history:
 | `b6b7a59` | 2026-12-30 12:40 | Read official news and dates, with source, time, and what is confirmed |
 | `33152fb` | 2026-12-30 13:10 | Say what needs attention, follow every step by reference, and back up every day |
 | `79e8642` | 2026-12-30 13:19 | Threat model, and five gaps closed that it found |
+| `eb84ce8` | 2026-12-30 13:38 | A report made from the results, a level for every test, and a third less memory |
+| `deeba89` | 2026-12-30 19:20 | Read chart pictures and compare them with real prices |
 
 ### Faults found while building version 5
 
@@ -149,3 +151,11 @@ Two weaknesses showed when the price ranges were measured on real history:
 - A restore could not write over a damaged database, which is when it is needed most.
 - Two test files with the same name stopped the tests on GitHub, and one test failed there because the application was
   still running from an earlier step. Neither was a fault of the application.
+- A comparison with the request, line by line, found one part missing after all others were done: reading chart
+  pictures. Before that, only the words and a few straight lines of a picture were read.
+- The first version of that reader called real candles different where a band in their color ran over them, and it took
+  a Bitcoin chart full of lines for a changed one. A second look at the pixels cured both
+  ([figures](docs/VERIFICATION_REPORT.md#reading-chart-pictures)).
+- For some hours after midnight Upstox answers from copies it made before the last close was added. The watchlist then
+  showed the close before, while a chart of the same share had the new one. A newer close that is already stored is now
+  used.

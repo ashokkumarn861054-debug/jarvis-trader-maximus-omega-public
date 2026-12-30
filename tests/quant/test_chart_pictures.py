@@ -16,15 +16,16 @@ from PIL import Image, ImageDraw
 from core.contracts.market import CandleSeries
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import ProviderUnavailableError
+from scripts.measure_chart_reader import measure
 from services.ocr import extractor
 from services.ocr.extractor import ChartOCRExtractor, Word
 from services.vision.annotator import render_annotated_chart
 from services.vision.candles import read_candles
 from services.vision.compare import find_match
-from services.vision.reading import USUAL, ChartReader, read_chart
+from services.vision.reading import USUAL, ChartReader, interpretation, read_chart
 from services.vision.scale import number_in, read_scale
 from tests.support.chartpicture import CLASSIC, DARK, LIGHT, Style, draw
-from tests.support.series import walk_series
+from tests.support.series import from_closes, walk_series
 
 needs_text_reader = pytest.mark.skipif(extractor.text_reader() is None, reason="Tesseract is not installed")
 REAL = replace(walk_series(500, seed=11, start=1_300, volatility=0.016), symbol="RELIANCE.NS")
@@ -170,6 +171,22 @@ def test_a_steep_line_over_one_side_of_a_candle_does_not_make_it_different() -> 
 
 
 @needs_text_reader
+@pytest.mark.parametrize("logarithmic", [False, True])
+def test_a_decimal_point_that_was_not_read_is_no_other_price(logarithmic: bool) -> None:
+    """In a small picture "700.00" can be read as 70000."""
+    reading = read_chart(draw(SHOWN, replace(LIGHT, logarithmic=logarithmic)).bgr)
+    assert reading.scale is not None and reading.candles is not None
+    row = float(reading.candles.top[50])
+    lost = replace(reading, scale=reading.scale.divided_by(0.01))
+    assert lost.scale is not None
+    assert lost.scale.price_at(row) == pytest.approx(100 * reading.scale.price_at(row))
+    report = ChartReader(source(REAL)).report(lost, ("RELIANCE.NS",), USUAL)
+    assert (report["market"]["state"], report["market"]["scale_ratio"]) == ("agrees", pytest.approx(1.0, abs=0.01))
+    assert any("decimal points" in note for note in report["market"]["notes"])
+    assert report["shows"]["scale"]["high"] == pytest.approx(max(c.high for c in SHOWN.candles), rel=0.01)
+
+
+@needs_text_reader
 def test_numbers_that_fit_only_one_end_of_the_chart_are_not_called_another_price() -> None:
     """A price in another currency has the same ratio everywhere. A number that was read wrongly has not."""
     reading = read_chart(draw(SHOWN, LIGHT).bgr)
@@ -271,7 +288,16 @@ def test_the_picture_alone_shows_the_same_trend_as_the_real_bars() -> None:
         )
         assert shown == checked
         trends.add(shown)
-    assert trends == {"The chart shows an uptrend.", "The chart shows a downtrend."}
+    assert {"The chart shows an uptrend.", "The chart shows a downtrend."} <= trends
+
+
+def test_the_first_close_against_a_trend_is_a_possible_turn_and_no_new_trend() -> None:
+    """A long rise with two red candles at its end is no downtrend, though a close fell below the last low."""
+    rise = [100 + i + 4 * np.sin(i / 3) for i in range(90)]
+    found = interpretation(from_closes([*rise, 176, 160]), share_read=1.0, has_prices=True)
+    trend = next(m for m in found if m["about"] == "trend")
+    assert trend["statement"] == "An uptrend may have turned into a downtrend."
+    assert trend["confidence"] == "weak" and "A second one would confirm" in trend["why"]
 
 
 def test_what_is_drawn_over_the_picture_has_a_place_for_every_candle() -> None:
@@ -371,3 +397,10 @@ def test_without_the_text_reader_a_chosen_instrument_is_still_compared(monkeypat
     assert report["shows"]["scale"] is None and report["market"]["scale_ratio"] is None
     assert report["market"]["state"] == "agrees"
     assert report["shows"]["last_close"] == pytest.approx(SHOWN.candles[-1].close, rel=0.005)
+
+
+def test_the_measurement_counts_what_it_says() -> None:
+    name, found, seconds = measure(("Only candles", 3))
+    assert (name, len(seconds)) == ("Only candles", 3), "one chart as it is, and two with a changed candle"
+    assert (found["found"], found["alike"], found["different_count"]) == (1, 90, 0)
+    assert (found["changes"], found["changes named"]) == (2, 2)

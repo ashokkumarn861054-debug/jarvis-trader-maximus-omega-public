@@ -6,7 +6,7 @@ Start the server, then in another terminal:
 
 The password is asked for. The account is created if it does not exist and the server allows registration. Indian
 shares need APEX_UPSTOX_PRIVATE_USE_ACK=true on the server, or your own imported price file. To try the screens with
-made-up prices, start the server with APEX_SIMULATION_ENABLED=true and add --simulated; everything is then labelled.
+made-up prices, start the server with APEX_SIMULATION_ENABLED=true and add --simulated; everything is then labeled.
 Nothing is traded: the last step only asks the risk rules what they would say.
 """
 

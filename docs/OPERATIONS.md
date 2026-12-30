@@ -72,7 +72,7 @@ The broker did not answer, or the sign-in ended. Upstox and Zerodha sign-ins end
 
 ### An emergency stop is on
 
-Nothing new is sent where the stop applies. The stop survives a restart. Cancelling an order stays possible. The person
+Nothing new is sent where the stop applies. The stop survives a restart. Canceling an order stays possible. The person
 who set it can turn it off on the Brokers page, with password and code.
 
 ### The audit log was changed from outside
@@ -262,7 +262,7 @@ Upstox and Zerodha end every day anyway.
 5. Start, and check `/api/v1/health`.
 
 Upgrading from the earlier release keeps your accounts and paper history: the second migration adds to the first
-release's tables. Every old paper order is labelled simulated, because the earlier release made its prices up. A test
+release's tables. Every old paper order is labeled simulated, because the earlier release made its prices up. A test
 upgrades a database from the old schema. Real-money trading is never on after an upgrade: a permission counts only for
 the sign-in it was given for and ends by itself.
 

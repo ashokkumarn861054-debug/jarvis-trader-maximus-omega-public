@@ -10,6 +10,7 @@ import io
 from PIL import Image, ImageDraw, ImageFont
 
 from core.contracts.market import CandleSeries
+from core.contracts.vocabulary import source_name
 from services.agents.tools import has_range
 
 _SIZE = (1120, 640)
@@ -31,9 +32,8 @@ def chart(series: CandleSeries, precision: int) -> bytes:
     def y(price: float) -> float:
         return _PRICES - (price - low) / (high - low) * (_PRICES - _TOP)
 
-    title = (
-        f"{series.symbol}  {series.timeframe.value} bars  {series.source}  to {bars[-1].timestamp:%Y-%m-%d %H:%M} UTC"
-    )
+    until = f"{bars[-1].timestamp:%Y-%m-%d %H:%M} UTC"
+    title = f"{series.symbol}  {series.timeframe.value} bars  {source_name(series.source)}  to {until}"
     draw.text((_LEFT, 12), title, fill="#111111", font=font)
     for n in range(6):
         price = low + (high - low) * n / 5

@@ -1,8 +1,8 @@
 """The contract every broker adapter fulfils.
 
 An adapter translates between one broker and this application. It decides nothing: no limits, no retries, no
-judgement. It lists what the broker can do in ``capabilities``, and calling anything else is an error rather than a
-guess. Placing, changing, and cancelling go through the methods here, which check the gateway's permit first, so no
+judgment. It lists what the broker can do in ``capabilities``, and calling anything else is an error rather than a
+guess. Placing, changing, and canceling go through the methods here, which check the gateway's permit first, so no
 adapter can forget to.
 """
 

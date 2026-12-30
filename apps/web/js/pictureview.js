@@ -139,7 +139,7 @@ export function report(found, { again } = {}) {
   return h("div", { class: "stack" },
     h("section", { class: `card verdict ${kind}` },
       h("div", null, h("p", { class: "row" }, chip(state, kind), "likeness" in market ? h("span", { class: "small muted" }, `Likeness ${pct(market.likeness * 100, 0)}`) : null), h("h2", null, market.statement), question ? h("p", null, question) : null),
-      h("div", { class: "row" }, question && again ? button("Choose the instrument", again) : null, symbol ? h("a", { class: "button primary", href: `#/assistant/${encodeURIComponent(symbol)}` }, `Analyse ${symbol}`) : null)),
+      h("div", { class: "row" }, question && again ? button("Choose the instrument", again) : null, symbol ? h("a", { class: "button primary", href: `#/assistant/${encodeURIComponent(symbol)}` }, `Analyze ${symbol}`) : null)),
     h("div", { class: "grid" },
       card("The picture", { wide: "w7 short" }, picture(found)),
       h("div", { class: "w5 stack" },

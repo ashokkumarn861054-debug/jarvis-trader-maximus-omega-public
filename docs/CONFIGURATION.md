@@ -74,7 +74,7 @@ See [MARKETS.md](MARKETS.md) for what each source covers and its terms.
 | `APEX_MARKET_DATA_PROVIDER` | `auto` | One source to try first. `simulated` also switches made-up prices on. |
 | `APEX_MARKET_DATA_STALE_SECONDS` | `300` | How old a price may be before it is called stale. |
 | `APEX_MARKET_DATA_TIMEOUT_SECONDS` | `8` | How long to wait for a source. |
-| `APEX_SIMULATION_ENABLED` | `false` | Made-up prices for trying the screens. Labelled everywhere, never used for a buy or sell view, refused in production. |
+| `APEX_SIMULATION_ENABLED` | `false` | Made-up prices for trying the screens. Labeled everywhere, never used for a buy or sell view, refused in production. |
 
 ## Connection for the Claude app and other AI apps
 

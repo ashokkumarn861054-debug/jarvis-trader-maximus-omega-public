@@ -12,6 +12,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from apps.api.main import create_app
+from core.configuration.settings import DEFAULT_MARKET_DATA_PROVIDERS
+from core.contracts.vocabulary import source_name
 from scripts.security_scan import scan_repository
 from tests.support.server import test_settings
 
@@ -144,3 +146,13 @@ def test_the_page_can_be_installed_on_a_phone(tmp_path: Path) -> None:
         for path in [*kept, "/sw.js"]:
             assert client.get(path).status_code == 200, path
     assert not [p for p in kept if p.startswith("/api/")], "answers of the API must never be kept for offline use"
+
+
+def test_a_price_source_has_one_name() -> None:
+    """The pages and the sentences that the server writes call a source the same."""
+    script = (ROOT / "apps" / "web" / "js" / "ui.js").read_text(encoding="utf-8")
+    listed = re.search(r"const SOURCES = \{(.+?)\};", script).group(1)  # type: ignore[union-attr]
+    names = dict(re.findall(r'(\w+): "([^"]+)"', listed))
+    assert {source: source_name(source).removeprefix("the ") for source in names} == names
+    assert {source for source in DEFAULT_MARKET_DATA_PROVIDERS if "_" in source} <= set(names)
+    assert source_name("upstox") == "Upstox"

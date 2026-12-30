@@ -386,7 +386,7 @@
    "division_title": "Market intelligence",
    "title": "Index analysis",
    "purpose": "Reads the health of the home market's index and compares expected with actual volatility.",
-   "method": "Distance from the yearly high, 200-day average, and the volatility index minus realised volatility",
+   "method": "Distance from the yearly high, 200-day average, and the volatility index minus realized volatility",
    "data_needed": [
     "bars",
     "group"
@@ -412,7 +412,7 @@
    ],
    "implementation": "services.agents.divisions.a_market:index_market",
    "version": "1.0.0",
-   "code": "2ee28dcbd4f4",
+   "code": "f7640cf1a9ff",
    "kind": "deterministic",
    "non_goals": [
     "It describes how markets moved. It does not say where they go next.",
@@ -1205,7 +1205,7 @@
    "inputs": {},
    "outputs": {
     "trend": "uptrend, downtrend, or range",
-    "recent_swings": "The newest labelled turning points",
+    "recent_swings": "The newest labeled turning points",
     "last_break": "The newest close beyond a turning point",
     "last_high": "Last confirmed high",
     "last_low": "Last confirmed low"
@@ -1215,7 +1215,7 @@
    ],
    "implementation": "services.agents.divisions.b_technical:market_structure",
    "version": "1.0.0",
-   "code": "5399d6643770",
+   "code": "3d9a647e348a",
    "kind": "deterministic",
    "non_goals": [
     "It reads the chart. It does not know news, results, or your own situation.",
@@ -2307,11 +2307,11 @@
     "size_has_memory": "Whether the size of moves depends on earlier sizes"
    },
    "limitations": [
-    "Describes the past sample. Markets change their behaviour."
+    "Describes the past sample. Markets change their behavior."
    ],
    "implementation": "services.agents.divisions.c_quant:statistical_analysis",
    "version": "1.0.0",
-   "code": "a5c53a239426",
+   "code": "9b9f4f699de6",
    "kind": "statistical",
    "non_goals": [
     "It measures the past. A pattern that was found is not a promise that it repeats.",
@@ -3384,7 +3384,7 @@
    "outputs": {
     "regime": "Main condition, everything that applies, and the measurements behind it",
     "hidden_state": "Calm or wild state of the hidden Markov model with its probability and usual length",
-    "recent_change": "Whether the behaviour changed lately",
+    "recent_change": "Whether the behavior changed lately",
     "agree": "Whether rules and model agree about volatility"
    },
    "limitations": [
@@ -3392,7 +3392,7 @@
    ],
    "implementation": "services.agents.divisions.c_quant:regime_detection",
    "version": "1.0.0",
-   "code": "c75719aa5274",
+   "code": "ee3b19972e0f",
    "kind": "statistical",
    "non_goals": [
     "It measures the past. A pattern that was found is not a promise that it repeats.",
@@ -3530,12 +3530,12 @@
     "walls": "Up to five levels a side that hold at least four times the average of the others, largest first"
    },
    "limitations": [
-    "Orders can be cancelled at any moment.",
+    "Orders can be canceled at any moment.",
     "Exists only where a source publishes its book, such as Binance."
    ],
    "implementation": "services.agents.divisions.d_microstructure:order_book",
    "version": "1.0.0",
-   "code": "b6a2af7fa2bd",
+   "code": "a8de63efad8c",
    "kind": "deterministic",
    "non_goals": [
     "It judges how a market can be traded, not whether the trade is a good idea.",
@@ -4772,12 +4772,12 @@
     "chance_of_rise": "Probability for the newest bar"
    },
    "limitations": [
-    "Boosted trees memorise noisy prices easily.",
+    "Boosted trees memorize noisy prices easily.",
     "Learns only from this instrument's own past prices and volume."
    ],
    "implementation": "services.agents.divisions.e_learning:xgboost_model",
    "version": "1.0.0",
-   "code": "45baa4a64316",
+   "code": "1f69206cf654",
    "kind": "machine_learning",
    "non_goals": [
     "It shows whether a model learned anything. Its output is not a signal to trade.",
@@ -8427,7 +8427,7 @@
    "outputs": {
     "safe": "Whether all checks passed",
     "problems": "Checks that failed",
-    "worst_price": "Price beyond which the order should be cancelled",
+    "worst_price": "Price beyond which the order should be canceled",
     "spread": "Present spread as a fraction of the price",
     "move_in_deviations": "Move since the last close in usual daily moves"
    },
@@ -8436,7 +8436,7 @@
    ],
    "implementation": "services.agents.divisions.h_execution:market_order_safeguards",
    "version": "1.0.0",
-   "code": "54e46fc7e975",
+   "code": "037581dadc20",
    "kind": "deterministic",
    "non_goals": [
     "It prepares and reviews execution. The order itself takes your own confirmation.",
@@ -8809,7 +8809,7 @@
    "evidence": "calculated",
    "inputs": {
     "question": {
-     "default": "Analyse this market",
+     "default": "Analyze this market",
      "description": "What you want to know",
      "maxLength": 2000,
      "title": "Question",
@@ -8823,11 +8823,11 @@
     "needs_instrument": "Whether an instrument must be chosen first"
    },
    "limitations": [
-    "Recognises English words only. The AI planner, when a model is set up, understands more."
+    "Recognizes English words only. The AI planner, when a model is set up, understands more."
    ],
    "implementation": "services.agents.divisions.i_operations:task_planning",
    "version": "1.0.0",
-   "code": "374794e2937d",
+   "code": "780bfffaf4ec",
    "kind": "deterministic",
    "non_goals": [
     "It watches this application. It repairs nothing and changes no setting by itself.",
@@ -8892,14 +8892,14 @@
     "by_status": "Runs by outcome",
     "slowest": "The five slowest runs",
     "failing": "Agents that failed or timed out, with counts",
-    "registered": "Number of agents in the catalogue"
+    "registered": "Number of agents in the catalog"
    },
    "limitations": [
     "Covers your own most recent 500 runs."
    ],
    "implementation": "services.agents.divisions.i_operations:agent_orchestration",
    "version": "1.0.0",
-   "code": "ef4d498a1e8b",
+   "code": "747c4063825b",
    "kind": "deterministic",
    "non_goals": [
     "It watches this application. It repairs nothing and changes no setting by itself.",

@@ -186,7 +186,7 @@ def fit_garch(returns: FloatArray) -> GarchFit:
         raise InsufficientDataError("GARCH needs at least 100 returns to be worth fitting.")
     scale = float(np.std(returns))
     if scale <= 0:
-        raise InsufficientDataError("The price did not move, so its volatility cannot be modelled.")
+        raise InsufficientDataError("The price did not move, so its volatility cannot be modeled.")
     x = returns / scale
     # Seed the recursion with a weighted average of early squared moves, as the arch package does.
     weights = 0.94 ** np.arange(min(75, len(x)))

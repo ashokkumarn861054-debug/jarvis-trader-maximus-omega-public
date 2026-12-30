@@ -104,7 +104,7 @@ def support_resistance(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     minimum_bars=60,
     outputs={
         "trend": "uptrend, downtrend, or range",
-        "recent_swings": "The newest labelled turning points",
+        "recent_swings": "The newest labeled turning points",
         "last_break": "The newest close beyond a turning point",
         "last_high": "Last confirmed high",
         "last_low": "Last confirmed low",

@@ -7,6 +7,19 @@ from enum import StrEnum
 
 from core.exceptions import InvalidRequestError
 
+#: Names that are not the id with a capital letter. The pages have the same list in ``ui.js``. The European Central
+#: Bank asks to be named wherever its rates are shown.
+_SOURCE_NAMES = {
+    "ecb": "the European Central Bank",
+    "twelve_data": "Twelve Data",
+    "alpha_vantage": "Alpha Vantage",
+}
+
+
+def source_name(source: str) -> str:
+    """A price source by its proper name, for a sentence that people read."""
+    return _SOURCE_NAMES.get(source) or source.replace("_", " ").strip().capitalize()
+
 
 class DataClass(StrEnum):
     """How a price reached the platform. Shown next to every number that depends on it."""

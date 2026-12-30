@@ -31,7 +31,7 @@ _GROUP = (Need.BARS, Need.GROUP)
         "has_memory": "Whether returns depend on earlier ones",
         "size_has_memory": "Whether the size of moves depends on earlier sizes",
     },
-    limits=("Describes the past sample. Markets change their behaviour.",),
+    limits=("Describes the past sample. Markets change their behavior.",),
 )
 def statistical_analysis(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     r = log_returns(ctx.bars())
@@ -664,7 +664,7 @@ def scenario_modeling(ctx: AgentContext, params: ScenarioParams) -> AgentOutput:
     outputs={
         "regime": "Main condition, everything that applies, and the measurements behind it",
         "hidden_state": "Calm or wild state of the hidden Markov model with its probability and usual length",
-        "recent_change": "Whether the behaviour changed lately",
+        "recent_change": "Whether the behavior changed lately",
         "agree": "Whether rules and model agree about volatility",
     },
     limits=("The limits between conditions are conventions, not laws.",),

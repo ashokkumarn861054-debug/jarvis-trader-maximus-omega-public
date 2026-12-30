@@ -55,14 +55,14 @@ export async function page(root, _params, ctx) {
   const fresh = input({ type: "password", autocomplete: "new-password", minlength: "12", required: true });
   put(root, pageHead("Settings", `Signed in as ${ctx.user.email}, with the role ${ctx.user.role}.`), h("div", { class: "grid" },
     card("Preferences", { wide: "w6" }, h("form", { class: "stack", on: { submit: async (e) => { e.preventDefault(); try { ctx.prefs = { ...ctx.prefs, ...(await api.put("/preferences", { default_instrument: symbol.value.trim(), default_timeframe: frame.value })) }; toast("Preferences saved."); } catch (error) { toast(error.message, "bad"); } } } },
-      h("div", { class: "fields" }, field("First instrument", symbol), field("Chart bar size", frame), field("Colours", theme)), h("div", null, h("button", { type: "submit", class: "primary" }, "Save")))),
+      h("div", { class: "fields" }, field("First instrument", symbol), field("Chart bar size", frame), field("Colors", theme)), h("div", null, h("button", { type: "submit", class: "primary" }, "Save")))),
     card("Voice", { wide: "w6", note: "Hold the microphone at the top of any page, or the V key, and speak. A spoken order is only a filled-in form: you check it and press the button yourself." }, voice),
     card("Password", { wide: "w6" }, h("form", { class: "stack", on: { submit: async (e) => { e.preventDefault(); try { await api.put("/auth/password", { current_password: old.value, new_password: fresh.value, cookie: true }); old.value = fresh.value = ""; toast("Password changed. Other devices are signed out."); } catch (error) { toast(error.message, "bad"); } } } },
       h("div", { class: "fields" }, field("Current password", old), field("New password", fresh, "At least 12 characters")), h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Change password"), button("Sign out everywhere", async () => { await api.post("/auth/logout?everywhere=true"); location.reload(); })))),
     card("Authenticator app", { wide: "w6", note: "Real-money orders need it, and so does everything that makes a limit looser." }, second),
     card("API keys", { wide: "w6", actions: button("Create a key", () => createKey(), "small"), note: "A key can never change passwords, limits, or other keys. A read-only key cannot trade, even in the paper account." }, keys),
     card("Use it from the Claude app", { note: "If a double-click does not open Claude, choose Extensions in Claude's settings, then Advanced settings, then Install Extension. What Claude reads here becomes part of your conversation with it." }, claudeSteps()),
-    ctx.can("admin") ? card("People", { note: "Viewers can look. Traders can also analyse and paper-trade. Administrators can also manage people." }, users) : null,
+    ctx.can("admin") ? card("People", { note: "Viewers can look. Traders can also analyze and paper-trade. Administrators can also manage people." }, users) : null,
     card("Your data", {}, h("div", { class: "row" }, button("Download my data", async () => {
       save(new Blob([JSON.stringify(await api.get("/history/export"), null, 2)], { type: "application/json" }), "apex-quantum-export.json");
     }), button("Delete my account", () => removeAccount(), "danger")))));

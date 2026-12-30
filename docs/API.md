@@ -247,8 +247,8 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | GET | `/news/calendar` | read | Official dates that move prices, the earliest first. |
 | GET | `/news/{instrument}` | read | News that mentions one instrument. |
 | DELETE | `/news/{event_id}` | analyze | Delete one of your news items. |
-| POST | `/screenshots/analyze` | analyze | Read a chart screenshot. The image is stored encrypted. |
-| POST | `/screenshots/annotate` | analyze | Return the picture with what was detected drawn on it. |
+| POST | `/screenshots/analyze` | analyze | Read a picture of a chart and look for its candles in real prices. The picture is stored encrypted. |
+| POST | `/screenshots/annotate` | analyze | Return the picture with what was read drawn over it. Nothing is stored. |
 | GET | `/screenshots` | read | Your stored screenshots. |
 | GET | `/screenshots/{screenshot_id}/image` | read | One of your stored screenshots. |
 | DELETE | `/screenshots/{screenshot_id}` | analyze | Delete one of your screenshots and its stored image. |

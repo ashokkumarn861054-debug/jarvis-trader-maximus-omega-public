@@ -53,7 +53,7 @@ the owner ends it, and at sign-out, a password change, a new broker sign-in, or 
 4. **Checks again**, with fresh prices and fresh account data.
 5. **Sent once**, with our own reference. The broker connection needs a signed permit for exactly this order. The
    permit works once and for 15 seconds. The order is stored before it is sent.
-6. **Followed** every 15 seconds until it is filled, cancelled, rejected, or expired.
+6. **Followed** every 15 seconds until it is filled, canceled, rejected, or expired.
 
 A market order is sent as a limit order close to the price that was shown, so it cannot fill far away from it.
 
@@ -105,7 +105,7 @@ There are four: everyone on the server (administrators only), all accounts of on
 strategy. The red button at the top of every page stops all of a person's accounts, paper included.
 
 - New orders that would add risk are blocked at once.
-- Orders at a broker that have not filled and would add risk are cancelled. Each cancellation is checked, and one that
+- Orders at a broker that have not filled and would add risk are canceled. Each cancellation is checked, and one that
   the broker does not confirm is reported.
 - Orders that only make a position smaller, such as a stop-loss, stay.
 - Positions stay open. **The application never sells anything by itself.** Closing by hand stays possible.
@@ -137,7 +137,7 @@ Read on 29 December 2026. This is a summary by a program, not legal advice. Rule
 |---|---|---|
 | Shares on NSE and BSE through Upstox or Zerodha | Allowed | Both are registered with SEBI. Since 1 April 2026 they accept orders through an interface only from a registered static internet address, and more than ten orders a second need a registered strategy ([SEBI](https://www.sebi.gov.in/sebi_data/attachdocs/sep-2025/1759232056254.pdf), [Zerodha](https://support.zerodha.com/category/trading-and-markets/general-kite/kite-api/articles/static-ip), [Upstox](https://community.upstox.com/t/important-new-sebi-exchange-mandates-for-api-trading-effective-1st-april-2026/14822)) |
 | United States shares through Alpaca | Reading only, real orders blocked | The Liberalised Remittance Scheme allows investments abroad within limits. Whether orders through this interface fit it needs a qualified person |
-| Currencies through OANDA | Practice only | Residents may trade currencies only with authorised persons and on authorised platforms (RBI, FEMA) |
+| Currencies through OANDA | Practice only | Residents may trade currencies only with authorized persons and on authorized platforms (RBI, FEMA) |
 | Everything else | Blocked | No adapter, or not assessed |
 
 Other countries are blocked for real money until someone adds and reviews their rules in

@@ -218,7 +218,7 @@ class HiddenMarkovModel:
 
     @property
     def bic(self) -> float:
-        """Lower is better. Penalises extra states."""
+        """Lower is better. Penalizes extra states."""
         k = self.states
         free = k * k + 2 * k - 1
         return -2.0 * self.log_likelihood + free * math.log(self.observations)

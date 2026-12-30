@@ -11,7 +11,7 @@ export async function page(root, _params, ctx) {
   const results = h("div");
   put(root, pageHead("Portfolio", "What the paper account holds, how it is spread, and how it did. No real money is involved.", [h("a", { class: "button small", href: "#/trade" }, "Trade"), h("a", { class: "button small", href: "#/risk" }, "Risk center")]),
     h("div", { class: "stack" }, top, h("div", { class: "grid" },
-      card("What you hold", { wide: "w8 hud", kind: "account", note: "The area is the value of the position, and the colour is its result since you bought it." }, map),
+      card("What you hold", { wide: "w8 hud", kind: "account", note: "The area is the value of the position, and the color is its result since you bought it." }, map),
       card("How it is spread", { wide: "w4", kind: "calculated" }, split),
       card("Positions", { kind: "account" }, list),
       card("Account value and falls", { wide: "w8", kind: "account" }, curve),

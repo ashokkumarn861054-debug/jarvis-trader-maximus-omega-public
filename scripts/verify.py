@@ -18,7 +18,7 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET  # nosec B405
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -217,6 +217,15 @@ def _save_times(folder: Path) -> None:
     (ROOT / "tests" / "times.json").write_text(json.dumps(slow, indent=1) + "\n", encoding="utf-8")
 
 
+def _without_report(given: Sequence[str]) -> list[str]:
+    """What was asked for, without the file that the result goes to. That one differs from run to run."""
+    out: list[str] = []
+    for i, word in enumerate(given):
+        if word.split("=")[0] != "--report" and (i == 0 or given[i - 1] != "--report"):
+            out.append(word)
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--parts", type=int, default=min(8, os.cpu_count() or 2), help="processes for the tests")
@@ -280,7 +289,7 @@ def main() -> int:
             "checked_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "commit": commit,
             "files_changed_since": changed,
-            "command": " ".join(["python", "scripts/verify.py", *sys.argv[1:]]),
+            "command": " ".join(["python", "scripts/verify.py", *_without_report(sys.argv[1:])]),
             "seconds": round(time.monotonic() - started),
             "versions": _versions(),
             "tests": {**asdict(total), "levels": dict(sorted(total.levels.items()))},

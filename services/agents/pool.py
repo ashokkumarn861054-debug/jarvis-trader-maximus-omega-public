@@ -46,7 +46,7 @@ class PriorityPool:
         return future
 
     def close(self) -> None:
-        """Work that has begun finishes. Waiting work is cancelled."""
+        """Work that has begun finishes. Waiting work is canceled."""
         with self._lock:
             if self._closed:
                 return

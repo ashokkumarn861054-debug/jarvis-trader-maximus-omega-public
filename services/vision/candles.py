@@ -56,6 +56,8 @@ class PictureCandles:
     other_charts: int
     #: Something else in green or red lies at the candle, such as the last price or a label, so its ends are not sure.
     doubtful: Mask
+    #: The candles touch each other and such a thing lies a few places away, so it may hide at this candle too.
+    beside: Mask
     pixels: Pixels = field(repr=False)
 
     @property
@@ -77,9 +79,9 @@ class PictureCandles:
 
 
 def _by_colour(bgr: npt.NDArray[np.uint8]) -> tuple[Mask, Mask, Mask]:
-    """Which pixels are green, which are red, and which of both have a strong colour.
+    """Which pixels are green, which are red, and which of both have a strong color.
 
-    Volume bars are drawn half transparent, so their colour is weaker than that of the candles.
+    Volume bars are drawn half transparent, so their color is weaker than that of the candles.
     """
     hue = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)[..., 0]
     strength = bgr.max(axis=2).astype(np.int64) - bgr.min(axis=2)
@@ -207,7 +209,7 @@ def _runs(rows: Mask, bridge: int, shortest: int = 2) -> list[tuple[int, int]]:
 def _path(places: list[list[tuple[int, int]]]) -> list[tuple[int, int] | None]:
     """One run for each place, so that the line through them jumps as little as possible.
 
-    Words, arrows, and labels in a chart have the colours of candles, but they are not where the price was. A place
+    Words, arrows, and labels in a chart have the colors of candles, but they are not where the price was. A place
     with nothing near the others stays empty. A real gap in the price is one jump, and words are two.
     """
     longest = [runs[0] for runs in places if runs]
@@ -354,13 +356,14 @@ def read_candles(bgr: npt.NDArray[np.uint8]) -> PictureCandles | None:
     inside = _without_stragglers(np.isfinite(top))
     if inside.stop - inside.start < FEWEST:
         return None
-    # Where candles touch each other a line cannot be followed, so more of them are in doubt.
-    doubtful = _beside_lines(view, edges, path, spacing, 0 if spacing - width >= GAP else 4)
+    doubtful = _beside_lines(view, edges, path, spacing, 0)
+    # Where candles touch each other, a line in their colour cannot be followed from gap to gap.
+    beside = _beside_lines(view, edges, path, spacing, 4) if spacing - width < GAP else np.zeros(len(x), dtype=bool)
     ends = np.stack([top, bottom, first, last]) - upper
     doubtful |= (np.abs(ends[:, :, None] - _level_lines(pale, x, spacing)) <= 3).any(axis=(0, 2))
     return PictureCandles(
         x[inside], top[inside], bottom[inside], first[inside], last[inside], spacing, ends_at, len(others),
-        doubtful[inside], Pixels(upper, whole_pale, lines, _other_colours(bgr[upper:lower]), width),
+        doubtful[inside], beside[inside], Pixels(upper, whole_pale, lines, _other_colours(bgr[upper:lower]), width),
     )  # fmt: skip
 
 
@@ -404,7 +407,7 @@ def _body_width(view: Mask, x: FloatArray, spacing: float) -> float:
 
 
 def _lines_between(view: Mask, x: FloatArray, spacing: float, width: float) -> Mask:
-    """The pixels of lines in the colour of the candles, such as a band around the price.
+    """The pixels of lines in the color of the candles, such as a band around the price.
 
     Such a line also fills the gaps between the candles, where nothing else is. From one gap to the next it is almost
     straight and turns only at the middle of the candle, so its place behind or before the candle is known.
@@ -463,7 +466,7 @@ def _floor(pale: Mask, edges: list[tuple[int, int]]) -> int:
 
 
 def _wicks(pale: Mask, run: tuple[int, int], width: float, floor: int) -> tuple[int, int]:
-    """Follow thin, pale rows above and below. A thin line loses colour when a picture is scaled."""
+    """Follow thin, pale rows above and below. A thin line loses color when a picture is scaled."""
     thin = pale.sum(axis=1)
     inner = pale[:, pale.shape[1] // 4 : max(pale.shape[1] // 4 + 1, -(-3 * pale.shape[1] // 4))]
     middle = np.asarray(inner.any(axis=1), dtype=bool)
@@ -515,7 +518,7 @@ class PictureLine:
 
 
 def read_lines(bgr: npt.NDArray[np.uint8], candles: PictureCandles) -> list[PictureLine]:
-    """Coloured lines that follow the chart over most of its width. Level lines and words are left out."""
+    """Colored lines that follow the chart over most of its width. Level lines and words are left out."""
     _, upper, _, lower = candles.box
     margin = max(8, (lower - upper) // 3)
     first, last = max(0, upper - margin), min(bgr.shape[0], lower + margin)

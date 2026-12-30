@@ -105,6 +105,28 @@ GitHub repeats the checks on every push, on Linux with Python 3.11 and on Window
 | macOS, Windows 11 at home, real phones | Such a device | GitHub's Windows Server with the newest Python, and a browser set to a phone's size |
 | Speech | A person with a microphone | Commands, permissions, and interruption, with written sentences |
 
+## Reading chart pictures
+
+`python scripts/measure_chart_reader.py`, 2026-12-30 19:32 UTC. Charts of made-up prices were drawn in the manner of common charting programs, read back, and compared with those prices. Then one candle was changed by 5% or 8%, twice for each chart. [CHART_PICTURES.md](CHART_PICTURES.md) says how it works.
+
+| Kind of chart | Found | Candles that agree | Not clear | Wrongly called different | Changes named |
+|---|---|---|---|---|---|
+| Only candles | 10 of 10 | 900 | 0 | 0 | 20 of 20 |
+| Three averages | 10 of 10 | 900 | 0 | 0 | 20 of 20 |
+| Dark, with volume, averages, and the last price | 10 of 10 | 900 | 0 | 0 | 20 of 20 |
+| Outlined candles, averages, volume | 10 of 10 | 900 | 0 | 0 | 20 of 20 |
+| Logarithmic scale | 10 of 10 | 900 | 0 | 0 | 20 of 20 |
+| Narrow candles, averages | 10 of 10 | 2,489 | 11 | 0 | 19 of 20, 1 not clear |
+| Compressed (JPEG 80), averages | 10 of 10 | 848 | 49 | 0 | 20 of 20 |
+| Made smaller (60%), averages | 10 of 10 | 1,212 | 22 | 0 | 20 of 20 |
+| Band in the color of the candles | 10 of 10 | 887 | 13 | 0 | 20 of 20 |
+| The same, dark, with averages and volume | 10 of 10 | 888 | 12 | 0 | 20 of 20 |
+| The same, narrow candles | 10 of 10 | 2,337 | 158 | 3 | 20 of 20 |
+| The same, wide candles | 10 of 10 | 619 | 1 | 0 | 20 of 20 |
+| The same, compressed (JPEG 85) | 10 of 10 | 837 | 55 | 7 | 18 of 20, 1 not clear |
+| The same, made larger (150%) | 10 of 10 | 1,197 | 50 | 3 | 19 of 20, 1 not clear |
+| The same, candles that touch each other | 8 of 10 | 1,308 | 140 | 6 | 15 of 20 |
+
 ## What it needs from a computer
 
 `python scripts/measure_pc.py` starts the real server with simulated prices and measures it. It uses no graphics card. The Linux column was measured on this build machine. The Windows column was measured on GitHub's hosted Windows machine, with the script set to two cores; a home Windows PC is not measured yet.
@@ -146,6 +168,7 @@ No failing test and no open defect is known at this commit. What the software do
 
 ## Evidence
 
+- [`docs/evidence/chart-pictures.json`](evidence/chart-pictures.json)
 - [`docs/evidence/pc-linux.json`](evidence/pc-linux.json)
 - [`docs/evidence/pc-windows.json`](evidence/pc-windows.json)
 - [`docs/evidence/sources.json`](evidence/sources.json)

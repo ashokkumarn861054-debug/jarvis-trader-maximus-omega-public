@@ -134,7 +134,7 @@ def analyze_screenshot(
     instrument_override: Annotated[str | None, Query(max_length=40)] = None,
     timeframe_override: Annotated[str | None, Query(max_length=8)] = None,
 ) -> dict[str, Any]:
-    """Read a chart screenshot. The image is stored encrypted."""
+    """Read a picture of a chart and look for its candles in real prices. The picture is stored encrypted."""
     container = get_container(request)
     raw = _read(file, container.settings.max_upload_bytes)
     frame = Timeframe.parse(timeframe_override).value if timeframe_override else None
@@ -152,7 +152,7 @@ def analyze_screenshot(
 
 @router.post("/screenshots/annotate")
 def annotate_screenshot(request: Request, caller: Analyst, file: Annotated[UploadFile, File()]) -> Response:
-    """Return the picture with what was detected drawn on it."""
+    """Return the picture with what was read drawn over it. Nothing is stored."""
     container = get_container(request)
     raw = _read(file, container.settings.max_upload_bytes)
     with container.heavy_work():
@@ -189,7 +189,7 @@ def _ask(request: Request, caller: Principal, body: MarketBody) -> dict[str, Any
     symbol = get_instrument(body.instrument).symbol
     with container.heavy_work():
         answer = container.supervisor.ask(
-            _data(request, caller, False), f"Analyse {symbol}", instrument=symbol,
+            _data(request, caller, False), f"Analyze {symbol}", instrument=symbol,
             timeframe=Timeframe.parse(body.timeframe),
         )  # fmt: skip
     _audit(request, "ASSISTANT_ASKED", caller.user_id, {"session_id": answer["session_id"], "task": answer["task"]})

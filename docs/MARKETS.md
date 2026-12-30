@@ -6,7 +6,7 @@ Set keys and switches in [CONFIGURATION.md](CONFIGURATION.md). The Markets page 
 
 ## Price sources
 
-Besides these, you can import your own CSV or NSE/BSE UDiFF files, which are used first. Simulated prices exist for development only: they are off by default, refused in production, and labelled everywhere.
+Besides these, you can import your own CSV or NSE/BSE UDiFF files, which are used first. Simulated prices exist for development only: they are off by default, refused in production, and labeled everywhere.
 
 | Source | Needs | Kind of data | Bar lengths | Terms | Called for real |
 |---|---|---|---|---|---|
@@ -40,7 +40,7 @@ With `APEX_UPSTOX_PRIVATE_USE_ACK=true` the server reads the three exchanges' li
 - `TATAPOWER.NS` is a share on NSE and `TATAPOWER.BO` the same company on BSE. They are two instruments with two prices, and one is never used in place of the other.
 - `NIFTY-25JAN27.FUT` is a contract with its last day in its name; `.BFUT` is a contract of BSE and `.MCX` one of MCX. After its last day it stays readable and is marked as ended.
 - `NIFTY-IT.IX` is an index. Nobody can buy an index itself.
-- Futures are for research. There is no paper trading in them, because margin calls and the settlement on the last day are not modelled, and no broker connection takes them. Options are left out.
+- Futures are for research. There is no paper trading in them, because margin calls and the settlement on the last day are not modeled, and no broker connection takes them. Options are left out.
 - When the lists are loaded, a code that is not in them is refused instead of guessed.
 
 ## How wrong prices are kept out
@@ -172,7 +172,7 @@ Support states: **paper trading** means prices, analysis, and simulated orders; 
 - **Contract size:** One share
 - **History:** Depends on the plan
 - **Delay:** Depends on the plan
-- **Licensing:** Exchange licences are sold as data add-ons
+- **Licensing:** Exchange licenses are sold as data add-ons
 - **Regional limits:** Indian residents: Liberalised Remittance Scheme limits, no margin
 - **Cost:** Paid
 - **How it is tested:** File import tested; no live feed tested
@@ -187,7 +187,7 @@ Support states: **paper trading** means prices, analysis, and simulated orders; 
 - **History:** Daily history on all three; intraday on Twelve Data
 - **Delay:** Real time on Twelve Data, daily from the European Central Bank
 - **Licensing:** Central-bank reference rates are not dealing prices
-- **Regional limits:** Indian residents: RBI-authorised persons and platforms only
+- **Regional limits:** Indian residents: RBI-authorized persons and platforms only
 - **Cost:** Free tiers available
 - **How it is tested:** Contract tests on recorded shapes; live check with the vendors' public demo keys
 - **Orders:** Paper, and practice at OANDA

@@ -4,7 +4,7 @@ Two kinds of buying and selling pressure appear here and are never mixed up:
 
 * **Measured** uses the exchange's own record of which side started each trade, or changes in the real order
   book.
-* **Estimated** infers it from the shape of each bar. It is labelled as a proxy everywhere it is shown.
+* **Estimated** infers it from the shape of each bar. It is labeled as a proxy everywhere it is shown.
 """
 
 from __future__ import annotations

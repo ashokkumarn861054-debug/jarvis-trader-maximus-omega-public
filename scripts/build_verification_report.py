@@ -7,6 +7,7 @@ No number is typed by hand. To make the files again:
     python scripts/verify.py --report docs/evidence/verify.json
     python scripts/check_sources.py --json docs/evidence/sources.json
     python scripts/measure_pc.py --cores 2 --json docs/evidence/pc-linux.json
+    python scripts/measure_chart_reader.py --json docs/evidence/chart-pictures.json
 """
 
 from __future__ import annotations
@@ -192,6 +193,31 @@ def _computers(evidence: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def _pictures(measured: Mapping[str, Any] | None) -> list[str]:
+    if measured is None:
+        return []
+    rows = []
+    for row in measured["rows"]:
+        named = f"{row['changes named']} of {row['changes']}"
+        if row["changes not clear"]:
+            named += f", {row['changes not clear']} not clear"
+        found = f"{row['found']} of {row['charts']}"
+        rows.append((row["kind"], found, f"{row['alike']:,}", row["unclear"], row["different_count"], named))
+    return [
+        "## Reading chart pictures",
+        "",
+        f"`python scripts/measure_chart_reader.py`, {measured['checked_at'][:16].replace('T', ' ')} UTC. Charts of "
+        "made-up prices were drawn in the manner of common charting programs, read back, and compared with those "
+        "prices. Then one candle was changed by 5% or 8%, twice for each chart. "
+        "[CHART_PICTURES.md](CHART_PICTURES.md) says how it works.",
+        "",
+        *_table(
+            ("Kind of chart", "Found", "Candles that agree", "Not clear", "Wrongly called different", "Changes named"),
+            rows,
+        ),
+    ]
+
+
 def render(evidence: Mapping[str, Any]) -> str:
     checks, sources = evidence["verify"], evidence["sources"]
     versions = checks["versions"]
@@ -233,6 +259,7 @@ def render(evidence: Mapping[str, Any]) -> str:
         "## Outside services that could not be used",
         "",
         *_table(("Service", "What is missing", "What was tested instead"), BLOCKED),
+        *_pictures(evidence.get("chart-pictures")),
         *_computers(evidence),
         "## Known defects and risks",
         "",

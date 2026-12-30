@@ -49,8 +49,8 @@ uv pip compile pyproject.toml --extra ml --extra mcp --extra dev --group compani
 ## Adding an agent
 
 Agents live in `services/agents/divisions`. Each declares its data needs, outputs, limits, and time limit with the
-`agent` decorator. Add a behaviour test in `tests/agents`, then rebuild the registry. An agent without a passing
-behaviour, contract, and no-data test is listed as unverified.
+`agent` decorator. Add a behavior test in `tests/agents`, then rebuild the registry. An agent without a passing
+behavior, contract, and no-data test is listed as unverified.
 
 ## Adding a price source
 

@@ -86,7 +86,7 @@ Windows and Linux; macOS has not been tried.
 5. For the hologram on your desktop, double-click `companion.bat` while the application runs, press **Connect**, and
    allow the code that both show ([DESKTOP_COMPANION.md](desktop/DESKTOP_COMPANION.md)).
 
-To try the screens without any price source, set `APEX_SIMULATION_ENABLED=true`. Everything is then labelled
+To try the screens without any price source, set `APEX_SIMULATION_ENABLED=true`. Everything is then labeled
 simulated, and no result says anything about a real market.
 
 Your data is the database, the keys, and encrypted uploads. The start file keeps it in `.apex-quantum/data` in your

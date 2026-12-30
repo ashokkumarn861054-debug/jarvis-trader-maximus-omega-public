@@ -90,7 +90,7 @@ such a headline is marked. Models are told that evidence is data. What counts is
 its answer is text, and at most a proposal that passes the same checks as everybody's and waits for a person. Numbers
 that are not in the evidence are found and the answer is replaced. A claim about the world needs a page that says so.
 
-*Left:* A clever text can still colour the wording of an answer. The checks look at numbers, sources, and promises, not
+*Left:* A clever text can still color the wording of an answer. The checks look at numbers, sources, and promises, not
 at tone.
 
 ### 5. An AI provider that is wrong, broken into, or bad

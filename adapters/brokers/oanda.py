@@ -333,7 +333,7 @@ class OandaAdapter(BrokerAdapter):
             raise BrokerUncertainError("OANDA answered without an order number.")
         ended = data.get("orderCancelTransaction")
         if method == "POST" and isinstance(ended, dict) and not data.get("orderFillTransaction"):
-            return OrderAck(str(number), f"cancelled at once: {str(ended.get('reason') or 'no reason given')[:80]}")
+            return OrderAck(str(number), f"canceled at once: {str(ended.get('reason') or 'no reason given')[:80]}")
         return OrderAck(str(number), "filled" if data.get("orderFillTransaction") else "created")
 
     def _cancel(self, broker_order_id: str) -> OrderAck:
