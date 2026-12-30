@@ -15,7 +15,19 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QLockFile, QObject, QPoint, QRectF, QRunnable, Qt, QThreadPool, QTimer, QUrl, Signal
+from PySide6.QtCore import (
+    QCoreApplication,
+    QLockFile,
+    QObject,
+    QPoint,
+    QRectF,
+    QRunnable,
+    Qt,
+    QThreadPool,
+    QTimer,
+    QUrl,
+    Signal,
+)
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QFileDialog, QMenu, QSystemTrayIcon
@@ -489,9 +501,10 @@ def menu(companion: Companion, leave: Callable[[], None]) -> QMenu:
 
 
 class OnlyOne(QObject):
-    """A second start shows the companion that is already there."""
+    """One companion for each person. A second start only talks to the first one."""
 
     called = Signal()
+    ended = Signal()
 
     def __init__(self, folder: Path) -> None:
         super().__init__()
@@ -503,10 +516,6 @@ class OnlyOne(QObject):
 
     def first(self) -> bool:
         if not self._lock.tryLock(100):
-            socket = QLocalSocket()
-            socket.connectToServer(self._name)
-            socket.waitForConnected(1000)
-            socket.disconnectFromServer()
             return False
         QLocalServer.removeServer(self._name)
         self._server = QLocalServer(self)
@@ -515,11 +524,42 @@ class OnlyOne(QObject):
         self._server.listen(self._name)
         return True
 
-    def _knock(self) -> None:
-        if self._server and (socket := self._server.nextPendingConnection()):
+    def tell(self, word: bytes) -> None:
+        """Say ``show`` or ``end`` to the companion that is already there."""
+        socket = QLocalSocket()
+        socket.connectToServer(self._name)
+        if socket.waitForConnected(1000):
+            socket.write(word)
+            socket.waitForBytesWritten(1000)
             socket.disconnectFromServer()
-            socket.deleteLater()
-        self.called.emit()
+
+    def gone(self, wait_ms: int = 8000) -> bool:
+        """Whether the other companion has ended."""
+        return self._lock.tryLock(wait_ms)
+
+    def _knock(self) -> None:
+        socket = self._server.nextPendingConnection() if self._server else None
+        if socket is None:
+            return
+        socket.waitForReadyRead(300)
+        word = bytes(socket.readAll().data())
+        socket.disconnectFromServer()
+        socket.deleteLater()
+        (self.ended if word == b"end" else self.called).emit()
+
+
+def stop(folder: Path) -> int:
+    """End the companion that is running."""
+    application = QCoreApplication.instance() or QCoreApplication([])
+    only = OnlyOne(folder)
+    if only.first():
+        print("The companion is not running.")
+        return 0
+    only.tell(b"end")
+    ended = only.gone()
+    print("The companion has ended." if ended else "The companion did not answer. End it from its menu.")
+    del application
+    return 0 if ended else 1
 
 
 def run(store: Store, link: Link, root: Path, *, measure: float = 0.0) -> int:
@@ -529,6 +569,7 @@ def run(store: Store, link: Link, root: Path, *, measure: float = 0.0) -> int:
     application.setQuitOnLastWindowClosed(False)
     only = OnlyOne(store.folder)
     if not only.first():
+        only.tell(b"show")
         print("The companion is already running.")
         return 0
     windows.yield_to_other_programs()
@@ -543,6 +584,7 @@ def run(store: Store, link: Link, root: Path, *, measure: float = 0.0) -> int:
         tray.show()
         companion.tray = tray
     only.called.connect(lambda: _bring(companion))
+    only.ended.connect(application.quit)
     application.aboutToQuit.connect(companion.close)
     companion.start()
     if measure:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
@@ -25,6 +26,8 @@ from apps.companion.moods import NAMES, Mood, View
 from apps.companion.speech import Voice, speakable
 from apps.companion.store import Store
 from apps.companion.window import ORB, PANEL, Hologram
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture(scope="module")
@@ -389,11 +392,37 @@ def test_without_windows_the_microphone_button_says_so(companion: Companion, mon
 
 
 def test_a_second_start_calls_the_first(screen: QApplication, tmp_path: Path) -> None:
-    first, called = OnlyOne(tmp_path), []
-    first.called.connect(lambda: called.append(True))
+    first, heard = OnlyOne(tmp_path), []
+    first.called.connect(lambda: heard.append("show"))
+    first.ended.connect(lambda: heard.append("end"))
     assert first.first() is True
-    assert OnlyOne(tmp_path).first() is False
-    until(screen, lambda: bool(called))
+    second = OnlyOne(tmp_path)
+    assert second.first() is False
+    second.tell(b"show")
+    until(screen, lambda: heard == ["show"])
+    second.tell(b"end")
+    until(screen, lambda: heard == ["show", "end"])
+
+
+def test_it_can_be_ended_from_the_command_line(tmp_path: Path) -> None:
+    home = {**os.environ, "HOME": str(tmp_path), "USERPROFILE": str(tmp_path), "QT_QPA_PLATFORM": "offscreen"}
+    call = [sys.executable, "-m", "apps.companion"]
+
+    def ends(*more: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([*call, *more], env=home, cwd=ROOT, capture_output=True, text=True, timeout=60)  # noqa: S603
+
+    assert "not running" in ends("--stop").stdout
+    running = subprocess.Popen(call, env=home, cwd=ROOT)  # noqa: S603
+    try:
+        end = time.monotonic() + 30
+        while not list(tmp_path.glob(".*/companion.lock")):
+            assert time.monotonic() < end and running.poll() is None
+            time.sleep(0.05)
+        assert "already running" in ends().stdout
+        assert "has ended" in ends("--stop").stdout
+        assert running.wait(20) == 0
+    finally:
+        running.kill()
 
 
 def test_an_answer_is_read_out_without_signs() -> None:

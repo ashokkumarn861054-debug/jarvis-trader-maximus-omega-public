@@ -19,7 +19,8 @@ On macOS and Linux: `python3 start.py --companion`. There it shows states and an
 reading aloud need Windows.
 
 A click opens the panel, and Esc makes it small again. Drag the hologram to where you want it. A right-click shows the
-menu: quiet mode, reading aloud, always on top, start with Windows, your own pictures, disconnect, and close.
+menu: quiet mode, reading aloud, always on top, start with Windows, your own pictures, disconnect, and close. A second
+start shows the companion that is already there, and `python -m apps.companion --stop` ends it.
 
 ## What it shows
 

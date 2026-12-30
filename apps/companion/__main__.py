@@ -23,13 +23,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Show the APEX-QUANTUM companion on the desktop.")
     parser.add_argument("--address", help="where APEX-QUANTUM runs, if not on this computer (https only)")
     parser.add_argument("--measure", type=float, default=0.0, metavar="SECONDS", help="print what it costs, then end")
+    parser.add_argument("--stop", action="store_true", help="end the companion that is running")
     args = parser.parse_args(argv)
     try:
-        from apps.companion.app import run
+        from apps.companion.app import run, stop
     except ImportError as exc:
         print(f"The companion's own packages are missing ({exc}). Start it with: python start.py --companion")
         return 2
     store = Store(user_folder(Path.home()))
+    if args.stop:
+        return stop(store.folder)
     try:
         link = Link(args.address or address_of(environment()), store.key())
     except LinkError as exc:

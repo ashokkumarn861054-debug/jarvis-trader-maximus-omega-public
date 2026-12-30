@@ -187,8 +187,8 @@ jobs:
           # It is running, so a second start only calls it.
           "$PY" -m apps.companion | tee again.log
           grep -q "already running" again.log
-          powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%apps.companion%'\" | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }"
-          sleep 2
+          "$PY" -m apps.companion --stop | tee again.log
+          grep -q "has ended" again.log
           "$PY" -m apps.companion --measure 20
 
       - name: Install the text reader for the screenshot tests
