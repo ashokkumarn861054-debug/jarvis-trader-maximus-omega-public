@@ -127,4 +127,4 @@ def test_the_workstation_works_in_a_browser(address: str, tmp_path: Path) -> Non
     steps = json.loads(done.stdout.strip().splitlines()[-1])
     failed = [f"{s['name']}: {s.get('detail')}" for s in steps if not s["ok"]]
     assert not failed, "\n".join(failed)
-    assert len(steps) >= 47
+    assert len(steps) >= 49

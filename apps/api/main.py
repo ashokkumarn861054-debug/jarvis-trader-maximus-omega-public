@@ -26,6 +26,7 @@ from apps.api.routers import (
     alerts,
     assistant,
     brokers,
+    companion,
     council,
     intelligence,
     markets,
@@ -43,7 +44,8 @@ log = get_logger(__name__)
 
 WEB_ROOT = Path(__file__).resolve().parents[1] / "web"
 ROUTERS = (
-    system, accounts, markets, paper, risk, brokers, orders, alerts, research, assistant, council, intelligence,
+    system, accounts, markets, paper, risk, brokers, orders, alerts, research, assistant, council, companion,
+    intelligence,
 )  # fmt: skip
 
 

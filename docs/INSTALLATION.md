@@ -80,6 +80,9 @@ Windows and Linux; macOS has not been tried.
    price file on the System page.
 4. Open an instrument, then try the assistant, the strategy lab, and a paper order.
 
+5. For the hologram on your desktop, double-click `companion.bat` while the application runs, press **Connect**, and
+   allow the code that both show ([DESKTOP_COMPANION.md](desktop/DESKTOP_COMPANION.md)).
+
 To try the screens without any price source, set `APEX_SIMULATION_ENABLED=true`. Everything is then labelled
 simulated, and no result says anything about a real market.
 

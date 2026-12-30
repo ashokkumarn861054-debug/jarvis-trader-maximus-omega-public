@@ -31,6 +31,10 @@ def test_every_answer_has_security_headers(server: Server) -> None:
         assert headers["x-content-type-options"] == "nosniff", path
         assert headers["x-frame-options"] == "DENY"
         assert headers["content-security-policy"] == CONTENT_SECURITY_POLICY
+        # Push-to-talk works on our own pages. Everything else that a page could ask for stays closed.
+        assert headers["permissions-policy"] == (
+            "camera=(), microphone=(self), on-device-speech-recognition=(self), geolocation=(), payment=()"
+        )
         assert re.fullmatch(r"[A-Za-z0-9_-]{8,64}", headers["x-trace-id"])
     assert "unsafe" not in CONTENT_SECURITY_POLICY
 

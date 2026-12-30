@@ -56,6 +56,11 @@ dev = [
     "statsmodels>=0.14",
 ]
 
+# What the desktop companion needs. It is a program of its own with a small environment of its own, so an update of the
+# application never meets files that the companion has open (see docs/desktop/DESKTOP_COMPANION.md).
+[dependency-groups]
+companion = ["httpx>=0.27", "pyside6-essentials>=6.9"]
+
 [tool.setuptools.packages.find]
 include = ["adapters*", "apps*", "core*", "infrastructure*", "services*"]
 

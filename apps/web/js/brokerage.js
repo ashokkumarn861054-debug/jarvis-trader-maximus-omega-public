@@ -21,11 +21,15 @@ export const stateChip = (state) => chip(...(STATES[state] || [words(state), "pl
 const MOVING = new Set(["sending", "uncertain", "accepted", "working", "partially_filled", "cancel_pending"]);
 const WAITING = new Set(["accepted", "working", "partially_filled"]);
 
+let asked = 0;
 /** The person's broker accounts. Kept for the pages that only need their names, and read again when they may have changed. */
 export async function brokerAccounts(ctx, { fresh = false } = {}) {
   if (!ctx.can("broker")) return [];
-  if (fresh || !ctx.brokerAccounts) ctx.brokerAccounts = await api.get("/brokers/accounts");
-  return ctx.brokerAccounts;
+  if (!fresh && ctx.brokerAccounts) return ctx.brokerAccounts;
+  const turn = (asked += 1);
+  const rows = await api.get("/brokers/accounts");
+  if (turn === asked) ctx.brokerAccounts = rows; // Not when a newer question is on its way or already answered.
+  return rows;
 }
 export const brokersChanged = () => window.dispatchEvent(new Event("brokerchange"));
 

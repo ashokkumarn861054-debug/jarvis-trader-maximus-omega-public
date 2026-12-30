@@ -15,7 +15,7 @@ export const PAGES = [
     ["assistant", "Ask JARVIS", "assistant question chat ai"], ["council", "AI council", "jarvis ultron optimus prime bumblebee chatgpt claude gemini perplexity models debate"], ["agents", "Agents", "specialists run agent"], ["lab", "Strategy lab", "back-test backtest compare price range forecast"],
     ["news", "News and events", "calendar headlines"], ["screenshot", "Screenshot", "image picture chart reader"]]],
   ["Manage", [
-    ["alerts", "Alerts", "notifications conditions"], ["system", "System health", "sources providers audit jobs data import"], ["settings", "Settings", "password keys theme people claude app"]]],
+    ["alerts", "Alerts", "notifications conditions"], ["system", "System health", "sources providers audit jobs data import"], ["companion", "Desktop companion", "hologram orb windows tray desktop robot face voice"], ["settings", "Settings", "password keys theme people claude app"]]],
 ];
 export const TITLES = new Map(PAGES.flatMap(([, items]) => items.map(([id, title]) => [id, title])));
 const DOCK = [["dashboard", "Home"], ["markets", "Markets"], ["charts", "Charts"], ["trade", "Trade"], ["assistant", "Ask"]];
@@ -77,13 +77,25 @@ export function frame(app, ctx) {
     shell?.classList.toggle("live-money", top === "live_trading");
   };
   const kill = h("button", { type: "button", class: "kill", title: "Cancel waiting orders and block new ones", "aria-label": "Emergency stop", on: { click: () => stopSwitch() } }, icon("stop"), h("span", null, "Emergency stop"));
+  // Talking works on every page. What it needs is loaded when somebody first uses it, or waits for the wake word.
+  const talk = h("button", { type: "button", class: "talk-button", title: "Hold and speak, or press V", "aria-label": "Talk to JARVIS", "aria-pressed": "false" }, icon("voice"));
+  let voice = null;
+  const speaker = () => (voice ||= import("./voicedock.js").then((module) => module.voiceDock(ctx, talk)));
+  let down = 0;
+  const pressTalk = async () => { if (down) return; down = Date.now(); const mine = down; const dock_ = await speaker(); await dock_.press(); if (down !== mine) dock_.release(false); };
+  const releaseTalk = async () => { if (!down) return; const short = Date.now() - down < 350; down = 0; (await speaker()).release(short); };
+  talk.addEventListener("pointerdown", (event) => { if (event.button === 0) pressTalk(); });
+  window.addEventListener("pointerup", releaseTalk);
+  window.addEventListener("pointercancel", releaseTalk);
+  // A click without a pointer comes from the keyboard or a screen reader, and counts as a short tap.
+  talk.addEventListener("click", async (event) => { if (event.detail) return; await pressTalk(); down &&= Date.now(); await releaseTalk(); });
   const tape = h("div", { class: "tape", role: "group", "aria-label": "Latest prices" });
   tape.hidden = true;
   const main = h("main", { id: "content", tabindex: "-1" });
   const status = h("footer", { class: "status" });
   const dock = h("nav", { class: "dock", "aria-label": "Main pages" }, DOCK.map(([id, title]) => { const link = h("a", { href: `#/${id}` }, icon(id), title); dockLinks.set(id, link); return link; }));
   shell = h("div", { class: "shell" }, side,
-    h("div", { class: "body" }, h("div", { class: "deck" }, h("div", { class: "top" }, menu, finder, h("div", { class: "grow" }), clocks, mode, ctx.can("demo") ? kill : null), tape), main,
+    h("div", { class: "body" }, h("div", { class: "deck" }, h("div", { class: "top" }, menu, finder, h("div", { class: "grow" }), clocks, talk, mode, ctx.can("demo") ? kill : null), tape), main,
       h("p", { class: "foot" }, "Not investment advice. Past results and calculated ranges do not predict the future."), status), dock);
   put(app, shell);
   showMode();
@@ -95,6 +107,7 @@ export function frame(app, ctx) {
     slim.title = slim.getAttribute("aria-label");
   }
   shrink(localStorage.getItem("slim") === "1");
+  if (localStorage.getItem("voice")?.includes('"wake":true')) speaker();
 
   // The emergency stop is in reach on every page. Stopping takes one confirmation, and going on again takes a password.
   let stopped = false;
@@ -129,7 +142,7 @@ export function frame(app, ctx) {
   async function shortcuts() {
     await dialog("Keyboard shortcuts", facts([
       [h("kbd", null, "Ctrl K"), "Find an instrument, a page, or an action, or ask a question"], [h("kbd", null, "/"), "The same, when you are not typing"],
-      [h("kbd", null, "G, then D"), "Mission control"], [h("kbd", null, "G, then M"), "Markets"], [h("kbd", null, "G, then C"), "Charts"], [h("kbd", null, "G, then T"), "Paper trading"], [h("kbd", null, "G, then B"), "Brokers"], [h("kbd", null, "G, then R"), "Risk center"], [h("kbd", null, "G, then A"), "Ask JARVIS"],
+      [h("kbd", null, "V"), "Hold it and speak to JARVIS"], [h("kbd", null, "G, then D"), "Mission control"], [h("kbd", null, "G, then M"), "Markets"], [h("kbd", null, "G, then C"), "Charts"], [h("kbd", null, "G, then T"), "Paper trading"], [h("kbd", null, "G, then B"), "Brokers"], [h("kbd", null, "G, then R"), "Risk center"], [h("kbd", null, "G, then A"), "Ask JARVIS"],
       [h("kbd", null, "["), "Show or hide the names in the menu"], ["On a chart", "Arrows read the bars, Shift and arrows move, + and − zoom, Delete removes a chosen drawing"]]), [["Close", null, "primary"]]);
   }
   const JUMP = { b: "brokers", d: "dashboard", m: "markets", c: "charts", t: "trade", r: "risk", a: "assistant", p: "portfolio", l: "lab", s: "system" };
@@ -140,12 +153,15 @@ export function frame(app, ctx) {
     if ((event.ctrlKey || event.metaKey) && key === "k") { event.preventDefault(); show(); return; }
     if (event.key === "Escape") { side.classList.remove("open"); menu.setAttribute("aria-expanded", "false"); }
     if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.(TYPING) || document.querySelector("dialog[open]")) return;
+    if (key === "v") { if (!event.repeat) pressTalk(); return; }
     if (event.key === "/") { event.preventDefault(); show(); } else if (event.key === "?") shortcuts();
     else if (event.key === "[") shrink(!shell.classList.contains("slim"));
     else if (key === "g") armed = Date.now();
     else if (JUMP[key] && Date.now() - armed < 1200) { armed = 0; location.hash = `#/${JUMP[key]}`; }
   };
+  const keyUp = (event) => { if (event.key.toLowerCase() === "v") releaseTalk(); };
   document.addEventListener("keydown", keys);
+  document.addEventListener("keyup", keyUp);
   document.addEventListener("click", (event) => { if (side.classList.contains("open") && !side.contains(event.target) && !menu.contains(event.target)) { side.classList.remove("open"); menu.setAttribute("aria-expanded", "false"); } });
 
   // Clocks -------------------------------------------------------------------------------------------------
@@ -238,7 +254,7 @@ export function frame(app, ctx) {
       menu.setAttribute("aria-expanded", "false");
       for (const map of [links, dockLinks]) for (const [key, link] of map) { if (key === id) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); }
     },
-    stop() { timers.forEach(clearInterval); document.removeEventListener("keydown", keys); window.removeEventListener("watchlistchange", prices); window.removeEventListener("brokerchange", moneyChanged); },
+    stop() { timers.forEach(clearInterval); document.removeEventListener("keydown", keys); document.removeEventListener("keyup", keyUp); window.removeEventListener("pointerup", releaseTalk); window.removeEventListener("pointercancel", releaseTalk); voice?.then((v) => v.stop()); window.removeEventListener("watchlistchange", prices); window.removeEventListener("brokerchange", moneyChanged); },
   };
 }
 

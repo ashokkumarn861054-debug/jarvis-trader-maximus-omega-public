@@ -86,6 +86,8 @@ export function signed(value, format) {
   const mark = value > 0 ? "▲ " : value < 0 ? "▼ " : "";
   return h("span", { class: `num ${kind}` }, mark, format(Math.abs(value)));
 }
+/** Only the time of day, as people in India write it. */
+export const clock = (value) => new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
 export function when(value, { date = true, time = true } = {}) {
   if (!value) return NONE;
   const at = new Date(value);
@@ -287,20 +289,39 @@ export function tabs(options, value, choose) {
   return h("div", { class: "tabs", role: "group" }, nodes);
 }
 
-/** Fill a box from the server: a spinner first, then the content, or the reason there is none. */
+const turns = new WeakMap();
+/**
+ * Fill a box from the server: a spinner first, then the content, or the reason there is none.
+ * An older question can be answered after a newer one. Only the answer to the newest is shown.
+ */
 export async function load(box, fetcher, draw, { keep = false } = {}) {
+  const turn = (turns.get(box) || 0) + 1;
+  turns.set(box, turn);
+  const newest = () => turns.get(box) === turn;
   if (keep && box.childNodes.length) box.classList.add("busy");
   else put(box, h("div", { class: "loading", "aria-label": "Loading" }));
   try {
     const data = await fetcher();
-    put(box, draw(data));
+    if (newest()) put(box, draw(data));
   } catch (error) {
-    if (error.name === "AbortError") return;
+    if (error.name === "AbortError" || !newest()) return;
     put(box, problem(error, () => load(box, fetcher, draw)));
     if (!error.status && !error.code) console.error(error);
   } finally {
-    box.classList.remove("busy");
+    if (newest()) box.classList.remove("busy");
   }
+}
+
+/**
+ * Show a page, and show it again after a change and every so many seconds. Gives back what ends this.
+ * It listens before the first answer is there, so a change that happens while the page loads is not missed.
+ */
+export async function keepFresh(refresh, { event, seconds, first = refresh, every = refresh }) {
+  window.addEventListener(event, refresh);
+  const timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open]")) every(); }, seconds * 1000);
+  const stop = () => { clearInterval(timer); window.removeEventListener(event, refresh); };
+  try { await first(); } catch (error) { stop(); throw error; }
+  return stop;
 }
 
 export function toast(message, kind = "") {

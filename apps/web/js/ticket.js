@@ -17,7 +17,7 @@ function waitsFor(quote, kind) {
  * The order form. ``fixed`` hides the instrument, because the page already shows one.
  * ``onDraft`` receives the levels of the order while it is written, so that a chart can show them.
  */
-export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, onDraft = () => {}, side = "BUY" } = {}) {
+export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, onDraft = () => {}, side = "BUY", origin = "person" } = {}) {
   if (!ctx.can("demo")) return notice("", "Read-only account", "Your role can view the paper account but cannot trade in it.");
   const place_ = symbolBox({ value: symbol, required: true });
   const instrument = place_.box;
@@ -127,7 +127,7 @@ export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, o
   /** For an account at a broker the check stores a draft, and the person confirms it in its own dialog. */
   async function checkAtBroker(order) {
     try {
-      const draft = await api.post("/broker-orders", { ...order, account_id: account.id, product: product.value, time_in_force: valid.value });
+      const draft = await api.post("/broker-orders", { ...order, account_id: account.id, product: product.value, time_in_force: valid.value, origin });
       put(result);
       openOrder(ctx, draft, { onChange: (done) => { if (done && !["draft", "withdrawn", "refused"].includes(done.state)) { quantity.value = ""; forget(); onPlaced(done); } } });
     } catch (error) {
@@ -183,7 +183,7 @@ export function ticket(ctx, { symbol = "", fixed = false, onPlaced = () => {}, o
   window.addEventListener("brokerchange", again);
   choose(side);
   showEntry();
-  form.fill = (values) => { if (values.stop) stop.value = values.stop; if (values.symbol) instrument.value = values.symbol; if (values.quantity) quantity.value = values.quantity; if (values.target) target.value = values.target; forget(); };
+  form.fill = (values) => { if (values.stop) stop.value = values.stop; if (values.symbol) instrument.value = values.symbol; if (values.quantity) quantity.value = values.quantity; if (values.target) target.value = values.target; if (values.limit) { types.querySelectorAll("button")[TYPES.findIndex(([id]) => id === "LIMIT")]?.click(); entry.value = values.limit; } forget(); };
   return form;
 }
 

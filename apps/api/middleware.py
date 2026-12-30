@@ -42,7 +42,10 @@ _SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    # The microphone is for push-to-talk on our own pages. The browser still asks the person.
+    "Permissions-Policy": (
+        "camera=(), microphone=(self), on-device-speech-recognition=(self), geolocation=(), payment=()"
+    ),
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
     "Content-Security-Policy": CONTENT_SECURITY_POLICY,

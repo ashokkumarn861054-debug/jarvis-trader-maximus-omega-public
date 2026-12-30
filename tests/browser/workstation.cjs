@@ -1,7 +1,7 @@
 // Drives the workstation in Chromium. Prints one JSON line per step; the Python test reads them.
 const crypto = require("node:crypto");
 const fs = require("node:fs");
-const { chromium } = require("playwright");
+const { chromium, request } = require("playwright");
 const [, , base, shots] = process.argv;
 const PASSWORD = "correct horse battery";
 const steps = [];
@@ -31,10 +31,11 @@ const go = async (hash) => {
   await settled();
 };
 const card = (title) => page.locator("section.card", { has: page.locator("h2", { hasText: title }) }).first();
-const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade", "brokers", "portfolio", "risk", "lab", "agents", "assistant", "council", "news", "screenshot", "alerts", "system", "settings"];
+const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade", "brokers", "portfolio", "risk", "lab", "agents", "assistant", "council", "news", "screenshot", "alerts", "system", "companion", "settings"];
 
 (async () => {
-  const browser = await chromium.launch();
+  // The pretend microphone of Chromium makes a tone, so the level meter has something to measure.
+  const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -160,6 +161,16 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     return { hash, marks };
   });
 
+  /** The picture once it differs from these earlier ones. On a slow computer that takes some moments. */
+  const redrawn = async (...earlier) => {
+    for (let tries = 0; tries < 100; tries += 1) {
+      const now = await painted();
+      if (!earlier.some((picture) => picture.hash === now.hash)) return now;
+      await page.waitForTimeout(50);
+    }
+    throw new Error("the picture did not change");
+  };
+
   await step("the chart works with the keyboard and has a table", async () => {
     await go("#/markets/RELIANCE.NS");
     await page.waitForFunction(() => /EMA 20/.test(document.querySelector(".legend-box")?.innerText || ""));
@@ -183,17 +194,13 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     const seen = [await painted()];
     await page.mouse.move(box.x + 300, box.y + 120);
     await page.mouse.wheel(0, -600);
-    await page.waitForTimeout(120);
-    seen.push(await painted());
+    seen.push(await redrawn(...seen));
     await page.mouse.down();
     await page.mouse.move(box.x + 420, box.y + 140, { steps: 5 });
     await page.mouse.up();
-    await page.waitForTimeout(120);
-    seen.push(await painted());
+    seen.push(await redrawn(...seen));
     await page.getByRole("button", { name: "Show every bar" }).click();
-    await page.waitForTimeout(120);
-    seen.push(await painted());
-    check(new Set(seen.map((s) => s.hash)).size === 4, "zooming, dragging, or fitting did not change the picture");
+    await redrawn(...seen);
   });
 
   await step("indicators and drawings can be added, and stay after a reload", async () => {
@@ -209,8 +216,7 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await page.mouse.down();
     await page.mouse.move(box.x + 330, box.y + 90, { steps: 5 });
     await page.mouse.up();
-    await page.waitForTimeout(120);
-    check((await painted()).hash !== before.hash, "the line was not drawn");
+    await redrawn(before);
     const kept = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("drawings:")).map(([, v]) => JSON.parse(v).length));
     check((await kept())[0] === 1, "the drawing was not kept");
     await page.reload();
@@ -382,6 +388,118 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await go("#/dashboard");
     await go(address);
     await page.locator(".verdict").waitFor();
+  });
+
+  await step("speech fills in a form, asks, is interrupted, and never sends an order", async () => {
+    const talking = await browser.newContext({ viewport: { width: 1366, height: 900 }, storageState: await context.storageState(), permissions: ["microphone"] });
+    // Stand-ins for the two parts of a browser that need a real service and a loudspeaker. The microphone is Chromium's own pretend one.
+    await talking.addInitScript(() => {
+      const pretend = window.pretend = { spoken: [], stopped: 0, tracks: [], local: "unavailable", hold: false };
+      window.SpeechRecognition = window.webkitSpeechRecognition = class {
+        static async available() { return pretend.local; }
+        start() { pretend.ear = this; this.results = []; }
+        say(text, isFinal = true) { const row = [{ transcript: text }]; row.isFinal = isFinal; this.results = [row]; this.onresult({ results: this.results }); }
+        stop() { setTimeout(() => this.onend(), 10); }
+        abort() { this.onerror?.({ error: "aborted" }); setTimeout(() => this.onend(), 10); }
+      };
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      Object.defineProperty(window, "speechSynthesis", { value: {
+        getVoices: () => [{ name: "Pretend voice", lang: "en-IN", localService: true, voiceURI: "pretend" }], addEventListener() {},
+        speak(line) { pretend.spoken.push(line.text); line.onstart?.(); if (!pretend.hold) setTimeout(() => line.onend?.(), 5); }, cancel() { pretend.stopped += 1; },
+      } });
+      const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async (wish) => { const stream = await open(wish); pretend.tracks.push(...stream.getTracks()); return stream; };
+    });
+    const tab = await talking.newPage();
+    tab.setDefaultTimeout(20000);
+    tab.on("pageerror", (e) => noise.push(e.message));
+    await tab.goto(base);
+    await tab.waitForSelector(".shell");
+    const button = tab.getByRole("button", { name: "Talk to JARVIS" });
+    const dock = tab.locator(".voice-dock");
+    const say = async (text) => {
+      await button.hover();
+      await tab.mouse.down();
+      await tab.locator('.talk-button[data-state="listening"]').waitFor();
+      await tab.waitForTimeout(450); // Longer than a tap.
+      check(await tab.evaluate(() => window.pretend.tracks.at(-1).readyState) === "live", "the microphone is not on while the button is held");
+      await tab.evaluate((t) => window.pretend.ear.say(t), text);
+      await tab.mouse.up();
+      await tab.waitForFunction(() => window.pretend.tracks.at(-1).readyState === "ended");
+    };
+    const positions = () => tab.evaluate(async () => (await (await fetch("/api/v1/demo/portfolio")).json()).open_positions_count);
+    const before = await positions();
+
+    await button.hover();
+    await tab.mouse.down();
+    const first = await tab.locator("dialog").innerText();
+    await tab.mouse.up();
+    check(/service of Google/.test(first) && /never receives or keeps a recording/.test(first), `it is not said where the voice goes: ${first}`);
+    check(await tab.evaluate(() => window.pretend.tracks.length) === 0, "the microphone was on before the person agreed");
+    await tab.getByRole("button", { name: "Use the microphone" }).click();
+
+    await say("Buy 10 Reliance with a stop at 970");
+    await dock.getByLabel("Quantity").waitFor();
+    check(await dock.getByLabel("Quantity").inputValue() === "10" && await dock.getByLabel("Stop loss").inputValue() === "970", "the form was not filled in");
+    check((await tab.evaluate(() => window.pretend.spoken.join(" "))).includes("Nothing was sent"), "it was not said that nothing was sent");
+    check(await positions() === before, "speaking placed an order");
+
+    await tab.evaluate(() => { window.pretend.hold = true; });
+    await say("How volatile is Reliance?");
+    await tab.locator('.talk-button[data-state="speaking"]').waitFor({ timeout: 60000 });
+    check((await dock.innerText()).includes("RELIANCE.NS"), "the answer is not shown");
+    const stops = await tab.evaluate(() => window.pretend.stopped);
+    await button.hover();
+    await tab.mouse.down();
+    await tab.locator('.talk-button[data-state="listening"]').waitFor();
+    check(await tab.evaluate(() => window.pretend.stopped) > stops, "pressing the button did not interrupt the answer");
+    await tab.waitForTimeout(400);
+    await tab.evaluate(() => { window.pretend.hold = false; window.pretend.ear.say("Open the risk center"); });
+    await tab.mouse.up();
+    await tab.waitForFunction(() => location.hash === "#/risk");
+
+    await tab.evaluate(() => { location.hash = "#/settings"; });
+    const wake = tab.getByLabel(/Listen for the word/);
+    await wake.waitFor();
+    check(await wake.isDisabled(), "the wake word can be used although speech goes to a service");
+    // The browser is asked only after the person chose it, because this question can end the page of some browsers.
+    await tab.evaluate(() => { window.pretend.local = "available"; });
+    await tab.getByRole("button", { name: "Recognize speech on this computer instead" }).click();
+    await tab.getByText("Your speech stays on this computer").waitFor();
+    await tab.getByLabel(/Listen for the word/).check();
+    await tab.locator(".talk-button.armed").waitFor();
+    check(await tab.evaluate(() => window.pretend.ear.processLocally) === true, "the wake word does not use recognition on this computer");
+    await tab.evaluate(() => window.pretend.ear.say("so I said jarvis open charts"));
+    await tab.waitForFunction(() => location.hash === "#/charts");
+    const read = await tab.evaluate(async () => {
+      const { commandOf, speakable } = await import("/web/js/speech.js");
+      return [commandOf("sell 1,250 shares of Tata Motors at 912.5 with a stop loss of 940"), commandOf("Should I buy Reliance?"), commandOf("show me the chart of TCS"), commandOf("Stop."), speakable("- RELIANCE.NS fell 1.5% to ₹1,221.40. It holds.\n▼ Leans down.")];
+    });
+    check(JSON.stringify(read[0]) === JSON.stringify({ do: "draft", side: "SELL", quantity: 1250, name: "Tata Motors", limit: 912.5, stop: 940 }), JSON.stringify(read[0]));
+    check(read[1].do === "ask" && read[2].do === "chart" && read[2].name === "TCS" && read[3].do === "stop", JSON.stringify(read));
+    check(read[4].join("|") === "RELIANCE fell 1.5 percent to rupees 1,221.40.|It holds.|Leans down.", read[4].join("|"));
+    await tab.screenshot({ path: `${shots}/voice.png` });
+    await talking.close();
+  });
+
+  await step("a desktop companion is allowed by comparing its code, and can be disconnected", async () => {
+    const program = await request.newContext({ baseURL: base }); // on this computer, but not a page
+    const asked = await (await program.post("/api/v1/companion/pairings", { data: { device: "Living room PC" } })).json();
+    await go(`#/companion/${asked.id}`);
+    await page.locator(".pair-code", { hasText: asked.code }).waitFor();
+    await page.screenshot({ path: `${shots}/companion-allow.png`, fullPage: true });
+    await page.getByRole("button", { name: "Allow this companion" }).click();
+    await page.getByText("It is connected").waitFor();
+    const got = await (await program.post(`/api/v1/companion/pairings/${asked.id}/collect`, { data: { secret: asked.secret } })).json();
+    const read = () => program.get("/api/v1/companion/state", { headers: { "X-API-Key": got.api_key } });
+    check((await read()).ok(), "the companion's key does not work");
+    await go("#/companion");
+    await page.getByRole("button", { name: "Working" }).click();
+    await page.screenshot({ path: `${shots}/companion.png`, fullPage: true });
+    await page.locator("tr", { hasText: "Living room PC" }).getByRole("button", { name: "Disconnect" }).click();
+    await page.locator("tr", { hasText: "Living room PC" }).getByText("Revoked").waitFor();
+    check((await read()).status() === 401, "the key still works after it was revoked");
+    await program.dispose();
   });
 
   await step("a question is answered, and suggesting an order places nothing", async () => {
@@ -563,9 +681,18 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
   });
 
   await step("the emergency stop covers the real account, and the permission can be ended", async () => {
+    // The page asks before the stop and is answered after it. It must still show the stop.
+    let answer;
+    const held = new Promise((resolve) => { answer = resolve; });
+    await page.route("**/api/v1/brokers/accounts", async (route) => { const early = await route.fetch(); await held; await route.fulfill({ response: early }); }, { times: 1 });
+    const asked = page.waitForRequest("**/api/v1/brokers/accounts");
+    await page.evaluate(() => { location.hash = "#/brokers"; });
+    await asked;
     await page.getByRole("button", { name: "Emergency stop" }).click();
     await box().getByRole("button", { name: "Stop now" }).click();
-    await go("#/brokers");
+    await page.locator("a.account .chip", { hasText: "Stop is on" }).waitFor();
+    answer();
+    await settled();
     await page.locator("a.account .chip", { hasText: "Stop is on" }).waitFor();
     await page.screenshot({ path: `${shots}/brokers-stopped.png`, fullPage: true });
     await card("Emergency stops").getByRole("button", { name: "Turn off" }).click();

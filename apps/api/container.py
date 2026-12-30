@@ -24,6 +24,7 @@ from services.agents.runner import AgentRunner
 from services.agents.supervisor import Supervisor
 from services.ai_gateway.contracts import AIProvider
 from services.ai_gateway.gateway import AIGateway
+from services.companion.pairing import Pairings
 from services.council.council import Council
 from services.execution.gateway.assembly import assemble
 from services.execution.gateway.switches import KillSwitches
@@ -89,6 +90,7 @@ class AppContainer:
             client=broker_client,
         )  # fmt: skip
         self.accounts = AccountService(self.db, settings, clock=clock)
+        self.pairings = Pairings(self.accounts, clock)
         self.risk_dashboard = RiskDashboard(self.market_data, self.paper)
         self.monitoring = MonitoringService(self.db, self.market_data, clock=clock)
         self.notifications = NotificationCenter(self.db)

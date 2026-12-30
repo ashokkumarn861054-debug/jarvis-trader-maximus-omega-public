@@ -1,6 +1,7 @@
 """Sets up APEX-QUANTUM on this computer, starts it, and opens it in the browser.
 
-Double-click ``start.bat`` on Windows, or run ``python3 start.py`` on macOS and Linux. The first run installs what the
+Double-click ``start.bat`` on Windows, or run ``python3 start.py`` on macOS and Linux. ``companion.bat``, or
+``python3 start.py --companion``, shows the hologram on the desktop. The first run installs what the
 application needs into a folder of its own; later runs start at once. It uses only Python's standard library, because
 it runs before anything is installed.
 """
@@ -32,9 +33,13 @@ def own_folder(home: Path) -> Path:
     return earlier if earlier.is_dir() and not present.is_dir() else present
 
 
-def environment_folder(home: Path, *, windows: bool) -> Path:
-    """Windows refuses paths over 260 characters, which a long download folder plus an installed package exceeds."""
-    return own_folder(home) / "venv" if windows else ROOT / ".venv"
+def environment_folder(home: Path, *, windows: bool, companion: bool = False) -> Path:
+    """Windows refuses paths over 260 characters, which a long download folder plus an installed package exceeds.
+
+    The companion has a small folder of its own: an update of the application then never meets files it has open.
+    """
+    name = "venv-companion" if companion else "venv"
+    return own_folder(home) / name if windows else ROOT / f".{name}"
 
 
 def interpreter(folder: Path, *, windows: bool) -> Path:
@@ -46,18 +51,23 @@ def _run(*command: str) -> int:
     return subprocess.run(command, cwd=ROOT, check=False).returncode  # noqa: S603  # nosec B603
 
 
-def install(folder: Path, *, windows: bool) -> bool:
+def install(folder: Path, *, windows: bool, companion: bool = False) -> bool:
     """Install the packages, unless the same list is already installed."""
     python = interpreter(folder, windows=windows)
-    packages = ROOT / "requirements.txt"
+    packages = ROOT / ("requirements-companion.txt" if companion else "requirements.txt")
     wanted = hashlib.sha256(packages.read_bytes() + sys.version.encode()).hexdigest()
     mark = folder / "apex-installed.txt"
     if python.is_file() and mark.is_file() and mark.read_text(encoding="utf-8") == wanted:
         return True
-    print("Installing APEX-QUANTUM. This happens once and needs the internet and a few minutes.", flush=True)
-    mark.unlink(missing_ok=True)
-    # Built again from nothing, so a half-finished earlier attempt cannot get in the way.
-    venv.EnvBuilder(with_pip=True, clear=True, symlinks=not windows).create(folder)
+    what = "the desktop companion" if companion else "APEX-QUANTUM"
+    print(f"Installing {what}. This happens once and needs the internet and a few minutes.", flush=True)
+    try:
+        mark.unlink(missing_ok=True)
+        # Built again from nothing, so a half-finished earlier attempt cannot get in the way.
+        venv.EnvBuilder(with_pip=True, clear=True, symlinks=not windows).create(folder)
+    except PermissionError:
+        print(f"\nAn older version is still running and holds its files. Close {what} first, then start this again.")
+        return False
     if _run(str(python), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(packages)) != 0:
         print("\nThe installation failed. The reason is in the lines above. Check the internet, then start again.")
         return False
@@ -115,11 +125,11 @@ def clicks_ignored() -> Iterator[None]:
             system.SetConsoleMode(window, before.value | extended)
 
 
-def refusal(python: Path) -> str:
+def refusal(python: Path, part: str = "apps.api.main") -> str:
     """What to tell the person when the application stopped because Windows does not load a part of the packages."""
     # Fixed arguments, no shell.
     tried = subprocess.run(  # noqa: S603  # nosec B603
-        (str(python), "-c", "import apps.api.main"),
+        (str(python), "-c", f"import {part}"),
         cwd=ROOT,
         check=False,
         capture_output=True,
@@ -136,21 +146,48 @@ def refusal(python: Path) -> str:
     )
 
 
+def show_companion(python: Path, home: Path, *, windows: bool, patience: float = 4.0) -> int:
+    """Start the companion as a program of its own, which stays when this window closes. Its reports go to a file."""
+    silent = python.with_name("pythonw.exe")
+    command = (str(silent if silent.is_file() else python), "-m", "apps.companion")
+    report = own_folder(home) / "companion.log"
+    report.parent.mkdir(mode=0o700, exist_ok=True)
+    detached = {"creationflags": 0x00000008 | 0x00000200} if windows else {"start_new_session": True}
+    with report.open("w", encoding="utf-8") as out:
+        # Fixed arguments, no shell.
+        started = subprocess.Popen(  # noqa: S603  # nosec B603
+            command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=out, **detached
+        )
+    try:
+        result = started.wait(patience)
+    except subprocess.TimeoutExpired:
+        print("The companion is on your desktop. Right-click it for its menu. You can close this window.")
+        return 0
+    said = report.read_text(encoding="utf-8", errors="replace").strip()
+    print(said or "The companion ended at once, without saying why.")
+    if windows and result and (reason := refusal(python, "PySide6.QtWidgets")):
+        print(reason)
+    return result
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Set up and start APEX-QUANTUM.")
     parser.add_argument("--install-only", action="store_true", help="install, but do not start")
+    parser.add_argument("--companion", action="store_true", help="set up and show the desktop companion instead")
     args = parser.parse_args(argv)
     if sys.version_info < OLDEST:
         print("APEX-QUANTUM needs Python 3.11 or newer. Get it from https://www.python.org/downloads/")
         return 2
     windows = os.name == "nt"
-    folder = environment_folder(Path.home(), windows=windows)
+    folder = environment_folder(Path.home(), windows=windows, companion=args.companion)
     try:
-        if not install(folder, windows=windows):
+        if not install(folder, windows=windows, companion=args.companion):
             return 1
         if args.install_only:
             print(f"Installed in {folder}")
             return 0
+        if args.companion:
+            return show_companion(interpreter(folder, windows=windows), Path.home(), windows=windows)
         if not (ROOT / ".env").is_file():  # Somebody who made that file decides where things are.
             first_settings(own_folder(Path.home()) / ".env", input if sys.stdin.isatty() else None)
         print("Starting. The browser opens by itself. The first time, this can take a minute.", flush=True)

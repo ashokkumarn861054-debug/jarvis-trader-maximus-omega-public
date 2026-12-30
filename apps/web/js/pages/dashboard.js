@@ -3,7 +3,7 @@ import { dayBand, gauge, heatmap, lineChart } from "../charts.js";
 import { mountOrb } from "../orb.js";
 import { moves, pulse, quoteTable } from "../quotes.js";
 import { positionColumns } from "../ticket.js";
-import { ago, card, chip, h, input, load, money, notice, num, pct, put, share, signed, stat, stats, table } from "../ui.js";
+import { ago, card, chip, h, input, keepFresh, load, money, notice, num, pct, put, share, signed, stat, stats, table } from "../ui.js";
 
 const EXAMPLES = ["Should I buy Reliance?", "How risky is my portfolio?", "Is the system healthy?"];
 
@@ -83,7 +83,7 @@ export async function page(root, _params, ctx) {
   }).catch(() => {});
   api.get("/ai/status").then((s) => { state.textContent = s.mode === "model" ? "Ready. A language model writes the answers." : "Ready. Fixed rules write the answers."; }).catch(() => {});
 
-  await Promise.all([
+  const first = () => Promise.all([
     refresh(), quotes(), hours(),
     load(curve, () => api.get("/demo/analytics"), (a) => a.equity_curve.length < 2
       ? h("p", { class: "small muted", style: { margin: "10px 0 14px" } }, "A curve of the account appears here after your first closed trade.")
@@ -92,7 +92,6 @@ export async function page(root, _params, ctx) {
       ? h("ul", { class: "list" }, rows.map((n) => h("li", null, h("strong", null, n.title), " ", n.is_read ? null : chip("New", "warn"), h("div", { class: "small muted" }, n.message), h("div", { class: "small faint" }, ago(n.created_at)))))
       : h("p", { class: "empty" }, "Nothing new.")),
   ]);
-  const timer = setInterval(() => { if (!document.hidden) { refresh(); quotes(); hours(); } }, 30000);
-  window.addEventListener("accountchange", refresh);
-  return () => { clearInterval(timer); orb.stop(); window.removeEventListener("accountchange", refresh); };
+  const stop = await keepFresh(refresh, { event: "accountchange", seconds: 30, first, every: () => { refresh(); quotes(); hours(); } });
+  return () => { stop(); orb.stop(); };
 }

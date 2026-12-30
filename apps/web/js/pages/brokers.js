@@ -3,10 +3,9 @@ import { brokerAccounts, brokersChanged, listOrders, MODES, modeBadge, orderTabl
 import { lineChart } from "../charts.js";
 import { icon } from "../icons.js";
 import { askProof, proof } from "../proof.js";
-import { ago, amount, button, card, check, chip, confirm, dialog, facts, field, formDialog, h, input, load, money, notice, num, pageHead, price, put, select, signed, stat, stats, table, tabs, toast, when, words } from "../ui.js";
+import { ago, amount, button, card, check, chip, clock, confirm, dialog, facts, field, formDialog, h, input, keepFresh, load, money, notice, num, pageHead, price, put, select, signed, stat, stats, table, tabs, toast, when, words } from "../ui.js";
 
 const cash = (account, value, digits = 2) => money(value, account.balances?.currency || account.currency || "INR", digits);
-const clock = (value) => new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
 const DOING = {
   profile: "account details", balances: "balances", positions: "positions", holdings: "holdings", quotes: "prices", preview: "cost preview", fees: "charges", place_orders: "place orders", modify_orders: "change orders", cancel_orders: "cancel orders",
   order_status: "order status", order_book: "order book", find_by_reference: "find a lost order", fills: "fills", attached_stops: "stops attached to orders", short_sales: "short sales",
@@ -78,10 +77,7 @@ async function all(root, ctx) {
   ], c.brokers, { caption: "Brokers", cards: true }), { keep: true });
 
   const refresh = () => Promise.all([showAccounts().then(showStops), showOrders(), showReady()]);
-  await Promise.all([showMatrix(), refresh()]);
-  const timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open]")) refresh(); }, 20000);
-  window.addEventListener("brokerchange", refresh);
-  return () => { clearInterval(timer); window.removeEventListener("brokerchange", refresh); };
+  return keepFresh(refresh, { event: "brokerchange", seconds: 20, first: () => Promise.all([showMatrix(), refresh()]) });
 }
 
 function tile(a) {

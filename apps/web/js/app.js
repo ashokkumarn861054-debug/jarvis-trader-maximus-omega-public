@@ -69,7 +69,8 @@ async function route() {
   leave = null;
   const { main } = ctx.frame;
   ctx.frame.mark(id);
-  document.title = `${params[0] || TITLES.get(id)} · APEX-QUANTUM`;
+  const symbol = id === "markets" || id === "charts" ? params[0] : null; // Other pages have an id there, which says nothing to a person.
+  document.title = `${symbol || TITLES.get(id)} · APEX-QUANTUM`;
   const root = h("div");
   put(main, root, h("div", { class: "loading" }));
   try {

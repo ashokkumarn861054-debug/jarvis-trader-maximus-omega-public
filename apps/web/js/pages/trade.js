@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { bars, lineChart } from "../charts.js";
 import { positionColumns, ticket } from "../ticket.js";
-import { amount, button, card, check, chip, dataClass, dialog, field, h, input, load, money, notice, num, pageHead, pct, price, put, select, signed, stat, stats, table, tabs, toast, when, words } from "../ui.js";
+import { amount, button, card, check, chip, dataClass, dialog, field, h, input, keepFresh, load, money, notice, num, pageHead, pct, price, put, select, signed, stat, stats, table, tabs, toast, when, words } from "../ui.js";
 
 const STATUS = { PENDING: ["Waiting", "warn"], FILLED: ["Open", "good"], CLOSED: ["Closed", "plain"], REJECTED: ["Refused", "bad"], CANCELLED: ["Cancelled", "plain"] };
 export const statusChip = (s) => { const [text, kind] = STATUS[s] || [words(s), "plain"]; return chip(text, kind); };
@@ -87,8 +87,5 @@ export async function page(root, _params, ctx) {
         a.by_strategy.length ? [h("h3", null, "By strategy"), bars(a.by_strategy.map((s) => ({ name: s.strategy === "untagged" ? "No label" : words(s.strategy), value: s.net_result })), { format: cash })] : null);
     });
   }
-  await refresh();
-  const timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open]")) refresh(); }, 30000);
-  window.addEventListener("accountchange", refresh);
-  return () => { clearInterval(timer); window.removeEventListener("accountchange", refresh); };
+  return keepFresh(refresh, { event: "accountchange", seconds: 30 });
 }

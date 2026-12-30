@@ -24,6 +24,9 @@ Register (the first account is the administrator). Indian shares and indices nee
 `APEX_UPSTOX_PRIVATE_USE_ACK=true` in a file called `.env`: it confirms you hold an Upstox account and use its prices
 only for yourself. More in [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
+**The hologram on your desktop:** with the application running, double-click `companion.bat`
+([docs/desktop/DESKTOP_COMPANION.md](docs/desktop/DESKTOP_COMPANION.md)).
+
 With the server running, `python examples/first_analysis.py --email you@example.com` asks the assistant about
 RELIANCE and previews a paper order from the command line.
 
@@ -43,8 +46,11 @@ RELIANCE and previews a paper order from the command line.
 - **Alerts**, news you add yourself, chart screenshot reading, and a signed audit log.
 - **Use it from Claude**: an MCP connection gives the Claude app the prices, agents, back-tests, and your paper
   account as tools, without an API key from Anthropic. It has no tool that places an order.
-- **AI models** are optional (Anthropic, OpenAI, Gemini, or Ollama). A model may plan and write; its numbers are
-  checked against the evidence.
+- **AI council**: JARVIS (ChatGPT), ULTRON (Claude), OPTIMUS PRIME (Gemini), and BUMBLEBEE (Perplexity) answer the same
+  question next to the local agents. Each sentence is checked against the evidence, and disagreement is shown. Every
+  model is optional and needs your own key.
+- **Voice**: hold the microphone button on any page and speak. A spoken order only fills in the form.
+- **Desktop companion**: a small hologram above your windows with states, alerts, and answers. It cannot trade.
 
 ## What needs something from you
 
@@ -71,5 +77,6 @@ what is missing, and [PROJECT_COMPLETION_STATE.md](PROJECT_COMPLETION_STATE.md) 
 | [Agents](docs/AGENTS.md), [AI models](docs/AI_MODELS.md), [Claude and other AI apps](docs/MCP.md) | The 130 agents, optional models, and the MCP connection |
 | [Strategies](docs/STRATEGIES.md), [Risk](docs/RISK.md) | Back-testing, limits |
 | [Brokers](docs/BROKERS.md), [Live execution policy](docs/LIVE_EXECUTION_POLICY.md) | What each broker offers, and how an order may reach one |
+| [Desktop companion and voice](docs/desktop/DESKTOP_COMPANION.md) | The hologram, its pairing, and where speech goes |
 | [Security](docs/SECURITY.md), [Testing](docs/TESTING.md), [Development](docs/DEVELOPMENT.md) | Quality |
 | [Deployment](docs/DEPLOYMENT.md), [Operations](docs/OPERATIONS.md) | Servers, backups, upgrades, problems |

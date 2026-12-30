@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ast
 import re
+import sys
 import tomllib
 from pathlib import Path
 
@@ -20,11 +22,14 @@ def _pinned(file: str) -> dict[str, str]:
 
 
 def test_every_declared_package_is_pinned_where_it_is_installed_from() -> None:
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    whole = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    project = whole["project"]
     extras = project["optional-dependencies"]
     run = {_name(r) for r in (*project["dependencies"], *extras["ml"], *extras["mcp"])}
-    develop = run | {_name(r) for r in extras["dev"]}
+    companion = {_name(r) for r in whole["dependency-groups"]["companion"]}
+    develop = run | companion | {_name(r) for r in extras["dev"]}
     assert run - set(_pinned("requirements.txt")) == set()
+    assert companion - set(_pinned("requirements-companion.txt")) == set()
     assert develop - set(_pinned("requirements-dev.txt")) == set()
 
 
@@ -32,3 +37,19 @@ def test_the_tests_run_with_the_versions_that_people_install() -> None:
     installed, tested = _pinned("requirements.txt"), _pinned("requirements-dev.txt")
     assert len(installed) > 40
     assert {k: (v, tested.get(k)) for k, v in installed.items() if tested.get(k) != v} == {}
+    companion = _pinned("requirements-companion.txt")
+    assert {k: (v, tested.get(k)) for k, v in companion.items() if tested.get(k) != v} == {}
+
+
+def test_the_companion_runs_with_its_own_short_list() -> None:
+    """Its environment holds nothing of the application, so nothing it loads may need more than that list."""
+    listed = {"httpx", "PySide6"}
+    needed: set[str] = set()
+    for file in (ROOT / "apps" / "companion").glob("*.py"):
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else []
+            names += [node.module or ""] if isinstance(node, ast.ImportFrom) else []
+            needed |= {n.split(".")[0] for n in names if n.split(".")[0] not in sys.stdlib_module_names}
+            own = [n for n in names if n.split(".")[0] in ("core", "services", "adapters", "infrastructure")]
+            assert set(own) <= {"core.configuration.envfile"}, (file.name, own)
+    assert needed - {"apps", "core"} == listed

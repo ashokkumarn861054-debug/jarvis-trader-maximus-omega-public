@@ -211,6 +211,16 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | GET | `/ai/status` | read | Which language models are set up, what they cost, and what was spent today. |
 | GET | `/ai/usage` | read | Calls, failures, tokens, cost, and speed of the language models. ``everyone`` is for administrators. |
 
+## Desktop companion
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| POST | `/companion/pairings` | public | Ask to be connected. Only a program on this computer can. The person decides on the settings page. |
+| POST | `/companion/pairings/{pairing_id}/collect` | public | The companion's own key, once, after the person allowed it. |
+| GET | `/companion/pairings/{pairing_id}` | manage | The code to compare with the one that the companion shows. |
+| POST | `/companion/pairings/{pairing_id}/decision` | manage | Allow or refuse a companion. It gets a key that can read and ask, and nothing else. |
+| GET | `/companion/state` | read | What the companion shows: the kind of money in use, stops, work under way, and unread notifications. |
+
 ## Intelligence
 
 | Method | Path | Permission | What it does |

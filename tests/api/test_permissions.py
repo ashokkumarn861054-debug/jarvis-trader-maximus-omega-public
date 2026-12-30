@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,9 @@ PUBLIC = {
     ("GET", "/api/v1/auth/config"),
     ("POST", "/api/v1/auth/register"),
     ("POST", "/api/v1/auth/login"),
+    # A companion on the same computer asks for a key here. Only a signed-in person can allow it.
+    ("POST", "/api/v1/companion/pairings"),
+    ("POST", "/api/v1/companion/pairings/{pairing_id}/collect"),
 }
 READ_ONLY_CHANGES = {
     ("POST", "/api/v1/auth/logout"),
@@ -62,13 +66,7 @@ def test_every_protected_route_refuses_a_caller_without_credentials(server: Serv
     for method, path, scope in declared_routes():
         if scope is None:
             continue
-        address = path
-        for name in ("symbol", "order_id", "key_id", "user_id", "rule_id", "dataset_id", "experiment_id", "version_id"):
-            address = address.replace("{" + name + "}", "x")
-        for extra in ("agent_id", "run_id", "session_id", "analysis_id", "instrument", "event_id", "screenshot_id"):
-            address = address.replace("{" + extra + "}", "x")
-        for broker in ("account_id", "stop_id"):
-            address = address.replace("{" + broker + "}", "x")
+        address = re.sub(r"\{[a-z_]+(:[a-z]+)?\}", "x", path)
         assert "{" not in address, address
         answer = server.client.request(method, address, json={})
         assert answer.status_code == 401, (method, path, answer.status_code)

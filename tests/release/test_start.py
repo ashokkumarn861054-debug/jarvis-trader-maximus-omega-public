@@ -5,6 +5,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 
@@ -20,6 +21,9 @@ def test_windows_installs_outside_the_download_folder_so_paths_stay_short() -> N
     home = Path("/Users/someone")
     assert start.environment_folder(home, windows=True) == home / ".apex-quantum" / "venv"
     assert start.environment_folder(home, windows=False) == start.ROOT / ".venv"
+    # The companion never shares files with the application, which may be updated while the companion runs.
+    assert start.environment_folder(home, windows=True, companion=True) == home / ".apex-quantum" / "venv-companion"
+    assert start.environment_folder(home, windows=False, companion=True) == start.ROOT / ".venv-companion"
 
 
 def test_it_installs_once_and_again_only_when_the_packages_change(
@@ -39,6 +43,48 @@ def test_it_installs_once_and_again_only_when_the_packages_change(
     packages.write_text("one==2\n", encoding="utf-8")
     assert start.install(folder, windows=windows) and len(ran) == 3
     assert ran[0][0] == str(start.interpreter(folder, windows=windows)) and ran[0][-1] == str(packages)
+
+
+def test_the_companion_has_its_own_packages_and_an_open_one_is_not_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ran: list[tuple[str, ...]] = []
+    monkeypatch.setattr(start, "ROOT", tmp_path)
+    monkeypatch.setattr(start, "_run", lambda *command: ran.append(command) or 0)
+    (tmp_path / "requirements-companion.txt").write_text("one==1\n", encoding="utf-8")
+    windows = start.os.name == "nt"
+    assert start.install(tmp_path / "env", windows=windows, companion=True)
+    assert ran[0][-1] == str(tmp_path / "requirements-companion.txt")
+
+    def held(*_: object, **__: object) -> None:
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(start.venv.EnvBuilder, "create", held)
+    (tmp_path / "requirements-companion.txt").write_text("one==2\n", encoding="utf-8")
+    assert not start.install(tmp_path / "env", windows=windows, companion=True)
+    assert "Close the desktop companion first" in capsys.readouterr().out
+
+
+def test_the_companion_stays_when_the_start_file_ends_and_says_why_it_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    module = tmp_path / "apps" / "companion"
+    module.mkdir(parents=True)
+    monkeypatch.setattr(start, "ROOT", tmp_path)
+    monkeypatch.setattr(start, "refusal", lambda *_: "")
+    windows, python = start.os.name == "nt", Path(sys.executable)
+    (module / "__main__.py").write_text("print('No screen here.'); raise SystemExit(3)", encoding="utf-8")
+    assert start.show_companion(python, tmp_path, windows=windows, patience=30) == 3
+    assert "No screen here." in capsys.readouterr().out
+    (module / "__main__.py").write_text(
+        "import pathlib, time; time.sleep(3); pathlib.Path('alive').write_text('yes')", encoding="utf-8"
+    )
+    assert start.show_companion(python, tmp_path, windows=windows, patience=0.5) == 0
+    assert "Right-click it for its menu" in capsys.readouterr().out
+    deadline = time.monotonic() + 30
+    while not (tmp_path / "alive").exists():
+        assert time.monotonic() < deadline, "it ended together with the start file"
+        time.sleep(0.1)
 
 
 @pytest.mark.parametrize(("reply", "expected"), [("y", "true"), ("Yes ", "true"), ("n", "false"), ("", "false")])
@@ -181,8 +227,9 @@ def test_a_named_settings_file_must_exist_and_a_service_needs_none(
     assert environment({"APEX_PORT": "2"}) == {"APEX_PORT": "2"}
 
 
-def test_the_windows_file_has_windows_line_endings_and_the_repository_keeps_them() -> None:
-    content = (start.ROOT / "start.bat").read_bytes()
+@pytest.mark.parametrize("file", ["start.bat", "companion.bat"])
+def test_the_windows_files_have_windows_line_endings_and_the_repository_keeps_them(file: str) -> None:
+    content = (start.ROOT / file).read_bytes()
     assert content.count(b"\n") == content.count(b"\r\n") > 10
     assert "* -text" in (start.ROOT / ".gitattributes").read_text(encoding="utf-8")
 

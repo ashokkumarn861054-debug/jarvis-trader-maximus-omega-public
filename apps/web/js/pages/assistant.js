@@ -50,6 +50,7 @@ function answerView(answer, ctx) {
 }
 
 export async function page(root, params, ctx) {
+  const earlier = params[0]?.startsWith("ask_") ? params[0] : null; // a link to an answer from before, instead of an instrument
   const talk = h("div", { class: "talk", "aria-live": "polite" });
   const history = h("div");
   const model = h("div");
@@ -57,7 +58,7 @@ export async function page(root, params, ctx) {
   const can = ctx.can("analyze");
 
   const question = h("textarea", { required: true, minlength: "3", maxlength: "2000", rows: "3", placeholder: "For example: Should I buy Reliance?", "aria-label": "Your question" });
-  const instrumentBox = symbolBox({ value: params[0] || "", placeholder: "Optional, e.g. RELIANCE.NS" });
+  const instrumentBox = symbolBox({ value: earlier ? "" : params[0] || "", placeholder: "Optional, e.g. RELIANCE.NS" });
   const instrument = instrumentBox.box;
   const canvas = h("canvas", { class: "orb", "aria-hidden": "true" });
   const state = h("p", { class: "small muted", role: "status" }, "Ready");
@@ -96,12 +97,14 @@ export async function page(root, params, ctx) {
     }
   }
 
+  async function reopen(id) {
+    const kept = await api.get(`/assistant/answers/${id}`);
+    say("you", h("p", { class: "wrap" }, kept.question));
+    say("jarvis", answerView(kept, ctx));
+  }
+
   const showHistory = () => load(history, () => api.get("/assistant/answers?limit=25"), (rows) => rows.length ? h("ul", { class: "list tall" }, rows.map((r) => h("li", null,
-    button(r.question, async () => {
-      const kept = await api.get(`/assistant/answers/${r.session_id}`);
-      say("you", h("p", { class: "wrap" }, kept.question));
-      say("jarvis", answerView(kept, ctx));
-    }, "quiet"), h("div", { class: "small muted" }, `${when(r.created_at)}${r.instrument ? ` · ${r.instrument}` : ""}`)))) : h("p", { class: "empty" }, "No questions yet."), { keep: true });
+    button(r.question, () => reopen(r.session_id), "quiet"), h("div", { class: "small muted" }, `${when(r.created_at)}${r.instrument ? ` · ${r.instrument}` : ""}`)))) : h("p", { class: "empty" }, "No questions yet."), { keep: true });
 
   const showModel = () => load(model, () => api.get("/ai/status"), (status) => h("div", { class: "stack" },
     h("p", null, status.mode === "model" ? "A language model plans and writes answers. Its text is checked against the agent results before it is shown." : "No language model is set up, so fixed rules plan and write every answer. The agents and figures are the same."),
@@ -130,5 +133,6 @@ export async function page(root, params, ctx) {
   // A question typed on another page, such as in the search or on mission control.
   const waiting = sessionStorage.getItem("question");
   if (waiting && can) { sessionStorage.removeItem("question"); question.value = waiting; ask(); }
+  if (earlier) await reopen(earlier);
   return () => orb.stop();
 }

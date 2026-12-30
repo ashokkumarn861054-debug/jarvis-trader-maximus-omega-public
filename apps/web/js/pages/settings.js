@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { askProof } from "../proof.js";
+import { canSpeak, change, chosenVoice, hearing, install, LANGUAGES, settings, speak, voices } from "../speech.js";
 import { button, card, check, chip, confirm, dialog, field, formDialog, h, input, load, notice, pageHead, put, s, select, table, toast, when, words } from "../ui.js";
 
 /** The code for a phone's camera. Always dark on light, because many cameras cannot read the opposite. */
@@ -15,7 +16,34 @@ function save(blob, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
+/** Language, voice, and where speech becomes text. These stay in this browser. */
+async function drawVoice(box) {
+  const now = settings();
+  const ear = await hearing(now.lang);
+  const again = (next) => { change(next); drawVoice(box); };
+  const pick = (options, value, name) => { const node = select(options, value); node.addEventListener("change", () => again({ [name]: node.value })); return node; };
+  const list = voices(now.lang);
+  const rate = pick([["0.85", "Slow"], ["1", "Normal"], ["1.15", "Fast"], ["1.3", "Very fast"]], String(now.rate), "rate");
+  const [aloudNode, aloud] = check("Read answers aloud", now.aloud);
+  aloud.addEventListener("change", () => again({ aloud: aloud.checked }));
+  const [wakeNode, wake] = check("Listen for the word \"Jarvis\" while a page is open", now.wake);
+  wake.disabled = !ear.here;
+  wake.addEventListener("change", () => again(wake.checked ? { wake: true, agreed: "here" } : { wake: false }));
+  put(box,
+    !ear.supported ? notice("warn", "This browser cannot turn speech into text", "Chrome and Edge can. You can still type, and answers can be read aloud.")
+      : notice("", ear.here ? "Your speech stays on this computer" : `Your speech goes to ${ear.service}`, [ear.here ? "The browser recognizes it here. " : "The browser uses its maker's service for it, and only while you hold the button. ", "This application gets the text and never a recording.",
+        h("div", { class: "row" },
+          now.where !== "here" ? button("Recognize speech on this computer instead", () => again({ where: "here" }), "small") : button("Use the service instead", () => again({ where: "service", wake: false }), "small quiet"),
+          ear.local === "downloadable" || ear.local === "downloading" ? button("Download what this computer needs", async (event) => { event.target.disabled = true; event.target.textContent = "Downloading"; if (!(await install(now.lang))) toast("The download did not work.", "bad"); again({}); }, "small primary") : null),
+        now.where === "here" && ear.local === "unavailable" ? h("p", { class: "small" }, "This browser cannot do it for this language. English (United States) is the most likely to work.") : null]),
+    h("div", { class: "fields" }, field("Language", pick(LANGUAGES, now.lang, "lang"), "JARVIS understands English"),
+      field("Voice", canSpeak() && list.length ? pick([["", "The first one on this computer"], ...list.map((v) => [v.voiceURI, `${v.name}${v.localService ? "" : " (needs the internet)"}`])], now.voice, "voice") : h("p", { class: "small muted" }, "This browser has no voice for this language.")), field("Speed", rate)),
+    aloudNode, wakeNode, ear.here ? null : h("p", { class: "small muted" }, "The wake word needs recognition on this computer. Otherwise the microphone would send sound away all the time."),
+    h("div", { class: "row" }, button("Try the voice", () => speak(["Good day. This is how I sound."]), "small"), now.agreed ? button("Forget my permission", () => again({ agreed: "", wake: false }), "small quiet") : null, chosenVoice() ? null : h("span", { class: "small muted" }, "No voice on this computer")));
+}
+
 export async function page(root, _params, ctx) {
+  const voice = h("div", { class: "stack" });
   const keys = h("div");
   const users = h("div");
   const second = h("div");
@@ -28,6 +56,7 @@ export async function page(root, _params, ctx) {
   put(root, pageHead("Settings", `Signed in as ${ctx.user.email}, with the role ${ctx.user.role}.`), h("div", { class: "grid" },
     card("Preferences", { wide: "w6" }, h("form", { class: "stack", on: { submit: async (e) => { e.preventDefault(); try { ctx.prefs = { ...ctx.prefs, ...(await api.put("/preferences", { default_instrument: symbol.value.trim(), default_timeframe: frame.value })) }; toast("Preferences saved."); } catch (error) { toast(error.message, "bad"); } } } },
       h("div", { class: "fields" }, field("First instrument", symbol), field("Chart bar size", frame), field("Colours", theme)), h("div", null, h("button", { type: "submit", class: "primary" }, "Save")))),
+    card("Voice", { wide: "w6", note: "Hold the microphone at the top of any page, or the V key, and speak. A spoken order is only a filled-in form: you check it and press the button yourself." }, voice),
     card("Password", { wide: "w6" }, h("form", { class: "stack", on: { submit: async (e) => { e.preventDefault(); try { await api.put("/auth/password", { current_password: old.value, new_password: fresh.value, cookie: true }); old.value = fresh.value = ""; toast("Password changed. Other devices are signed out."); } catch (error) { toast(error.message, "bad"); } } } },
       h("div", { class: "fields" }, field("Current password", old), field("New password", fresh, "At least 12 characters")), h("div", { class: "row" }, h("button", { type: "submit", class: "primary" }, "Change password"), button("Sign out everywhere", async () => { await api.post("/auth/logout?everywhere=true"); location.reload(); })))),
     card("Authenticator app", { wide: "w6", note: "Real-money orders need it, and so does everything that makes a limit looser." }, second),
@@ -103,5 +132,5 @@ export async function page(root, _params, ctx) {
     { title: "Last sign-in", tight: true, cell: (u) => (u.last_login_at ? when(u.last_login_at) : "Never") },
     { title: "", cell: (u) => (u.user_id === ctx.user.user_id ? null : button(u.active ? "Switch off" : "Switch on", async () => { if (u.active && !(await confirm("Switch this account off?", "They are signed out at once.", "Switch off", "danger"))) return; await api.put(`/admin/users/${u.user_id}`, { active: !u.active }); await showUsers(); }, "small")) },
   ], rows, { caption: "People", cards: true }), { keep: true });
-  await Promise.all([showKeys(), showSecond(), ctx.can("admin") ? showUsers() : null]);
+  await Promise.all([drawVoice(voice), showKeys(), showSecond(), ctx.can("admin") ? showUsers() : null]);
 }

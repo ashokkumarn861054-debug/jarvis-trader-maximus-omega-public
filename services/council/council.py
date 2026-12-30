@@ -278,6 +278,20 @@ class Council:
                 for r in db.execute(query).scalars()
             ]  # fmt: skip
 
+    def running(self, user_id: str) -> list[dict[str, Any]]:
+        """The sessions of a person that are going on, in a few words, for a status display."""
+        with self._lock:
+            found = [s for s in self._sessions.values() if s.user_id == user_id and s.state == "running"]
+        return [
+            {
+                "id": s.id, "title": s.question, "instrument": s.instrument.symbol,
+                "step": next((t.title for t in s.steps if t.state == "running"), "Starting"),
+                "done": sum(t.state == "done" for t in s.steps), "of": len(s.steps),
+                "asking": [a.member for a in list(s.answers) if a.state == "asking"],
+            }
+            for s in found
+        ]  # fmt: skip
+
     def cancel(self, user_id: str, session_id: str) -> dict[str, Any]:
         with self._lock:
             found = self._sessions.get(session_id)

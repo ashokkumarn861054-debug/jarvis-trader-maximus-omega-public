@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { bars, chart, heatmap } from "../charts.js";
-import { amount, card, h, load, money, notice, num, pageHead, pct, price, put, share, signed, stat, stats, table, words } from "../ui.js";
+import { amount, card, h, keepFresh, load, money, notice, num, pageHead, pct, price, put, share, signed, stat, stats, table, words } from "../ui.js";
 
 export async function page(root, _params, ctx) {
   const top = h("div");
@@ -40,7 +40,7 @@ export async function page(root, _params, ctx) {
   }, { keep: true });
   const named = (values) => Object.entries(values).filter(([, v]) => v > 0).map(([name, value]) => ({ name: name === "null" ? "No sector" : name.length === 3 ? name : words(name), value }));
 
-  await Promise.all([refresh(), load(curve, () => api.get("/demo/analytics"), (a) => {
+  const first = () => Promise.all([refresh(), load(curve, () => api.get("/demo/analytics"), (a) => {
     const cash = (v) => money(v, a.currency);
     put(results, h("div", { class: "stack" }, a.sample_note ? notice("warn", "Too few trades to judge", a.sample_note) : null, table([{ title: "", cell: (r) => r[0] }, { title: "", right: true, cell: (r) => r[1] }], [
       ["Closed trades", num(a.total_closed_trades, 0)], ["Won", a.win_rate === null ? "–" : pct(a.win_rate * 100, 0)], ["Average gain", cash(a.average_win)], ["Average loss", cash(a.average_loss)],
@@ -51,7 +51,5 @@ export async function page(root, _params, ctx) {
     return chart({ label: "Account value after each closed trade, and its fall from the highest value", times: a.equity_curve.map((p) => p.closed_at || p.step), timeFormat: (t) => (typeof t === "number" ? "Start" : new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short" })),
       panels: [{ height: 190, format: (v) => num(v, 0), lines: [{ name: "Account value", color: "accent", area: true, values: a.equity_curve.map((p) => p.equity) }] }, { height: 80, format: (v) => pct(v, 1), lines: [{ name: "Fall from the highest value", color: "series-8", values: falls }] }] });
   })]);
-  const timer = setInterval(() => { if (!document.hidden) refresh(); }, 30000);
-  window.addEventListener("accountchange", refresh);
-  return () => { clearInterval(timer); window.removeEventListener("accountchange", refresh); };
+  return keepFresh(refresh, { event: "accountchange", seconds: 30, first });
 }
