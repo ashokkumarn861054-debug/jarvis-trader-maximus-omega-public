@@ -72,6 +72,8 @@ markers = [
     "postgres: needs a PostgreSQL server, given by APEX_TEST_POSTGRES_URL",
     "browser: needs a Chromium browser and Node.js with Playwright",
     "live: talks to a real external service; never runs unless asked for by name",
+    "L0: rules and calculations on their own; every test has a level, see tests/levels.py",
+    "L1: parts working together, with stand-ins for everything outside",
     "divisible: its cases may run in different processes; see tests/conftest.py",
 ]
 filterwarnings = [

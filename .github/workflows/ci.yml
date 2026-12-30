@@ -72,7 +72,7 @@ jobs:
           ruff check .
 
       - name: Type check
-        run: mypy core services adapters infrastructure apps scripts
+        run: mypy core services adapters infrastructure apps scripts start.py
 
       - name: Security and secret scan
         run: |
@@ -209,6 +209,11 @@ jobs:
           choco install tesseract -y --no-progress
           pip install -r requirements-dev.txt
           python -c "from services.ocr.extractor import text_reader as r; print(r()); assert r()"
+
+      # The figures go into docs/evidence. They fail nothing, because this machine is shared with others.
+      - name: Measure the server as if the computer had two processor cores
+        shell: bash
+        run: python scripts/measure_pc.py --cores 2 --idle 20 --load 30 --json pc.json && cat pc.json
 
       - name: Tests
         shell: bash

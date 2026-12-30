@@ -1,0 +1,147 @@
+# Verification report
+
+APEX-QUANTUM 5.0.0, checked on 2026-12-30 13:37 UTC at commit `79e8642b8ffe` with 37 files changed since. This page is made from the files in `docs/evidence` by `python scripts/build_verification_report.py`; no number is typed by hand.
+
+## How far each kind of proof goes
+
+| Level | What it means | Result |
+|---|---|---|
+| L0 | Rules and calculations on their own, and checks of the files | 0 tests passed, and formatting, lint, types, and security rules are clean |
+| L1 | Parts working together, with stand-ins for everything outside | 0 tests passed |
+| L2 | A provider's practice or sandbox account | **Not reached.** No practice account was available |
+| L3 | Real outside services, reading only | 19 of 19 questions to real sources answered on 2026-12-30 |
+| L4 | Real orders with real money | **Never.** This software has not sent one real order |
+
+No test failed.
+
+A stand-in proves that our side is right. It does not prove that a broker or an AI provider answers the way its documentation says.
+
+## Commands and outcomes
+
+`python scripts/verify.py --static --report docs/evidence/verify.json` runs them all, in 7 seconds on the computer below.
+
+| Check | Command | Outcome | What it said |
+|---|---|---|---|
+| format | `ruff format --check .` | passed | 403 files already formatted |
+| lint | `ruff check .` | passed | All checks passed! |
+| types | `mypy core services adapters infrastructure apps scripts start.py` | passed | Success: no issues found in 255 source files |
+| secrets in the files | `python -m scripts.security_scan` | passed | SECURITY_SCAN_PASS tracked_secrets=0 live_trading_enabled=False installed_packages=114 |
+| security rules | `bandit -q -r core services adapters infrastructure apps scripts` | passed | nothing found |
+| known vulnerabilities | `pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940` | passed | No known vulnerabilities found, 1 ignored |
+| web scripts | `node --check on every file of apps/web` | passed | 44 files |
+| migrations | `python -m scripts.migrate; alembic downgrade base; alembic upgrade head` | passed | up, down, and up again |
+
+**Counts.** 0 tests: 0 passed, 0 failed, 0 left out.
+
+**Coverage** is the share of code lines that ran during the tests. coverage.py measures it over `apps`, `core`, `services`, `adapters`, and `infrastructure`. The scripts, the web pages, and the companion's own process are not in it. A line that ran is not yet a line that is right.
+
+**Security.** bandit (rules for Python), a scan for keys and passwords in the files, and pip-audit (published advisories for every pinned package). One advisory, CVE-2026-137940, is accepted with its reason in [SECURITY.md](SECURITY.md). What each kind of attack meets is in [THREAT_MODEL.md](security/THREAT_MODEL.md).
+
+## Environment
+
+| Part | Version |
+|---|---|
+| Python | 3.11.18 |
+| system | Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39 |
+| processors | 4 |
+| Node.js | v22.24.0 |
+| PostgreSQL | not used |
+| fastapi | 0.169.1 |
+| pydantic | 2.14.4 |
+| sqlalchemy | 2.1.10 |
+| numpy | 2.4.6 |
+| scipy | 1.17.1 |
+| scikit-learn | 1.9.1 |
+| xgboost-cpu | 3.2.0 |
+| httpx | 0.29.0 |
+| pytest | 9.2.0 |
+
+GitHub repeats the checks on every push, on Linux with Python 3.11 and on Windows Server with the newest Python: [results](https://github.com/ashokkumarn861054-debug/jarvis-trader-maximus-omega-public/actions).
+
+## Outside services that answered
+
+`python scripts/check_sources.py`, 2026-12-30 13:26 UTC. It only reads.
+
+| Kind | Source | Answer | Time |
+|---|---|---|---|
+| prices | Upstox market data | RELIANCE.NS: 1,220.7 INR at 2026-12-30 10:11 UTC (historical); 60 daily bars up to 2026-12-30, quality 99 of 100 | 1002 ms |
+| prices | Upstox market data | TCS.NS: 2,432.4 INR at 2026-12-30 10:11 UTC (historical); 60 daily bars up to 2026-12-30, quality 99 of 100 | 873 ms |
+| prices | Binance public market data | BTCUSDT: 48,561.1 USDT at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 996 ms |
+| prices | Binance public market data | ETHUSDT: 1,574.01 USDT at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 319 ms |
+| prices | Kraken public market data | BTCUSD: 48,511.4 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 1029 ms |
+| prices | Kraken public market data | ETHUSD: 1,572.53 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 2000 ms |
+| prices | Coinbase Exchange public market data | BTCUSD: 48,507.7 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 294 ms |
+| prices | Coinbase Exchange public market data | ETHUSD: 1,572.42 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 31 ms |
+| prices | European Central Bank (via Frankfurter) | EURUSD: 1.0662 USD at 2026-12-29 22:00 UTC (historical); 60 daily bars up to 2026-12-29, quality 83 of 100 | 464 ms |
+| prices | European Central Bank (via Frankfurter) | USDINR: 93.57 INR at 2026-12-29 22:00 UTC (historical); 60 daily bars up to 2026-12-29, quality 83 of 100 | 208 ms |
+| agreement | BTCUSD on Kraken and Coinbase | 0.008% apart |  |
+| agreement | ETHUSD on Kraken and Coinbase | 0.007% apart |  |
+| live stream | Binance public market data | BTCUSDT: 5 prices in 6 seconds |  |
+| news | RBI press releases | 10 headlines | 349 ms |
+| news | RBI notifications | 10 headlines | 1134 ms |
+| news | SEBI: releases, circulars, and orders | 17 headlines | 1093 ms |
+| news | US Federal Reserve: releases | 11 headlines | 292 ms |
+| news | US Federal Reserve: speeches | 5 headlines | 369 ms |
+| news | US economic figures | 6 headlines | 516 ms |
+| news | European Central Bank | 15 headlines | 786 ms |
+| news | Bank of England | 16 headlines | 317 ms |
+
+## Outside services that could not be used
+
+| Service | What is missing | What was tested instead |
+|---|---|---|
+| Claude, ChatGPT, Gemini, Perplexity | An API key of each, which costs money per question | Adapters, budget, failures, and answer checks, with the documented message shapes |
+| Ollama (a model on your own computer) | A computer with Ollama installed | The adapter, with its documented message shape |
+| Upstox, Zerodha | Your account, an app you register with the broker, and a fixed internet address | Sign-in, orders, all order states, and comparison of accounts, against a pretend broker |
+| Alpaca, OANDA | A free paper or practice account and its key | The same, against a pretend broker |
+| Twelve Data, Alpha Vantage | A free key. In December 2026 only their public demo keys were tried | The adapters, with recorded answers |
+| Company news and dates from Upstox | A real Upstox sign-in | The reader, with the documented message shape |
+| macOS, Windows 11 at home, real phones | Such a device | GitHub's Windows Server with the newest Python, and a browser set to a phone's size |
+| Speech | A person with a microphone | Commands, permissions, and interruption, with written sentences |
+
+## What it needs from a computer
+
+`python scripts/measure_pc.py` starts the real server with simulated prices and measures it. It uses no graphics card.
+
+|  | Linux 6.18.44-fc-v5796, 2 cores, Python 3.11.18 |
+|---|---|
+| From start to ready | 1.8 s |
+| Memory after the start | 239 MB |
+| Memory after agents, a back-test, and the assistant | 302 MB |
+| Memory after 30 seconds of hard work | 382 MB |
+| One processor core while nobody asks | 0.4% |
+| First assistant answer | 2,402 ms |
+| First back-test of 1,500 bars | 401 ms |
+| A price while strategy tests and agents run, typical | 17 ms |
+| The same, 95 of 100 are faster than | 55 ms |
+
+## Known defects and risks
+
+No failing test and no open defect is known at this commit. What the software does not do, does only roughly, or has not been checked is listed in [KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md). The largest risks:
+
+- The first real order you confirm is also the first real test of a broker adapter.
+- Prices have been read for days, not months. A source can change its answers without notice.
+- No person outside this project has reviewed the security.
+- No strategy or model here has shown an advantage over chance on real prices.
+
+## What only a person can test
+
+|  | Do this | It works when |
+|---|---|---|
+| **Start on your Windows PC** | Double-click `start.bat`. The browser opens and the first account is yours. | Mission Control shows, and System has nothing red. |
+| **Prices** | Open Markets and choose Reliance, then compare the price with your broker's app. | The same price, and the word beside it (live, delayed, historical) is right. |
+| **The companion** | Double-click `companion.bat`, press Connect, and allow the code that both show. | The hologram stands on the desktop, moves, hides in the tray, and returns with Windows if you chose that. |
+| **Voice** | In Assistant, press the microphone, allow it, and say “What is the price of Reliance?” | The sentence appears as you said it, and an order said aloud becomes only a draft. |
+| **Backup** | On System press “Back up now”, close the program, and double-click `restore-backup.bat`. | The list shows the copy, and after YES the account is as it was. |
+| **An AI model** | Put one key into the settings file (docs/AI_MODELS.md), start again, and ask the AI council. | The member answers, and the cost of the question is shown. |
+| **A practice account** | Connect OANDA practice or Alpaca paper on Brokers, compare it, then send the smallest order. | The order is confirmed on the page, filled at the broker, and the numbers agree. This would be level L2. |
+| **The Claude app** | Download the connection file in Settings and open it with the Claude app. | Claude can read prices and your paper account, and has no tool for orders. |
+| **A real order** | Only if you decide to. Read docs/LIVE_EXECUTION_POLICY.md first, and use the smallest quantity. | It is the first real order this software has ever sent. This would be level L4. |
+
+## Evidence
+
+- [`docs/evidence/pc-linux.json`](evidence/pc-linux.json)
+- [`docs/evidence/sources.json`](evidence/sources.json)
+- [`docs/evidence/verify.json`](evidence/verify.json)
+- The tests themselves, in `tests`. [TESTING.md](TESTING.md) says what each folder checks.
+- [PROJECT_COMPLETION_STATE.md](../PROJECT_COMPLETION_STATE.md): each requirement with its state and proof.

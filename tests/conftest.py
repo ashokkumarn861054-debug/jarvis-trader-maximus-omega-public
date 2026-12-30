@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.levels import level
+
 #: Seconds each file, or each case of a divisible file, took in an earlier run. Only the slow ones are listed.
 TIMES = Path(__file__).with_name("times.json")
 _QUICK = 0.4
@@ -38,6 +40,8 @@ def divide(units: Iterable[str], parts: int, times: dict[str, float]) -> dict[st
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    for item in items:
+        item.add_marker(level(item.nodeid.split("::")[0]))
     choice = config.getoption("--part")
     if choice is None:
         return

@@ -67,8 +67,10 @@ RELIANCE and previews a paper order from the command line.
 
 ## How far it is verified
 
-See [docs/READINESS.md](docs/READINESS.md) for measured results, [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for
-what is missing, and [PROJECT_COMPLETION_STATE.md](PROJECT_COMPLETION_STATE.md) for each requirement.
+[The verification report](docs/VERIFICATION_REPORT.md) is made from the test results and says what they prove and what
+only you can test. [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) lists what is missing,
+[docs/READINESS.md](docs/READINESS.md) what was tried on real prices, and
+[PROJECT_COMPLETION_STATE.md](PROJECT_COMPLETION_STATE.md) the state of each requirement.
 
 ## Documentation
 
@@ -81,5 +83,6 @@ what is missing, and [PROJECT_COMPLETION_STATE.md](PROJECT_COMPLETION_STATE.md) 
 | [Strategies](docs/STRATEGIES.md), [Risk](docs/RISK.md) | Back-testing, limits |
 | [Brokers](docs/BROKERS.md), [Live execution policy](docs/LIVE_EXECUTION_POLICY.md) | What each broker offers, and how an order may reach one |
 | [Desktop companion and voice](docs/desktop/DESKTOP_COMPANION.md) | The hologram, its pairing, and where speech goes |
-| [Security](docs/SECURITY.md), [Testing](docs/TESTING.md), [Development](docs/DEVELOPMENT.md) | Quality |
+| [Security](docs/SECURITY.md), [Threat model](docs/security/THREAT_MODEL.md), [Data flow and trust](docs/DATA_FLOW_AND_TRUST_BOUNDARIES.md) | What protects you, and what does not |
+| [Testing](docs/TESTING.md), [Development](docs/DEVELOPMENT.md) | How it is checked and changed |
 | [Deployment](docs/DEPLOYMENT.md), [Operations](docs/OPERATIONS.md) | Servers, backups, upgrades, problems |

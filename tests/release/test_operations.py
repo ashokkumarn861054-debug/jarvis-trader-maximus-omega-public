@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -28,9 +29,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def tool(tmp_path: Path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
     base = {k: v for k, v in os.environ.items() if not k.startswith("APEX_")}
+    with socket.socket() as probe:  # Another APEX-QUANTUM may be running on this computer, at the usual port.
+        probe.bind(("127.0.0.1", 0))
+        unused = str(probe.getsockname()[1])
     base.update(
         APEX_DATA_DIR=str(tmp_path / "data"), APEX_DATABASE_URL=f"sqlite:///{tmp_path}/data/app.db",
-        PYTHONPATH=str(ROOT), **env,
+        APEX_PORT=unused, PYTHONPATH=str(ROOT), **env,
     )  # fmt: skip
     return subprocess.run(
         [sys.executable, "-m", *args], cwd=ROOT, env=base, capture_output=True, text=True, timeout=120, check=False

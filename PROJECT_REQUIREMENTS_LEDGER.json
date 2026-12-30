@@ -1,23 +1,21 @@
 {
  "state": {
-  "classification": "B. Locally complete, external activation required",
+  "classification": "Release candidate. Verified on Linux and Windows with stand-ins, and with real prices and news. Nothing was tested with a broker account or an AI model.",
   "critical_defects": "None known.",
-  "current_priority": "Review of the pull request.",
-  "last_verification": "29 December 2026: 1,817 tests pass with PostgreSQL and a browser, and lint, type, and security checks have no findings. GitHub repeats them, with the container build, on every push, and installs and tests the application on Windows; pull request 1 shows its results for the newest commit.",
-  "next_task": "Turn on the sources you want and run the connection tests (see the blocked entries).",
+  "current_priority": "Review of pull request 1.",
+  "last_verification": "See docs/VERIFICATION_REPORT.md, which is made from the results.",
+  "next_task": "Take the first entry below that waits for something outside the repository, and give it what it needs.",
   "continuity": [
    "Branch: `claude/project-thread-dtl88x`, started from `58c9559`. The latest commit is at the top of `git log`.",
    "Unresolved test failures: none known.",
-   "Read this page and the ledger first, check `git status`, then take the first blocked or unverified entry you can act on."
+   "Read this page and the ledger first, check `git status`, then take the first entry you can act on."
   ],
   "commands": [
    "pip install -r requirements-dev.txt",
-   "ruff format --check . && ruff check .",
-   "mypy core services adapters infrastructure apps scripts",
-   "bandit -q -r apps core services adapters infrastructure scripts",
-   "PYTHONPATH=. python scripts/security_scan.py",
-   "pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps",
-   "PYTHONPATH=. python scripts/live_smoke_test.py"
+   "python scripts/verify.py --report docs/evidence/verify.json",
+   "python scripts/check_sources.py --json docs/evidence/sources.json",
+   "python scripts/build_verification_report.py",
+   "python scripts/build_completion_state.py"
   ]
  },
  "requirements": [
@@ -28,14 +26,14 @@
    "priority": "P1",
    "depends_on": [],
    "implementation": [
-    "FINAL_PROJECT_COMPLETION_REPORT.md"
+    "docs/audit/BASELINE_AUDIT.md"
    ],
    "acceptance": "Branch, commit, tree state, and baseline results are recorded.",
    "evidence": [
-    "file:FINAL_PROJECT_COMPLETION_REPORT.md",
+    "file:docs/audit/BASELINE_AUDIT.md",
     "file:tests/MIGRATION.md"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -54,7 +52,7 @@
     "tests/risk/test_risk_authority.py::test_every_control_in_the_source_has_a_case",
     "tests/api/test_permissions.py::test_a_read_only_key_cannot_trade_stop_trading_or_make_keys"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -72,7 +70,7 @@
     "file:docs/ARCHITECTURE.md",
     "tests/agents/test_architecture.py::test_division_imports_only_calculations"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -90,14 +88,14 @@
     "file:IMPLEMENTATION_CHANGELOG.md",
     "file:KNOWN_LIMITATIONS.md"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
   {
    "id": "CTL-02",
    "area": "Discovery, audit, and control",
-   "description": "Every requirement has the ten ledger fields and an allowed status; none is verified without evidence.",
+   "description": "Every requirement has the ledger fields and one of the seven states; none is verified without evidence.",
    "priority": "P1",
    "depends_on": [],
    "implementation": [],
@@ -106,7 +104,7 @@
     "tests/release/test_completion_state.py::test_ledger_entries_are_complete_and_honest",
     "tests/release/test_completion_state.py::test_the_evidence_named_in_the_ledger_exists"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -125,7 +123,7 @@
    "evidence": [
     "tests/release/test_completion_state.py::test_the_dashboard_matches_the_ledger"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -147,7 +145,7 @@
     "tests/agents/test_architecture.py::test_division_imports_only_calculations",
     "file:docs/ARCHITECTURE.md"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -164,7 +162,7 @@
    "evidence": [
     "run:mypy, ruff check, and ruff format --check in the final run (FINAL_PROJECT_COMPLETION_REPORT.md section 9)"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -183,7 +181,7 @@
     "tests/api/test_http_surface.py::test_errors_are_json_with_a_code",
     "tests/api/test_http_surface.py::test_a_bug_gives_a_reference_and_no_details"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -201,7 +199,7 @@
     "tests/data/test_calendars.py::test_opening_hours",
     "tests/quant/test_volume_structure.py::test_session_vwap_in_mumbai_restarts_at_the_local_open"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -220,7 +218,7 @@
     "tests/security/test_settings.py::test_a_bad_configuration_stops_the_start",
     "tests/release/test_generated_pages.py::test_every_environment_variable_the_application_reads_is_documented"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -239,7 +237,7 @@
     "tests/data/test_database.py::test_an_old_database_is_upgraded_without_losing_anything",
     "tests/execution/test_paper_account.py::test_sending_the_same_order_twice_places_it_once"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -259,7 +257,7 @@
     "tests/security/test_guards.py::test_rate_limiter_memory_stays_bounded",
     "tests/ai/test_ai_gateway.py::test_without_any_key_the_gateway_says_so"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -282,7 +280,7 @@
     "tests/agents/test_supervisor.py::test_a_question_without_an_instrument_asks_which",
     "file:tests/data/test_names.py"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -303,7 +301,7 @@
     "tests/ai/test_ai_gateway.py::test_gemini_request_and_answer",
     "tests/ai/test_ai_gateway.py::test_strict_schemas_close_every_object_and_drop_unsupported_rules"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -323,7 +321,7 @@
     "tests/ai/test_ai_gateway.py::test_simple_work_goes_to_a_small_model_and_the_operators_choice_wins",
     "tests/ai/test_ai_gateway.py::test_a_model_that_cannot_see_is_not_sent_a_picture"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -343,7 +341,7 @@
     "tests/ai/test_ai_gateway.py::test_the_next_provider_answers_when_the_first_fails",
     "tests/ai/test_ai_gateway.py::test_a_failing_provider_is_paused_and_then_tried_again"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -363,7 +361,7 @@
     "tests/ai/test_ai_gateway.py::test_the_daily_budget_stops_calls_and_starts_again_the_next_day",
     "tests/ai/test_ai_gateway.py::test_calls_at_the_same_time_cannot_overspend_together"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -381,7 +379,7 @@
     "tests/ai/test_ai_gateway.py::test_invented_numbers_and_promises_are_found",
     "tests/agents/test_supervisor.py::test_a_model_answer_with_made_up_numbers_or_promises_is_not_shown"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -405,7 +403,7 @@
     "tests/agents/test_architecture.py::test_the_supervisor_and_runner_cannot_place_orders_either",
     "tests/agents/test_supervisor.py::test_what_is_held_can_be_closed_but_never_sold_short"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -422,9 +420,9 @@
    ],
    "acceptance": "A real reply from at least one provider passes the same checks.",
    "evidence": [],
-   "status": "BLOCKED_EXTERNAL",
-   "remaining": "Set a key or run Ollama, then use Test on the System page.",
-   "blocker": "An API key for Anthropic, OpenAI, or Gemini, or a local Ollama model."
+   "status": "IMPLEMENTED",
+   "remaining": "Set a key or run Ollama, then ask the AI council.",
+   "blocker": "An API key for Anthropic, OpenAI, Gemini, or Perplexity, or a local Ollama model."
   },
   {
    "id": "AGT-01",
@@ -444,7 +442,7 @@
     "tests/agents/test_contracts.py::test_every_agent_does_its_own_job",
     "tests/agents/test_contracts.py::test_contract"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -461,7 +459,7 @@
    "evidence": [
     "tests/agents/test_contracts.py::test_every_agent_has_a_test_of_its_own_behaviour"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -482,7 +480,7 @@
     "tests/agents/test_runner.py::test_an_agent_needs_the_persons_permission",
     "tests/agents/test_contracts.py::test_without_any_prices_an_agent_says_why_instead_of_crashing"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -503,7 +501,7 @@
     "file:agents_registry.json",
     "file:docs/AGENTS.md"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -523,7 +521,7 @@
     "tests/api/test_assistant_api.py::test_runs_are_listed_only_to_their_owner",
     "tests/api/test_assistant_api.py::test_every_agent_works_against_a_real_paper_account_without_failing"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -542,7 +540,7 @@
    "evidence": [
     "file:tests/agents/test_division_a.py"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -561,7 +559,7 @@
    "evidence": [
     "file:tests/agents/test_division_b.py"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -580,7 +578,7 @@
    "evidence": [
     "file:tests/agents/test_division_c.py"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -599,7 +597,7 @@
    "evidence": [
     "file:tests/agents/test_division_d.py"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -618,7 +616,7 @@
    "evidence": [
     "file:tests/agents/test_division_e.py"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -637,7 +635,7 @@
    "evidence": [
     "file:tests/agents/test_division_f.py"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -656,7 +654,7 @@
    "evidence": [
     "file:tests/agents/test_division_g.py"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -675,7 +673,7 @@
    "evidence": [
     "file:tests/agents/test_division_h.py"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -694,7 +692,7 @@
    "evidence": [
     "file:tests/agents/test_division_i.py"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -713,7 +711,7 @@
    "evidence": [
     "file:tests/agents/test_division_j.py"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -734,7 +732,7 @@
     "tests/agents/test_division_b.py::test_multi_timeframe_agrees_when_all_climb_and_warns_when_one_is_missing",
     "tests/api/test_trading_api.py::test_history_and_technical_analysis_share_the_same_bars"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -754,7 +752,7 @@
     "tests/quant/test_volume_structure.py::test_order_flow_imbalance_rules",
     "tests/quant/test_volume_structure.py::test_structure_never_changes_its_past"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -777,7 +775,7 @@
     "tests/agents/test_division_b.py::test_volatility_forecast_uses_garch_only_when_it_wins_on_unseen_bars",
     "tests/quant/test_statistics_library.py::test_kalman_trend_predicts_before_it_sees_and_its_errors_are_scaled"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -799,7 +797,7 @@
     "tests/agents/test_division_a.py::test_global_market_monitoring_names_the_mood",
     "tests/strategy/test_lab.py::test_strategies_are_offered_only_where_their_trades_worked"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -821,7 +819,7 @@
     "tests/agents/test_division_c.py::test_time_series_claims_no_edge_on_a_random_walk",
     "tests/agents/test_real_market_shapes.py::test_agents_do_not_see_patterns_in_chance"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -839,7 +837,7 @@
     "tests/quant/test_forecasting_ml.py::test_feature_drift_is_found_only_when_it_happens",
     "tests/quant/test_forecasting_ml.py::test_performance_drift_is_found_when_a_signal_dies"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -858,7 +856,7 @@
     "tests/api/test_trading_api.py::test_a_missing_price_is_an_error_and_never_a_made_up_number",
     "tests/api/test_trading_api.py::test_simulated_prices_are_always_labelled"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -880,7 +878,7 @@
     "file:tests/data/test_market_data_service.py",
     "tests/data/test_market_data_service.py::test_a_long_history_is_fetched_in_pages"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -900,7 +898,7 @@
     "tests/api/test_trading_api.py::test_the_price_stream_keeps_sending",
     "tests/api/test_trading_api.py::test_the_price_stream_refuses_other_sites"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -917,10 +915,11 @@
    ],
    "acceptance": "Real replies were parsed; faults found were fixed.",
    "evidence": [
-    "run:real calls on 28 and 29 December 2026, recorded in docs/READINESS.md",
+    "file:docs/evidence/sources.json",
+    "run:real calls on 28 to 30 December 2026",
     "file:docs/MARKETS.md"
    ],
-   "status": "VERIFIED",
+   "status": "LIVE READ-ONLY VERIFIED",
    "remaining": "Twelve Data and Alpha Vantage were called with their public demo keys only.",
    "blocker": ""
   },
@@ -937,11 +936,11 @@
    ],
    "acceptance": "A connection test succeeds against each.",
    "evidence": [
+    "file:docs/evidence/sources.json",
     "run:193 real calls on 29 December 2026 without a failure, recorded in docs/READINESS.md",
-    "file:docs/READINESS.md",
     "file:tests/data/test_market_data_providers.py"
    ],
-   "status": "VERIFIED",
+   "status": "LIVE READ-ONLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -960,7 +959,7 @@
     "tests/release/test_generated_pages.py::test_the_reference_page_is_current",
     "file:docs/MARKETS.md"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -980,14 +979,14 @@
     "tests/data/test_market_data_service.py::test_connection_test_reports_success_and_failure",
     "tests/brokers/test_adapters.py::test_practice_and_real_systems_use_their_own_addresses"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
   {
    "id": "MKT-03",
    "area": "Markets and data",
-   "description": "An OANDA practice-account adapter that reaches the practice system and no other address.",
+   "description": "A practice-account adapter for OANDA that reaches the practice system and no other address.",
    "priority": "P1",
    "depends_on": [
     "MKT-02"
@@ -999,26 +998,27 @@
    "evidence": [
     "tests/brokers/test_transport.py::test_only_the_brokers_own_address_is_ever_called"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
   {
    "id": "MKT-04",
    "area": "Markets and data",
-   "description": "Use the practice adapter with a real practice account.",
+   "description": "Send an order to a real practice account and compare the account afterwards.",
    "priority": "P2",
    "depends_on": [
     "MKT-03"
    ],
    "implementation": [
-    "adapters/brokers/oanda.py"
+    "adapters/brokers/oanda.py",
+    "adapters/brokers/alpaca.py"
    ],
    "acceptance": "A practice order is sent and reconciled.",
    "evidence": [],
-   "status": "BLOCKED_EXTERNAL",
-   "remaining": "Connect it to a route after you approve.",
-   "blocker": "An OANDA practice account and token, and your approval to send orders to it."
+   "status": "IMPLEMENTED",
+   "remaining": "Connect the practice account on the Brokers page and send the smallest order.",
+   "blocker": "A practice account of yours at OANDA or Alpaca, and its key."
   },
   {
    "id": "MKT-05",
@@ -1034,7 +1034,7 @@
     "tests/risk/test_risk_authority.py::test_instruments_that_are_not_for_paper_trading_are_refused",
     "tests/agents/test_division_h.py::test_order_routing_sends_to_paper_and_never_to_real_money"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "The rules come from public pages and are not legal advice.",
    "blocker": ""
   },
@@ -1057,7 +1057,7 @@
     "tests/strategy/test_rules_language.py::test_everything_outside_the_language_is_refused",
     "tests/strategy/test_backtest_engine.py::test_both_engines_agree_where_both_apply"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "The vectorised evaluator only cross-checks the event-driven one; no page uses it.",
    "blocker": ""
   },
@@ -1077,7 +1077,7 @@
     "tests/strategy/test_portfolio_lab.py::test_the_future_does_not_change_past_weights",
     "tests/strategy/test_portfolio_lab.py::test_every_method_holds_a_full_portfolio_and_pays_for_changes"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1098,7 +1098,7 @@
     "tests/strategy/test_validation.py::test_random_prices_are_never_called_an_edge",
     "tests/strategy/test_validation.py::test_walk_forward_chooses_settings_before_seeing_the_test_period"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1118,7 +1118,7 @@
     "tests/strategy/test_validation.py::test_the_report_discloses_what_the_brief_requires",
     "tests/strategy/test_backtest_engine.py::test_trade_statistics_by_hand"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1138,7 +1138,7 @@
     "tests/strategy/test_lab.py::test_repeating_gives_the_same_numbers_and_notices_changed_data",
     "tests/strategy/test_lab.py::test_versions_count_up_and_keep_their_settings"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1151,7 +1151,7 @@
    "implementation": [],
    "acceptance": "A back-test runs on real contract history.",
    "evidence": [],
-   "status": "DEFERRED_WITH_REASON",
+   "status": "NOT STARTED",
    "remaining": "Needs a licensed source of option and futures history.",
    "blocker": "No free source of option or futures price history is connected."
   },
@@ -1173,7 +1173,7 @@
     "tests/risk/test_risk_authority.py::test_every_control_in_the_source_has_a_case",
     "tests/risk/test_risk_authority.py::test_whatever_is_approved_is_within_every_limit"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1194,7 +1194,7 @@
     "tests/agents/test_contracts.py::test_no_agent_has_a_way_to_place_an_order",
     "tests/risk/test_risk_authority.py::test_flipping_a_refusal_to_approved_does_not_help"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1215,7 +1215,7 @@
     "tests/execution/test_paper_account.py::test_parallel_orders_cannot_jointly_break_a_limit",
     "tests/data/test_database.py::test_paper_trading_under_parallel_requests"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1236,7 +1236,7 @@
     "tests/risk/test_risk_authority.py::test_unusable_quotes_are_refused",
     "tests/execution/test_paper_account.py::test_a_stop_is_not_applied_to_an_outdated_price"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1256,7 +1256,7 @@
     "tests/execution/test_paper_account.py::test_emergency_stop_blocks_opening_but_not_closing",
     "tests/api/test_trading_api.py::test_the_emergency_stop_blocks_new_trades_but_not_closing"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1274,7 +1274,7 @@
     "tests/data/test_database.py::test_editing_an_audit_entry_is_detected",
     "tests/data/test_database.py::test_rebuilding_the_chain_without_the_secret_is_detected"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1294,7 +1294,7 @@
     "tests/api/test_trading_api.py::test_a_new_installation_cannot_reach_real_money",
     "tests/risk/test_risk_authority.py::test_real_money_orders_are_never_evaluated"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1314,7 +1314,7 @@
     "tests/risk/test_risk_analytics.py::test_correlation_finds_one_bet_in_disguise",
     "tests/quant/test_tails_montecarlo.py::test_shortfall_is_never_smaller_than_value_at_risk"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1335,7 +1335,7 @@
     "tests/execution/test_paper_account.py::test_a_tampered_balance_is_found_and_blocks_trading",
     "tests/execution/test_costs_and_fills.py::test_delivery_purchase_of_one_lakh_rupees"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1355,7 +1355,7 @@
     "tests/api/test_http_surface.py::test_health_is_cheap_public_and_honest",
     "tests/release/test_operations.py::test_the_worker_runs_its_jobs_once"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1372,7 +1372,7 @@
    "evidence": [
     "run:docker build of the full image succeeded in GitHub Actions; the Compose stack with PostgreSQL was healthy locally on 28 December 2026"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1390,7 +1390,7 @@
     "tests/release/test_operations.py::test_backup_restores_the_database_and_pictures",
     "tests/release/test_operations.py::test_a_foreign_archive_is_refused"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1409,7 +1409,7 @@
     "file:docs/DEPLOYMENT.md",
     "file:docs/OPERATIONS.md"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1426,7 +1426,7 @@
    ],
    "acceptance": "A deployed address answers its health and ready checks.",
    "evidence": [],
-   "status": "BLOCKED_EXTERNAL",
+   "status": "IMPLEMENTED",
    "remaining": "Deploy, then check /api/v1/health and /api/v1/ready on it.",
    "blocker": "Your approval to deploy and a hosting account; the Render setup described costs money."
   },
@@ -1444,7 +1444,7 @@
     "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser",
     "tests/release/test_web_and_scanner.py::test_the_page_can_be_installed_on_a_phone"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1463,7 +1463,7 @@
     "tests/release/test_start.py::test_windows_installs_outside_the_download_folder_so_paths_stay_short",
     "tests/release/test_start.py::test_a_newer_download_finds_the_same_settings_and_data"
    ],
-   "status": "IMPLEMENTED_UNVERIFIED",
+   "status": "IMPLEMENTED",
    "remaining": "Use it on a home Windows PC and on macOS, and open the page on a real phone and tablet.",
    "blocker": ""
   },
@@ -1481,7 +1481,7 @@
     "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser",
     "tests/release/test_web_and_scanner.py::test_every_call_the_pages_make_has_a_route"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1499,7 +1499,7 @@
     "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser",
     "tests/api/test_intelligence_api.py::test_a_screenshot_is_described_but_never_given_a_direction"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1516,7 +1516,7 @@
    "evidence": [
     "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "Not checked with a screen reader.",
    "blocker": ""
   },
@@ -1535,7 +1535,7 @@
     "tests/api/test_accounts_api.py::test_changing_the_password_ends_other_sessions_and_needs_the_old_one",
     "tests/security/test_crypto_and_guards.py::test_argon2id_password_hashing"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1554,7 +1554,7 @@
     "tests/api/test_permissions.py::test_every_route_declares_a_permission_or_is_listed_as_public",
     "tests/api/test_permissions.py::test_one_person_cannot_touch_what_belongs_to_another"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1572,7 +1572,7 @@
     "tests/api/test_hostile_input.py::test_no_input_crashes_a_route",
     "tests/api/test_trading_api.py::test_impossible_numbers_never_reach_the_risk_check"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1591,7 +1591,7 @@
     "tests/security/test_settings.py::test_secrets_are_never_shown",
     "tests/brokers/test_adapters.py::test_an_adapter_never_shows_its_keys"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1612,7 +1612,7 @@
     "tests/api/test_accounts_api.py::test_a_change_with_the_cookie_needs_the_page_header_and_the_same_site",
     "tests/api/test_http_surface.py::test_every_answer_has_security_headers"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1630,7 +1630,7 @@
     "run:pip-audit and bandit in the final run (FINAL_PROJECT_COMPLETION_REPORT.md section 9)",
     "tests/release/test_web_and_scanner.py::test_the_unfixed_pillow_advisory_stays_out_of_reach"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1648,7 +1648,7 @@
     "tests/agents/test_architecture.py::test_division_never_evaluates_text_as_code_or_opens_files",
     "tests/api/test_trading_api.py::test_a_custom_rule_is_read_by_a_parser_and_never_run_as_code"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1661,21 +1661,21 @@
    "implementation": [],
    "acceptance": "Code runs isolated with limits.",
    "evidence": [],
-   "status": "DEFERRED_WITH_REASON",
+   "status": "NOT STARTED",
    "remaining": "Add only if the application ever runs code.",
    "blocker": "The application never runs code from a person or a model, so there is nothing to sandbox."
   },
   {
    "id": "SEC-09",
    "area": "Security",
-   "description": "Email verification, two-factor sign-in, and password reset by email.",
+   "description": "Email verification, a second factor for the sign-in itself, and password reset by email.",
    "priority": "P2",
    "depends_on": [],
    "implementation": [],
    "acceptance": "A second factor and emailed links work.",
    "evidence": [],
-   "status": "DEFERRED_WITH_REASON",
-   "remaining": "Choose a mail service, then add them.",
+   "status": "NOT STARTED",
+   "remaining": "Choose a mail service, then add them. An authenticator app already protects real orders.",
    "blocker": "Needs a mail service; the owner can reset passwords from the command line meanwhile."
   },
   {
@@ -1687,12 +1687,12 @@
    "implementation": [
     "tests"
    ],
-   "acceptance": "The whole suite passes with PostgreSQL and a real browser.",
+   "acceptance": "The whole suite passes with PostgreSQL and a real browser, and the parts add up to every test.",
    "evidence": [
-    "run:full pytest run with PostgreSQL, browser, and coverage (FINAL_PROJECT_COMPLETION_REPORT.md section 9)",
+    "file:docs/evidence/verify.json",
     "file:docs/TESTING.md"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1707,7 +1707,7 @@
    "evidence": [
     "tests/api/test_hostile_input.py::test_no_input_crashes_a_route"
    ],
-   "status": "IMPLEMENTED_UNVERIFIED",
+   "status": "IMPLEMENTED",
    "remaining": "A second pass was made and its faults fixed, but by the same engineer. Have another person review the pull request.",
    "blocker": ""
   },
@@ -1725,7 +1725,7 @@
     "run:GitHub Actions passed on commit 8bff6f7, for the branch and for pull request 1",
     "file:.github/workflows/ci.yml"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1737,13 +1737,15 @@
    "depends_on": [],
    "implementation": [
     "scripts/benchmark.py",
-    "scripts/stress_test.py"
+    "scripts/stress_test.py",
+    "scripts/measure_pc.py"
    ],
    "acceptance": "Benchmark and stress figures are recorded with conditions.",
    "evidence": [
+    "file:docs/evidence/pc-linux.json",
     "run:scripts/benchmark.py and scripts/stress_test.py (docs/READINESS.md)"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1762,7 +1764,7 @@
     "tests/release/test_generated_pages.py::test_every_route_named_in_the_documentation_exists",
     "tests/release/test_generated_pages.py::test_the_reference_page_is_current"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1779,7 +1781,7 @@
    "evidence": [
     "tests/release/test_examples.py::test_the_first_analysis_example_runs_as_documented"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1795,7 +1797,7 @@
     "file:CHANGELOG.md",
     "file:ENGINEERING_DECISIONS.md"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1812,7 +1814,7 @@
    "evidence": [
     "file:docs/READINESS.md"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1829,7 +1831,7 @@
    "evidence": [
     "file:PROJECT_COMPLETION_STATE.md"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1844,7 +1846,7 @@
    "evidence": [
     "run:only branch claude/project-thread-dtl88x was pushed; no tags, releases, deployments, or history changes"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
@@ -1859,24 +1861,664 @@
    "evidence": [
     "tests/release/test_completion_state.py::test_ledger_entries_are_complete_and_honest"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   },
   {
    "id": "DEL-04",
    "area": "Documentation and delivery",
-   "description": "A final report with the fourteen sections and an honest classification.",
+   "description": "A final report in the form the brief asks for, without inflated figures.",
    "priority": "P1",
    "depends_on": [],
    "implementation": [
     "FINAL_PROJECT_COMPLETION_REPORT.md"
    ],
-   "acceptance": "The report has all sections.",
+   "acceptance": "Completed, evidence, not completed, blockers, risk, and next action.",
    "evidence": [
     "tests/release/test_completion_state.py::test_the_final_report_has_every_section_the_brief_asks_for"
    ],
-   "status": "VERIFIED",
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-01",
+   "area": "Version 5: name and workstation",
+   "description": "The new name everywhere, while accounts, settings, and folders from before keep working.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "core/configuration",
+    "start.py"
+   ],
+   "acceptance": "An installation of 4.4 opens with its account.",
+   "evidence": [
+    "tests/security/test_settings.py::test_settings_from_before_the_new_name_still_work",
+    "tests/security/test_settings.py::test_a_database_from_before_the_new_name_is_used_further",
+    "tests/release/test_start.py::test_a_folder_from_before_the_new_name_is_used_further"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-02",
+   "area": "Version 5: name and workstation",
+   "description": "A workstation at a professional level: mission control, up to four linked charts with an engine of its own, risk centre, dark and light, phone width.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/web"
+   ],
+   "acceptance": "Every page is used in a real browser on a computer and at phone width.",
+   "evidence": [
+    "file:tests/browser/test_workstation.py",
+    "file:tests/browser/workstation.cjs"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-10",
+   "area": "Version 5: prices and news",
+   "description": "Every listed Indian share, fund, index, and future, read once a day.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/markets/listings.py"
+   ],
+   "acceptance": "Each opens in search, charts, agents, and orders; what leaves the list is marked.",
+   "evidence": [
+    "file:tests/data/test_listings.py",
+    "run:the real list of Upstox, read on 30 December 2026"
+   ],
+   "status": "LIVE READ-ONLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-11",
+   "area": "Version 5: prices and news",
+   "description": "Prices that jump or contradict themselves are set aside and never used for an order.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/market_data/quarantine.py"
+   ],
+   "acceptance": "Each kind of wrong price is caught, and right ones are left alone.",
+   "evidence": [
+    "file:tests/data/test_quarantine.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-12",
+   "area": "Version 5: prices and news",
+   "description": "Each price has one word for its state (live, delayed, historical, cached, simulated, unavailable), and its way from the source can be opened.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/market_data",
+    "apps/web"
+   ],
+   "acceptance": "The word is right in every case and the same on every page.",
+   "evidence": [
+    "file:tests/data/test_price_states.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-13",
+   "area": "Version 5: prices and news",
+   "description": "Live prices over one connection for each instrument; late ones are dropped and gaps reported.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/market_data/streaming.py"
+   ],
+   "acceptance": "Real prices arrive by themselves.",
+   "evidence": [
+    "file:docs/evidence/sources.json",
+    "tests/data/test_quarantine.py::test_the_live_stream_drops_late_updates_and_reports_missed_ones"
+   ],
+   "status": "LIVE READ-ONLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-14",
+   "area": "Version 5: prices and news",
+   "description": "News of official publishers with source, time, and what is confirmed; contradictions are shown; the official calendar of 2027.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/news"
+   ],
+   "acceptance": "Real feeds are read at their own pace and within their terms.",
+   "evidence": [
+    "file:docs/evidence/sources.json",
+    "file:tests/data/test_news_sources.py",
+    "file:tests/data/test_news_reading.py"
+   ],
+   "status": "LIVE READ-ONLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-15",
+   "area": "Version 5: prices and news",
+   "description": "News and dates of single Indian companies through your own Upstox account.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/news/company.py"
+   ],
+   "acceptance": "They appear for a share you open, and reading them never sends an order.",
+   "evidence": [
+    "tests/data/test_news_sources.py::test_reports_and_dates_of_a_company_come_through_the_persons_own_account"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "Try it with a real sign-in.",
+   "blocker": "A real Upstox account that is signed in on the Brokers page."
+  },
+  {
+   "id": "V5-20",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "Upstox, Zerodha, Alpaca, and OANDA behind one interface, each saying only what it can do.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "adapters/brokers",
+    "services/brokers"
+   ],
+   "acceptance": "Every adapter keeps the same contract against documented message shapes.",
+   "evidence": [
+    "file:tests/brokers/test_adapters.py",
+    "file:tests/brokers/test_sign_in.py",
+    "file:tests/brokers/test_transport.py",
+    "file:docs/BROKERS.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-21",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "Real orders are off until the operator allows them and the owner gives a permission with an end, an amount, and a number of orders.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/gateway"
+   ],
+   "acceptance": "Nothing opens by an upgrade, a restart, an import, or a new sign-in.",
+   "evidence": [
+    "file:tests/gateway/test_permission.py",
+    "tests/gateway/test_order_refusals.py::test_a_real_account_starts_in_read_only_mode_and_takes_no_order",
+    "tests/api/test_trading_api.py::test_a_new_installation_cannot_reach_real_money"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-22",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "Fifty checks before an order, and again when it is confirmed; what was shown is exactly what is sent.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/gateway",
+    "services/risk/authority.py"
+   ],
+   "acceptance": "Each check refuses on its own.",
+   "evidence": [
+    "file:tests/gateway/test_order_refusals.py",
+    "tests/gateway/test_order_refusals.py::test_only_the_order_that_was_shown_can_be_confirmed"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-23",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "Every state of an order is stored; an order without a clear answer is never sent again.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/gateway"
+   ],
+   "acceptance": "Lost answers, crashes, partial fills, and races end in the right state.",
+   "evidence": [
+    "file:tests/gateway/test_order_life.py",
+    "tests/gateway/test_order_life.py::test_an_order_that_arrived_without_an_answer_is_found_again_and_never_sent_twice"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-24",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "The account is compared with the broker again and again; a difference blocks new orders until the owner accepts it.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/gateway"
+   ],
+   "acceptance": "Purchases made elsewhere and missing orders are noticed.",
+   "evidence": [
+    "tests/gateway/test_order_life.py::test_a_purchase_made_somewhere_else_is_noticed_and_can_be_accepted",
+    "tests/gateway/test_order_refusals.py::test_a_difference_with_the_brokers_record_blocks_new_orders"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-25",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "Emergency stops for an account, a strategy, a person, and the whole server.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/gateway"
+   ],
+   "acceptance": "A stop blocks what adds risk, cancels waiting orders, and still lets positions close.",
+   "evidence": [
+    "tests/gateway/test_order_refusals.py::test_each_kind_of_emergency_stop_blocks_new_orders",
+    "tests/api/test_broker_api.py::test_the_emergency_stop_reaches_every_account_and_needs_proof_to_release"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-26",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "A real order with real money.",
+   "priority": "P2",
+   "depends_on": [
+    "V5-20",
+    "V5-21",
+    "V5-22",
+    "V5-23",
+    "V5-24",
+    "MKT-04"
+   ],
+   "implementation": [
+    "services/execution/gateway",
+    "adapters/brokers"
+   ],
+   "acceptance": "The broker fills it, and both records agree.",
+   "evidence": [],
+   "status": "IMPLEMENTED",
+   "remaining": "Never done, and never to be done by a program or a test.",
+   "blocker": "Your own decision, your broker account, and the steps in docs/LIVE_EXECUTION_POLICY.md."
+  },
+  {
+   "id": "V5-27",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "A route is closed for real money unless a rule clearly allows it for the person’s country.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/markets/compliance.py"
+   ],
+   "acceptance": "Unclear routes are blocked and say what a qualified person has to confirm.",
+   "evidence": [
+    "tests/gateway/test_states_and_switches.py::test_a_real_money_route_is_shut_unless_a_rule_clearly_opens_it"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-30",
+   "area": "Version 5: AI council and agents",
+   "description": "JARVIS, ULTRON, OPTIMUS PRIME, and BUMBLEBEE, each through its real provider; Perplexity with sources from the web.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/ai_gateway",
+    "services/council"
+   ],
+   "acceptance": "Each names the real product, and nobody plays a member without a key.",
+   "evidence": [
+    "tests/council/test_council.py::test_the_seats_name_the_real_product_behind_each_identity",
+    "tests/council/test_council.py::test_without_a_key_the_desks_work_and_no_member_is_played_by_someone_else",
+    "file:tests/ai/test_ai_gateway.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "Ask them with real keys (AI-08).",
+   "blocker": ""
+  },
+  {
+   "id": "V5-31",
+   "area": "Version 5: AI council and agents",
+   "description": "Members are asked separately; each claim is measured against the evidence, and disagreement is shown, not averaged.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/council"
+   ],
+   "acceptance": "Invented numbers and promises never reach the page.",
+   "evidence": [
+    "file:tests/council/test_claims.py",
+    "file:tests/council/test_council.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-32",
+   "area": "Version 5: AI council and agents",
+   "description": "Each agent declares its version, permissions, budget, and what it is not for; quick and heavy work wait in separate queues.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/agents/manifest.py",
+    "services/agents/pool.py"
+   ],
+   "acceptance": "An agent cannot give itself a permission, change a limit, or order.",
+   "evidence": [
+    "file:tests/agents/test_contracts.py",
+    "file:tests/agents/test_runner.py",
+    "file:tests/agents/test_pool.py",
+    "tests/gateway/test_states_and_switches.py::test_agents_learn_the_state_of_an_account_and_no_amounts"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-40",
+   "area": "Version 5: strategy lab",
+   "description": "Overnight interest, borrowing, and an own rate in back-tests; settings are searched, confirmed, and judged on three separate parts.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/research"
+   ],
+   "acceptance": "The unseen part never influences the choice.",
+   "evidence": [
+    "tests/strategy/test_validation.py::test_the_unseen_part_never_influences_the_choice",
+    "file:tests/strategy/test_backtest_engine.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-41",
+   "area": "Version 5: strategy lab",
+   "description": "A saved strategy needs a paper trial on new prices before a real order may name it.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/research/trials.py"
+   ],
+   "acceptance": "At least 90 days and 20 trades, judged the same whenever somebody looks.",
+   "evidence": [
+    "file:tests/strategy/test_trials.py",
+    "tests/gateway/test_order_refusals.py::test_real_money_follows_a_named_strategy_only_after_its_paper_trial"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-50",
+   "area": "Version 5: voice and desktop companion",
+   "description": "Voice on every page: it asks and prepares, and never confirms.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/web",
+    "apps/companion/speech.py"
+   ],
+   "acceptance": "A spoken order only fills in the form.",
+   "evidence": [
+    "file:tests/browser/workstation.cjs",
+    "tests/companion/test_connecting.py::test_the_link_has_no_way_to_an_order"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-51",
+   "area": "Version 5: voice and desktop companion",
+   "description": "A small hologram on the Windows desktop with its own drawings, states, alerts, and answers.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/companion"
+   ],
+   "acceptance": "It draws every state, stays light while idle, and is a separate program.",
+   "evidence": [
+    "file:tests/companion/test_hologram.py",
+    "file:tests/companion/test_states.py",
+    "file:docs/desktop/DESKTOP_COMPANION.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-52",
+   "area": "Version 5: voice and desktop companion",
+   "description": "The companion has a key of its own that can read and ask and nothing else.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/companion",
+    "apps/companion/link.py"
+   ],
+   "acceptance": "It is connected by comparing a code at this computer.",
+   "evidence": [
+    "tests/companion/test_connecting.py::test_the_companions_key_can_read_and_ask_and_nothing_else",
+    "tests/companion/test_connecting.py::test_only_a_program_on_this_computer_can_ask"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-53",
+   "area": "Version 5: voice and desktop companion",
+   "description": "Speech recognition with a person’s voice, and the hologram on a person’s own desktop.",
+   "priority": "P2",
+   "depends_on": [
+    "V5-50",
+    "V5-51"
+   ],
+   "implementation": [
+    "apps/companion",
+    "apps/web"
+   ],
+   "acceptance": "A spoken question is answered, and the hologram behaves beside other windows.",
+   "evidence": [],
+   "status": "IMPLEMENTED",
+   "remaining": "Speak to it, and use it for a day.",
+   "blocker": "A person with a Windows computer and a microphone."
+  },
+  {
+   "id": "V5-60",
+   "area": "Version 5: security",
+   "description": "A threat model for fourteen kinds of attack, and a map of what crosses each border.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "docs/security/THREAT_MODEL.md",
+    "docs/DATA_FLOW_AND_TRUST_BOUNDARIES.md"
+   ],
+   "acceptance": "Each threat names what stands against it and the tests that prove it.",
+   "evidence": [
+    "tests/release/test_generated_pages.py::test_every_test_named_in_the_documentation_exists"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-61",
+   "area": "Version 5: security",
+   "description": "An authenticator app for real orders and looser limits; broker keys encrypted and tied to their account.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/accounts",
+    "services/brokers"
+   ],
+   "acceptance": "Codes work once, and a copied database opens nothing.",
+   "evidence": [
+    "file:tests/security/test_second_step.py",
+    "tests/gateway/test_permission.py::test_keys_are_stored_encrypted_and_tied_to_their_account"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-62",
+   "area": "Version 5: security",
+   "description": "A website cannot pass itself off as this server, and the first account is made only at the computer itself.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/middleware.py",
+    "services/accounts/service.py"
+   ],
+   "acceptance": "A foreign name is refused, and a stranger on the network cannot become administrator.",
+   "evidence": [
+    "tests/api/test_http_surface.py::test_a_website_cannot_pass_itself_off_as_this_server",
+    "tests/api/test_accounts_api.py::test_the_administrator_is_made_at_the_computer_itself"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-63",
+   "area": "Version 5: security",
+   "description": "Packages are installed by checksum.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "requirements.txt",
+    "requirements-dev.txt",
+    "requirements-companion.txt"
+   ],
+   "acceptance": "A changed package is refused.",
+   "evidence": [
+    "tests/release/test_dependencies.py::test_every_package_file_is_checked_against_a_known_checksum"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-70",
+   "area": "Version 5: operations and proof",
+   "description": "One reference follows a question, a job, or an order through every step.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "core/observability/trace.py"
+   ],
+   "acceptance": "The number in an error message leads to its steps, without secrets.",
+   "evidence": [
+    "file:tests/data/test_trace.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-71",
+   "area": "Version 5: operations and proof",
+   "description": "A list of what needs attention, each with what to do, and a runbook with a chapter for each.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/monitoring/attention.py",
+    "docs/OPERATIONS.md"
+   ],
+   "acceptance": "Every kind of trouble is made to happen in a test.",
+   "evidence": [
+    "file:tests/data/test_attention.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-72",
+   "area": "Version 5: operations and proof",
+   "description": "Daily backups, a backup before every upgrade, and a restore by double-click.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "infrastructure/backup.py",
+    "scripts/backup.py",
+    "restore-backup.bat"
+   ],
+   "acceptance": "A copy brings everything back, also over a damaged database.",
+   "evidence": [
+    "tests/data/test_attention.py::test_a_backup_is_made_every_day_without_the_keys_and_brings_everything_back",
+    "tests/release/test_operations.py::test_a_person_chooses_a_backup_from_a_list_and_what_it_replaces_is_kept"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-73",
+   "area": "Version 5: operations and proof",
+   "description": "It runs on a modest computer: two cores, no graphics card, little memory.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "core/lazy.py",
+    "services/agents/pool.py",
+    "scripts/measure_pc.py"
+   ],
+   "acceptance": "Prices stay quick while heavy work runs.",
+   "evidence": [
+    "file:docs/evidence/pc-linux.json",
+    "tests/release/test_dependencies.py::test_large_packages_wait_until_they_are_needed"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-74",
+   "area": "Version 5: operations and proof",
+   "description": "One command checks everything; each test has a level; the report is made from the results.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "scripts/verify.py",
+    "scripts/check_sources.py",
+    "scripts/build_verification_report.py"
+   ],
+   "acceptance": "No level is claimed that was not reached.",
+   "evidence": [
+    "file:docs/VERIFICATION_REPORT.md",
+    "file:docs/evidence/verify.json",
+    "file:tests/release/test_checks.py"
+   ],
+   "status": "LOCALLY VERIFIED",
    "remaining": "",
    "blocker": ""
   }

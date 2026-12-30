@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from core import lazy
 from services.agents.framework import NotApplicable
 from services.quantitative import ml
 from tests.support.agents import FakeData, path, run
@@ -70,6 +71,7 @@ def test_a_computer_that_cannot_load_xgboost_does_without_it(
 ) -> None:
     (tmp_path / "xgboost.py").write_text(f"raise {fault}\n", encoding="utf-8")
     monkeypatch.delitem(sys.modules, "xgboost", raising=False)
+    monkeypatch.delitem(lazy._LOADED, "xgboost", raising=False)
     monkeypatch.syspath_prepend(tmp_path)
     ml.xgboost_available.cache_clear()
     try:

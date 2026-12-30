@@ -7,7 +7,10 @@ answers are read. It does not prove a live connection, which needs a real key.
 from __future__ import annotations
 
 import json
+import threading
+import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import anthropic
@@ -415,6 +418,38 @@ def test_ollama_request_and_answer() -> None:
     assert (raw.text, raw.input_tokens, raw.output_tokens) == (GOOD, 30, 12)
     assert str(seen[0].url) == "http://127.0.0.1:11434/api/chat"
     assert body["stream"] is False and body["format"]["properties"]["score"] and body["options"]["num_ctx"] == 16_384
+
+
+def test_a_local_model_gets_one_question_at_a_time() -> None:
+    inside, most, finish = [0], [0], threading.Event()
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        inside[0] += 1
+        most[0] = max(most[0], inside[0])
+        finish.wait(5)
+        inside[0] -= 1
+        return httpx.Response(200, json={"message": {"content": GOOD}, "done_reason": "stop"})
+
+    client = httpx.Client(transport=httpx.MockTransport(answer))
+    model = find_model("ollama", "llama3.2:3b")
+    patient = OllamaProvider("http://127.0.0.1:11434", 10.0, enabled=True, client=client)
+    with ThreadPoolExecutor(3) as people:
+        answers = [people.submit(patient.complete, ASK, model, "medium") for _ in range(3)]
+        time.sleep(0.2)
+        finish.set()
+        assert [a.result().text for a in answers] == [GOOD] * 3
+    assert most[0] == 1, "two answers at once need twice the memory"
+
+    finish.clear()
+    hurried = OllamaProvider("http://127.0.0.1:11434", 0.1, enabled=True, client=client)
+    with ThreadPoolExecutor(1) as people:
+        first = people.submit(hurried.complete, ASK, model, "medium")
+        while not inside[0]:
+            time.sleep(0.01)
+        with pytest.raises(AIProviderError, match="still busy") as refused:
+            hurried.complete(ASK, model, "medium")
+        finish.set()
+        assert refused.value.kind == "timeout" and first.result().text == GOOD
 
 
 @pytest.mark.parametrize("status, kind", [(401, "auth"), (429, "rate_limit"), (500, "server"), (422, "bad_request")])

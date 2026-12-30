@@ -17,14 +17,18 @@ ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "PROJECT_REQUIREMENTS_LEDGER.json"
 PAGE = ROOT / "PROJECT_COMPLETION_STATE.md"
 
-STATUSES = (
-    "VERIFIED",
-    "IMPLEMENTED_UNVERIFIED",
-    "IN_PROGRESS",
-    "NOT_STARTED",
-    "BLOCKED_EXTERNAL",
-    "DEFERRED_WITH_REASON",
-)
+#: What each state means. No state says more than its evidence.
+STATES = {
+    "NOT STARTED": "Left out, with the reason",
+    "IN PROGRESS": "Being built",
+    "IMPLEMENTED": "Built, and it still needs something that is not in the repository, or a person's look",
+    "LOCALLY VERIFIED": "Tests with labelled stand-ins pass (levels L0 and L1)",
+    "SANDBOX VERIFIED": "It worked with a provider's practice account (L2)",
+    "LIVE READ-ONLY VERIFIED": "It worked with the real service, reading only (L3)",
+    "LIVE EXECUTION VERIFIED": "A real order went through it (L4)",
+}
+#: States that need evidence.
+PROVEN = tuple(name for name in STATES if name.endswith("VERIFIED"))
 FIELDS = (
     "id",
     "area",
@@ -58,15 +62,10 @@ def render(ledger: dict[str, Any]) -> str:
         "",
         "## Dashboard",
         "",
-        "| Measure | Count |",
-        "|---|---|",
-        f"| Total requirements | {len(rows)} |",
-        f"| Verified | {counts['VERIFIED']} |",
-        f"| In progress | {counts['IN_PROGRESS']} |",
-        f"| Implemented but unverified | {counts['IMPLEMENTED_UNVERIFIED']} |",
-        f"| Not started | {counts['NOT_STARTED']} |",
-        f"| Blocked by something outside the repository | {counts['BLOCKED_EXTERNAL']} |",
-        f"| Deferred, with a reason | {counts['DEFERRED_WITH_REASON']} |",
+        "| State | What it means | Requirements |",
+        "|---|---|---|",
+        *(f"| {name} | {meaning} | {counts[name]} |" for name, meaning in STATES.items()),
+        f"| **All** | | {len(rows)} |",
         "",
         f"- **Critical unresolved defects:** {state['critical_defects']}",
         f"- **Current priority:** {state['current_priority']}",
@@ -76,20 +75,27 @@ def render(ledger: dict[str, Any]) -> str:
         "## Waiting on something outside the repository",
         "",
     ]
-    blocked = [row for row in rows if row["status"] == "BLOCKED_EXTERNAL"]
+    blocked = [row for row in rows if row["blocker"] and row["status"] != "NOT STARTED"]
     lines += [f"- **{row['id']}** {row['description']} Needs: {row['blocker']}" for row in blocked] or ["Nothing."]
-    lines += ["", "## Deferred", ""]
-    deferred = [row for row in rows if row["status"] == "DEFERRED_WITH_REASON"]
+    lines += ["", "## Left out for now", ""]
+    deferred = [row for row in rows if row["blocker"] and row["status"] == "NOT STARTED"]
     lines += [f"- **{row['id']}** {row['description']} Reason: {row['blocker']}" for row in deferred] or ["Nothing."]
-    lines += ["", "## Not yet verified", ""]
-    unverified = [row for row in rows if row["status"] in ("IMPLEMENTED_UNVERIFIED", "IN_PROGRESS", "NOT_STARTED")]
+    lines += ["", "## Built, and still needs a person's look", ""]
+    unverified = [row for row in rows if not row["blocker"] and row["status"] not in PROVEN]
     lines += [f"- **{row['id']}** {row['description']} Remaining: {row['remaining']}" for row in unverified] or [
         "Nothing."
     ]
     for area in dict.fromkeys(row["area"] for row in rows):
-        lines += ["", f"## {area}", "", "| ID | Priority | Requirement | Status |", "|---|---|---|---|"]
         lines += [
-            f"| {row['id']} | {row['priority']} | {_cell(row['description'])} | {row['status']} |"
+            "",
+            f"## {area}",
+            "",
+            "| ID | Priority | Requirement | State | What is left |",
+            "|---|---|---|---|---|",
+        ]
+        lines += [
+            f"| {row['id']} | {row['priority']} | {_cell(row['description'])} | {row['status']} "
+            f"| {_cell(row['remaining'])} |"
             for row in rows
             if row["area"] == area
         ]

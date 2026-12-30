@@ -8,6 +8,7 @@ comparison on daily prices, and the reports say so.
 from __future__ import annotations
 
 import functools
+import inspect
 import itertools
 import math
 import warnings
@@ -18,16 +19,10 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 from scipy import stats
-from sklearn.cluster import KMeans
-from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
-from sklearn.isotonic import IsotonicRegression
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import roc_auc_score, silhouette_score
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 
 from core.contracts.market import CandleSeries, FloatArray
 from core.exceptions import InsufficientDataError, InvalidRequestError
+from core.lazy import load
 from services.quantitative.arrays import lag, log_returns, rolling_std
 from services.quantitative.forecasting import (
     brier_score,
@@ -177,12 +172,20 @@ def make_dataset(series: CandleSeries, labels: Labels, features: FeatureSet | No
 Settings = Mapping[str, float]
 
 
+def _logit(strength: float, **others: Any) -> Any:
+    """Logistic regression. From scikit-learn 1.10 on, its ``C`` is written as ``alpha``, which is 1 / C."""
+    model = load("sklearn.linear_model").LogisticRegression
+    new = "alpha" in inspect.signature(model).parameters
+    return model(**({"alpha": 1.0 / strength} if new else {"C": strength}), **others)
+
+
 def _logistic(settings: Settings) -> Any:
-    return make_pipeline(StandardScaler(), LogisticRegression(C=float(settings.get("strength", 0.05)), max_iter=500))
+    model = _logit(float(settings.get("strength", 0.05)), max_iter=500)
+    return load("sklearn.pipeline").make_pipeline(load("sklearn.preprocessing").StandardScaler(), model)
 
 
 def _forest(settings: Settings) -> Any:
-    return RandomForestClassifier(
+    return load("sklearn.ensemble").RandomForestClassifier(
         n_estimators=int(settings.get("trees", 150)),
         max_depth=int(settings.get("depth", 4)),
         min_samples_leaf=int(settings.get("leaf", 20)),
@@ -193,7 +196,7 @@ def _forest(settings: Settings) -> Any:
 
 
 def _boosting(settings: Settings) -> Any:
-    return HistGradientBoostingClassifier(
+    return load("sklearn.ensemble").HistGradientBoostingClassifier(
         max_iter=int(settings.get("trees", 100)),
         max_depth=int(settings.get("depth", 3)),
         learning_rate=float(settings.get("rate", 0.04)),
@@ -207,7 +210,7 @@ def _boosting(settings: Settings) -> Any:
 def xgboost_available() -> bool:
     """Whether it is installed and also loads. Its library can lack a system file, or Windows can refuse it."""
     try:
-        import xgboost  # noqa: F401
+        load("xgboost")
     except (ImportError, OSError, ValueError, RuntimeError):  # Its own error is a ValueError.
         return False
     return True
@@ -216,9 +219,7 @@ def xgboost_available() -> bool:
 def _xgboost(settings: Settings) -> Any:
     if not xgboost_available():
         raise InvalidRequestError("XGBoost is not installed here, or this computer cannot load it.")
-    from xgboost import XGBClassifier
-
-    return XGBClassifier(
+    return load("xgboost").XGBClassifier(
         n_estimators=int(settings.get("trees", 120)),
         max_depth=int(settings.get("depth", 3)),
         learning_rate=float(settings.get("rate", 0.04)),
@@ -321,7 +322,8 @@ def score(result: OutOfSample, horizon: int) -> dict[str, Any]:
     """Everything needed to judge a classifier, including whether it beats the baseline in most periods."""
     report = evaluate_direction(result.probabilities, result.outcomes, result.base_rates, horizon=horizon)
     both = len(np.unique(result.outcomes)) == 2
-    report["auc"] = float(roc_auc_score(result.outcomes, result.probabilities)) if both else None
+    auc = load("sklearn.metrics").roc_auc_score
+    report["auc"] = float(auc(result.outcomes, result.probabilities)) if both else None
     folds = []
     for k in np.unique(result.fold):
         chosen = result.fold == k
@@ -510,8 +512,9 @@ def calibrate(result: OutOfSample, horizon: int = 1) -> dict[str, Any]:
     if len(np.unique(y[:half])) < 2:
         raise InsufficientDataError("The calibration period contains only rises or only falls.")
     odds = np.log(p / (1.0 - p))[:, None]
-    platt = LogisticRegression(C=1e6).fit(odds[:half], y[:half].astype(int))
-    isotonic = IsotonicRegression(out_of_bounds="clip", y_min=0.01, y_max=0.99).fit(p[:half], y[:half])
+    platt = _logit(1e6).fit(odds[:half], y[:half].astype(int))
+    isotonic = load("sklearn.isotonic").IsotonicRegression(out_of_bounds="clip", y_min=0.01, y_max=0.99)
+    isotonic.fit(p[:half], y[:half])
     versions = {
         "raw": p[half:],
         "platt": np.asarray(platt.predict_proba(odds[half:])[:, 1]),
@@ -630,12 +633,13 @@ def cluster_states(features: FeatureSet, returns_after: FloatArray | None = None
     """Group bars into states that look alike, with the number of groups chosen by silhouette."""
     if len(features) < 150:
         raise InsufficientDataError("Clustering needs at least 150 complete bars.")
-    x = StandardScaler().fit_transform(features.values)
+    x = load("sklearn.preprocessing").StandardScaler().fit_transform(features.values)
     best: tuple[float, int, npt.NDArray[np.int64]] | None = None
     tried = {}
     for k in range(2, maximum + 1):
-        labels = KMeans(n_clusters=k, n_init=5, random_state=7).fit_predict(x)
-        quality = float(silhouette_score(x, labels, sample_size=min(1500, len(x)), random_state=7))
+        labels = load("sklearn.cluster").KMeans(n_clusters=k, n_init=5, random_state=7).fit_predict(x)
+        silhouette = load("sklearn.metrics").silhouette_score
+        quality = float(silhouette(x, labels, sample_size=min(1500, len(x)), random_state=7))
         tried[k] = quality
         if best is None or quality > best[0]:
             best = (quality, k, labels)

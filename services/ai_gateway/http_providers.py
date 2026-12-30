@@ -6,6 +6,7 @@ import base64
 import copy
 import math
 import re
+import threading
 from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
@@ -301,6 +302,8 @@ class OllamaProvider(_HttpProvider):
     def __init__(self, base_url: str, timeout: float, *, enabled: bool, client: httpx.Client | None = None) -> None:
         super().__init__(base_url, timeout, client)
         self._enabled = enabled
+        self._patience = timeout
+        self._one_at_a_time = threading.Lock()  # Two answers at once need twice the memory, and both are slow.
 
     def configured(self) -> bool:
         return self._enabled
@@ -321,7 +324,12 @@ class OllamaProvider(_HttpProvider):
         }
         if request.schema is not None:
             body["format"] = request.schema.model_json_schema()
-        data = self._post("/api/chat", body, {})
+        if not self._one_at_a_time.acquire(timeout=self._patience):
+            raise AIProviderError("timeout", "The local model is still busy with another question.")
+        try:
+            data = self._post("/api/chat", body, {})
+        finally:
+            self._one_at_a_time.release()
         used_in, used_out = _count(data.get("prompt_eval_count")), _count(data.get("eval_count"))
         text = str((data.get("message") or {}).get("content", ""))
         if data.get("done_reason") == "length":

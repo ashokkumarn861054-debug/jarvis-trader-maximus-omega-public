@@ -42,7 +42,8 @@ docker compose exec api python -m scripts.manage_users create you@example.com
 
 The server speaks plain HTTP and listens on this computer only in the Compose file. Put a reverse proxy in front (for
 example Caddy or nginx) that holds the certificate, then set `APEX_TRUSTED_PROXIES` to its address and
-`APEX_ALLOWED_HOSTS` to your host name. Over HTTPS the page can be installed on a phone or computer as an app; it
+`APEX_ALLOWED_HOSTS` to your host name. Do not leave the second one out: only with it does the server refuse requests
+that reach it under a foreign name. Over HTTPS the page can be installed on a phone or computer as an app; it
 keeps the page files for a quick start and never stores prices or other answers.
 
 ## Render

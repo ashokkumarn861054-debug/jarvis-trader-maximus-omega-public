@@ -1,7 +1,8 @@
 # Implementation changelog
 
-Commits of the rebuild on the branch `claude/project-thread-dtl88x`, oldest first. It started from commit
-`58c9559`. Times are UTC. The newest commits, including the one that added this list, are in `git log`.
+Commits on the branch `claude/project-thread-dtl88x`, oldest first: the rebuild of 4.4.0, then
+[version 5](#version-5). It started from commit `58c9559`. Times are UTC. The newest commits, including the one that
+added this list, are in `git log`.
 
 | Commit | Time | What changed |
 |---|---|---|
@@ -118,3 +119,33 @@ Two weaknesses showed when the price ranges were measured on real history:
 - The range for 9 of 10 cases held only about 80% of the time in nervous markets, because it replayed past moves as they
   were. It now sizes them for today's swings ([figures](docs/READINESS.md#tried-on-real-prices)).
 - The assistant answered "How far could Reliance move in a month?" with the trend. It now gives a range and its record.
+
+## Version 5
+
+| Commit | Time | What changed |
+|---|---|---|
+| `e607121` | 2026-12-29 10:53 | Rename to APEX-QUANTUM TRADING SYSTEM 5.0.0 with a new workstation |
+| `6cbdd34` | 2026-12-29 11:03 | Record the baseline audit before the 5.0.0 work |
+| `0996364` | 2026-12-29 15:23 | Work in progress: broker connections and order gateway |
+| `024cc09` | 2026-12-29 16:57 | Connect broker accounts behind one order gateway |
+| `f6e87f5` | 2026-12-29 17:02 | Say 'none' where a broker has no adapter |
+| `9b73294` | 2026-12-29 17:11 | List the picture-code package for development too |
+| `b2b95c2` | 2026-12-30 07:14 | Add the AI council and the agent command center |
+| `48a6ab8` | 2026-12-30 07:48 | Add voice and the desktop companion |
+| `b558d11` | 2026-12-30 07:53 | Let the companion be ended from the command line |
+| `bd60fb9` | 2026-12-30 08:19 | Strategy lab: three separate parts, paper trials, and no real order for an unproven strategy |
+| `9b03a61` | 2026-12-30 12:09 | Every listed share, fund, index, and future, and prices that are checked before use |
+| `b6b7a59` | 2026-12-30 12:40 | Read official news and dates, with source, time, and what is confirmed |
+| `33152fb` | 2026-12-30 13:10 | Say what needs attention, follow every step by reference, and back up every day |
+| `79e8642` | 2026-12-30 13:19 | Threat model, and five gaps closed that it found |
+
+### Faults found while building version 5
+
+- One person could take every live connection of the server, and a live connection took messages of any size.
+- A website could have called a server on the same computer under a name of its own (DNS rebinding), and two local
+  addresses were allowed to call it without need.
+- A stranger on the same network could have made the first account, the administrator, of a new installation.
+- A single wildly wrong price in a history only lowered its quality score. It is now set aside and used nowhere.
+- A restore could not write over a damaged database, which is when it is needed most.
+- Two test files with the same name stopped the tests on GitHub, and one test failed there because the application was
+  still running from an earlier step. Neither was a fault of the application.

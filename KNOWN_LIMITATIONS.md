@@ -8,9 +8,9 @@ What this application does not do, does only roughly, or has not been checked. R
   Upstox, Zerodha, Alpaca, and OANDA were tested with message shapes copied from the brokers' documentation. The first
   real order you confirm is also the first real test, so make it the smallest one your broker accepts.
 - No forecast here is certain, and a good back-test is not a promise about the future.
-- The price sources have been used for hours, not weeks. Binance, Kraken, Coinbase, and the European Central Bank's
-  rates were tried on 29 December 2026, and Upstox on 28 and 29 December. Twelve Data and Alpha Vantage were called
-  only with their public demo keys.
+- The price sources have been used for days, not weeks: Binance, Kraken, Coinbase, and the European Central Bank's
+  rates on 29 and 30 December 2026, and Upstox from 28 to 30 December. Twelve Data and Alpha Vantage were called only
+  with their public demo keys. `python scripts/check_sources.py` asks them all again.
 - No AI model has been called for real. No key or local model was available, so the model adapters have been tested
   only against stand-ins. Everything works without a model.
 - News comes from eight official feeds (central banks, SEBI, and the US Bureau of Economic Analysis). There is no feed
@@ -21,6 +21,8 @@ What this application does not do, does only roughly, or has not been checked. R
 - The calendar of official dates was made by hand for 2027. The Reserve Bank has published its dates only up to 5
   February 2027, and the day of the Union Budget is not official yet. The News page shows where each list ends.
 - Nothing has been deployed to a server on the internet, so nothing here has been proven to run around the clock.
+- Voice was never tried with a person's voice, and the desktop companion was never seen on a person's desktop. GitHub
+  draws and measures it on Windows Server, and written sentences stand in for speech.
 
 ## Money and paper trading
 
@@ -100,6 +102,11 @@ What this application does not do, does only roughly, or has not been checked. R
   (8 hours unless you change it) or you choose **Sign out everywhere** on the Settings page.
 - Sign-in protection and request limits are counted in each server process. Running several copies multiplies the
   allowance.
+- On a server for others, `APEX_ALLOWED_HOSTS` has to name it. Only a server on your own computer recognizes foreign
+  names by itself.
+- The daily copies of the database lie on the same disk. A broken disk takes them too, so copy one elsewhere now and
+  then. PostgreSQL gets no daily copy from the application.
+- The steps behind a reference are kept in memory and are gone after a restart. The audit log stays.
 - The result of checking the audit log is reused for 30 seconds.
 - Alerts appear inside the application only. Nothing is sent by email, text message, or push.
 - One advisory for the Pillow image library (CVE-2026-137940) is skipped by the dependency check. It needs a
@@ -111,6 +118,8 @@ What this application does not do, does only roughly, or has not been checked. R
 - With real prices, the first question on a new installation takes up to 20 seconds, because price histories are
   downloaded. Later ones take 1 to 6 seconds, and up to 13 for "should I buy" or the first look at a new market.
 - With 16 callers at once on simulated prices, the slowest 1% of requests take more than 2 seconds.
+- On two processor cores a robustness check of a strategy or an answer of the assistant takes several seconds, and up to
+  ten when three run at once. Prices stay quick meanwhile.
 
 ## Not tried
 

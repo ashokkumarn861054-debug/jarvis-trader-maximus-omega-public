@@ -72,9 +72,16 @@ def _own_memory() -> int:
 
 def usable_cores() -> int:
     """The processors this program may use, which can be fewer than the computer has."""
-    if sys.version_info >= (3, 13):
-        return os.process_cpu_count() or 1
-    if sys.platform != "win32" and hasattr(os, "sched_getaffinity"):
+    if sys.platform == "win32":
+        import ctypes
+
+        kernel: Any = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.GetCurrentProcess.restype = ctypes.c_void_p
+        process = ctypes.c_void_p(kernel.GetCurrentProcess())
+        allowed, present = ctypes.c_size_t(), ctypes.c_size_t()
+        if kernel.GetProcessAffinityMask(process, ctypes.byref(allowed), ctypes.byref(present)) and allowed.value:
+            return allowed.value.bit_count()
+    elif hasattr(os, "sched_getaffinity"):  # macOS has no such thing.
         return len(os.sched_getaffinity(0)) or 1
     return os.cpu_count() or 1
 

@@ -5,8 +5,7 @@ from __future__ import annotations
 import base64
 from typing import Any
 
-import anthropic
-
+from core.lazy import load
 from services.ai_gateway.contracts import AIProviderError, AIRequest, ModelSpec, RawReply
 
 #: When a safety check declines a request, Anthropic can answer with another of its models in the same call.
@@ -20,9 +19,11 @@ class AnthropicProvider:
     paid = True
 
     def __init__(self, api_key: str | None, timeout: float, *, http_client: Any = None) -> None:
-        self._client: anthropic.Anthropic | None = None
-        if api_key:
-            self._client = anthropic.Anthropic(api_key=api_key, timeout=timeout, max_retries=1, http_client=http_client)
+        self._client: Any = None
+        if api_key:  # Without a key, the SDK is never loaded.
+            self._client = load("anthropic").Anthropic(
+                api_key=api_key, timeout=timeout, max_retries=1, http_client=http_client
+            )
 
     def configured(self) -> bool:
         return self._client is not None
@@ -37,6 +38,7 @@ class AnthropicProvider:
     def complete(self, request: AIRequest, model: ModelSpec, effort: str) -> RawReply:
         if self._client is None:
             raise AIProviderError("auth", self.not_configured_reason())
+        anthropic = load("anthropic")
         content: list[dict[str, Any]] = [
             {
                 "type": "image",

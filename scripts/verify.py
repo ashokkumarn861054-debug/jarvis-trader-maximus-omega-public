@@ -10,23 +10,47 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import shutil
 import subprocess  # nosec B404
 import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET  # nosec B405
+from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
+from importlib import metadata
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from tests.levels import level  # noqa: E402
+
 CODE = ("core", "services", "adapters", "infrastructure", "apps", "scripts")
 #: Has no fixed release yet, and this application never calls the affected function. A test guards that.
 _ACCEPTED_ADVISORIES = ("CVE-2026-137940",)
 PASSED, FAILED, NOT_RUN = "passed", "FAILED", "not run"
+#: What each check runs, for the report.
+COMMANDS = {
+    "format": "ruff format --check .",
+    "lint": "ruff check .",
+    "types": f"mypy {' '.join(CODE)} start.py",
+    "secrets in the files": "python -m scripts.security_scan",
+    "security rules": f"bandit -q -r {' '.join(CODE)}",
+    "known vulnerabilities": "pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940",
+    "web scripts": "node --check on every file of apps/web",
+    "migrations": "python -m scripts.migrate; alembic downgrade base; alembic upgrade head",
+    "all tests together": "pytest",
+    "coverage": "coverage report",
+    "the running server": "python -m scripts.live_smoke_test",
+}
+#: Packages that decide the results.
+PACKAGES = ("fastapi", "pydantic", "sqlalchemy", "numpy", "scipy", "scikit-learn", "xgboost-cpu", "httpx", "pytest")
 
 
 @dataclass(frozen=True)
@@ -105,17 +129,23 @@ class Counts:
     selected: int = 0
     failed: int = 0
     skipped: int = 0
+    #: Tests that passed, by level, and the names of those that were left out with the reason.
+    levels: Counter[str] = field(default_factory=Counter)
+    left_out: list[str] = field(default_factory=list)
 
-
-def _count(report: Path) -> Counts:
-    # Written by the test runner a moment ago.
-    suites = ET.parse(report).getroot().iter("testsuite")  # noqa: S314  # nosec B314
-    out = Counts()
-    for suite in suites:
-        out.selected += int(suite.get("tests", 0))
-        out.failed += int(suite.get("failures", 0)) + int(suite.get("errors", 0))
-        out.skipped += int(suite.get("skipped", 0))
-    return out
+    def add(self, report: Path) -> None:
+        # Written by the test runner a moment ago.
+        root = ET.parse(report).getroot()  # noqa: S314  # nosec B314
+        for suite in root.iter("testsuite"):
+            self.selected += int(suite.get("tests", 0))
+            self.failed += int(suite.get("failures", 0)) + int(suite.get("errors", 0))
+            self.skipped += int(suite.get("skipped", 0))
+        for case in root.iter("testcase"):
+            skipped = case.find("skipped")
+            if skipped is not None:
+                self.left_out.append(f"{case.get('classname')}::{case.get('name')}: {skipped.get('message')}")
+            elif case.find("failure") is None and case.find("error") is None:
+                self.levels[level(str(case.get("classname")))] += 1
 
 
 def _tests(part: int, parts: int, folder: Path, coverage: bool) -> Callable[[], tuple[str, str]]:
@@ -148,6 +178,30 @@ def _coverage(folder: Path) -> tuple[str, str]:
     return (PASSED if code == 0 else FAILED), " ".join((text.splitlines() or ["none"])[-1].split())
 
 
+def _versions() -> dict[str, str]:
+    """What the results were made with."""
+    out = {"Python": platform.python_version(), "system": platform.platform(), "processors": str(os.cpu_count())}
+    node = shutil.which("node")
+    if node is not None:
+        out["Node.js"] = _run([node, "--version"])[1]
+    out["PostgreSQL"] = "used" if os.environ.get("APEX_TEST_POSTGRES_URL") else "not used"
+    for name in PACKAGES:
+        try:
+            out[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            out[name] = "not installed"
+    return out
+
+
+def _commit() -> tuple[str | None, int]:
+    """The commit that is checked, and how many files differ from it."""
+    git = shutil.which("git")
+    code, text = _run([git, "rev-parse", "HEAD"]) if git else (1, "")
+    if git is None or code:
+        return None, 0
+    return text, len(_run([git, "status", "--porcelain"])[1].splitlines())
+
+
 def _save_times(folder: Path) -> None:
     """Remember what was slow, so that the next run divides the work evenly."""
     spent: dict[str, float] = {}
@@ -173,6 +227,7 @@ def main() -> int:
     options = parser.parse_args()
 
     started = time.monotonic()
+    commit, changed = _commit()
     static: list[tuple[str, Callable[[], tuple[str, str]]]] = [
         ("format", _tool("ruff", "format", "--check", ".")),
         ("lint", _tool("ruff", "check", ".")),
@@ -209,8 +264,7 @@ def main() -> int:
         total = Counts()
         if not options.static:
             for report in folder.glob("part*.xml"):
-                part = _count(report)
-                total = Counts(total.selected + part.selected, total.failed + part.failed, total.skipped + part.skipped)
+                total.add(report)
             carry_out([("all tests together", lambda: _sum(total))])
             if not options.no_coverage:
                 carry_out([("coverage", lambda: _coverage(folder))])
@@ -222,11 +276,15 @@ def main() -> int:
     missing = [r for r in results if r.state == NOT_RUN]
     print(f"\n{len(results)} checks in {time.monotonic() - started:.0f}s: {len(wrong)} failed, {len(missing)} not run.")
     if options.report:
-        content = {
+        content: dict[str, Any] = {
             "checked_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "python": sys.version.split()[0],
-            "platform": sys.platform,
-            "results": [asdict(r) for r in results],
+            "commit": commit,
+            "files_changed_since": changed,
+            "command": " ".join(["python", "scripts/verify.py", *sys.argv[1:]]),
+            "seconds": round(time.monotonic() - started),
+            "versions": _versions(),
+            "tests": {**asdict(total), "levels": dict(sorted(total.levels.items()))},
+            "results": [{**asdict(r), "command": COMMANDS.get(r.name)} for r in results],
         }
         options.report.write_text(json.dumps(content, indent=1) + "\n", encoding="utf-8")
     return 1 if wrong else 0

@@ -1,6 +1,8 @@
 # Security
 
-This describes what the code does and what it does not. No outside party has tested it.
+This describes what the code does and what it does not. No outside party has tested it. Each kind of attack, what
+stands against it, and the test that proves it are in [THREAT_MODEL.md](security/THREAT_MODEL.md). What comes in, goes
+out, and is kept is in [DATA_FLOW_AND_TRUST_BOUNDARIES.md](DATA_FLOW_AND_TRUST_BOUNDARIES.md).
 
 ## Signing in
 
@@ -13,6 +15,7 @@ This describes what the code does and what it does not. No outside party has tes
 - Wrong passwords are limited per address and per account at that address. An account is never locked for everyone,
   so nobody can lock you out by guessing.
 - "Sign out everywhere" and changing the password end every other session.
+- The first account, which becomes the administrator, can be made only at the computer that runs the server.
 
 ## Permissions
 
@@ -29,11 +32,16 @@ not public declares one permission, and a test fails if a new route does not.
 The connection for the Claude app and other AI apps works through such a key and has no tool that places, changes, or
 closes an order; a test records every route its tools call. Its file holds no key: the Claude app asks for the key and
 keeps it. The file is given only to someone signed in at the computer itself, and the key is sent without encryption
-only inside that computer.
+only inside that computer. The desktop companion gets a key of its own by a code that is shown on the screen, works
+once, and lasts a few minutes.
 
 ## Requests and uploads
 
-- Per-caller rate limit (120 a minute by default) and body size limits.
+- Per-caller rate limit (120 a minute by default) and body size limits. One person has at most 24 live price
+  connections, and a live connection takes only small messages.
+- On your own computer the server answers only to its own addresses (`127.0.0.1`, `localhost`). A website that points
+  its own name at your computer gets an error. On a server, set `APEX_ALLOWED_HOSTS`. No other website may call the
+  server unless you list it in `APEX_CORS_ORIGINS`.
 - Strict content security policy (`default-src 'none'`), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, and HSTS
   over HTTPS. The page loads nothing from other sites.
 - `X-Forwarded-For` is believed only from proxies listed in `APEX_TRUSTED_PROXIES`.
@@ -41,8 +49,9 @@ only inside that computer.
   AES-256-GCM bound to their id, under a generated file name.
 - Text read from pictures and news is treated as data: hidden characters and instruction-like phrases are removed
   before it can reach a model.
-- The application calls only the fixed hosts of its price and model providers, refuses redirects from price
-  sources, and has no feature that fetches a web address a user supplies. (The Ollama address is the operator's.)
+- The application calls only fixed hosts: its price sources, the official news publishers, the brokers, and the AI
+  providers. It refuses redirects from price sources, publishers, and brokers, and has no feature that fetches a web
+  address a user supplies. (The Ollama address is the operator's.)
 
 ## Records
 
@@ -51,7 +60,15 @@ with a key derived from `APEX_SECRET_KEY`. `GET /api/v1/audit/verify` recomputes
 middle is detected. It cannot detect removal of the newest entries, so keep backups. After the secret key is changed,
 older entries are reported as signed with another key.
 
-Secrets are removed from log lines. `GET /api/v1/security/sbom` lists every installed package.
+Every request, agent run, and order has a reference. An administrator can follow its steps on the System page.
+Secrets are removed from those steps and from log lines.
+
+The database is copied once a day into the `backups` folder of your data, and before every upgrade. A copy holds what
+the database held, so a deleted account is in the copies until newer ones have replaced them.
+[OPERATIONS.md](OPERATIONS.md) says how many are kept and how to restore one.
+
+Packages are installed from lists with exact versions and SHA-256 checksums, so a package that was changed on the way is
+refused. `GET /api/v1/security/sbom` lists every installed one.
 
 ## Trading safety
 

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import ast
+import json
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -63,3 +65,12 @@ def test_the_companion_runs_with_its_own_short_list() -> None:
             own = [n for n in names if n.split(".")[0] in ("core", "services", "adapters", "infrastructure")]
             assert set(own) <= {"core.configuration.envfile"}, (file.name, own)
     assert needed - {"apps", "core"} == listed
+
+
+def test_large_packages_wait_until_they_are_needed() -> None:
+    """They make up a third of the memory and half of the start, and showing prices needs none of them."""
+    program = "import json, sys, apps.api.main; print(json.dumps(sorted(sys.modules)))"
+    answer = subprocess.run([sys.executable, "-c", program], cwd=ROOT, capture_output=True, check=True, timeout=120)
+    loaded = set(json.loads(answer.stdout))
+    assert "scipy" in loaded, "the program did not load the application"
+    assert not loaded & {"sklearn", "pandas", "xgboost", "anthropic", "mcp", "PySide6", "matplotlib"}

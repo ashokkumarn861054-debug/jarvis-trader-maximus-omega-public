@@ -60,6 +60,11 @@ server only uses keys given to it in these variables. It does not pick up a sign
 computer, so it cannot spend money you did not set aside for it. A consumer chat subscription (claude.ai, ChatGPT,
 Gemini, Perplexity Pro) is not an API key and is billed separately.
 
+**A model on your own computer** costs nothing for each question but needs memory and patience. The default,
+`llama3.2:3b`, is a small one. The application asks it one question at a time, because two answers at once need more
+memory and both are slow. Without a graphics card its answers take long. If that is too slow, leave it out: the
+application's own rules need no model.
+
 For planning and writing, each kind of work has its own order of providers, and `APEX_AI_PRIMARY_PROVIDER` puts one
 in front. The others with a key are fallbacks. Perplexity is asked only for web research.
 

@@ -3,6 +3,10 @@
 You need Python 3.11 or newer. For reading the text in chart screenshots you also need
 [Tesseract](https://github.com/tesseract-ocr/tesseract); everything else works without it.
 
+An ordinary computer is enough: no graphics card is used, and with two processor cores the server starts in about 2
+seconds and takes 240 to 400 MB of memory, besides the browser. The installed packages take about 600 MB of disk, and
+those of the desktop companion 250 MB. To measure your own computer, run `python scripts/measure_pc.py`.
+
 ## Linux and macOS
 
 ```bash
@@ -79,7 +83,6 @@ Windows and Linux; macOS has not been tried.
 3. For other markets, add a free Twelve Data or Alpha Vantage key ([MARKETS.md](MARKETS.md)), or import your own
    price file on the System page.
 4. Open an instrument, then try the assistant, the strategy lab, and a paper order.
-
 5. For the hologram on your desktop, double-click `companion.bat` while the application runs, press **Connect**, and
    allow the code that both show ([DESKTOP_COMPANION.md](desktop/DESKTOP_COMPANION.md)).
 

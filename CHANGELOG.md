@@ -1,6 +1,6 @@
 # Changelog
 
-## [5.0.0] - in progress
+## [5.0.0] - release candidate, 2026-12-30
 
 ### Changed
 - The application is now called **APEX-QUANTUM TRADING SYSTEM**. Settings begin with `APEX_`, the start file keeps its
@@ -13,14 +13,54 @@
   eight markets, a price tape, a market map, and a risk centre with dials.
 - Charts are drawn by a new engine: candles, hollow candles, bars, line, area, and Heikin Ashi; zoom, drag, and pinch;
   21 indicators; trend lines, levels, boxes, Fibonacci levels, and a ruler that are kept; your trades on the chart.
+- The server needs a third less memory after the start (239 MB instead of 348) and starts in about 2 seconds, because
+  large packages load when they are first needed.
 
-### Added
-- Chart workspace with one, two, or four charts whose crosshairs move together.
-- Portfolio page with the account's history, the split of the money, and results by instrument.
-- One search for instruments, pages, actions, and questions (Ctrl K).
-- "Size it by risk" in the order form works out the quantity from the price of this moment and your stop.
-- `GET /api/v1/markets/pulse` and `GET /api/v1/markets/sessions`.
-- `python scripts/verify.py` runs every check with one command.
+### Added: accounts and orders
+- Broker accounts at Upstox, Zerodha, Alpaca, and OANDA, with a page that shows what each can do. Tested against
+  documented message shapes only.
+- Real orders, off by default. The operator allows them in the settings file; the owner of the account gives a
+  permission with an end, an amount, and a number of orders, with password and authenticator code. Fifty checks run
+  before each order and again at the confirmation, which shows exactly what is sent.
+- An order without a clear answer is never sent again. The account takes no other until the broker has told its fate.
+- Comparison with the broker, and emergency stops for an account, a strategy, a person, and the whole server.
+- An authenticator app for real orders, looser limits, and turning off a stop.
+
+### Added: prices and news
+- Every listed Indian share, fund, index, and future, about as many as the exchange has, read once a day.
+- Prices that jump or contradict themselves are set aside. One word beside each price says what it is (live, delayed,
+  historical, cached, simulated, unavailable), and its way from the source can be opened.
+- Headlines of eight official feeds with source, time, and what is confirmed, contradictions between them, and the
+  official calendar of 2027. News of single Indian companies comes through your own Upstox account.
+
+### Added: thinking
+- The AI council: JARVIS (ChatGPT), ULTRON (Claude), OPTIMUS PRIME (Gemini), and BUMBLEBEE (Perplexity) answer
+  separately. Each claim is measured against the evidence, and disagreement is shown.
+- Agents declare version, permissions, budget, and what they are not for. Quick and heavy ones wait in separate queues.
+- Back-tests charge interest and borrowing overnight, and judge settings on data that nothing has seen. A saved strategy
+  needs a paper trial of 90 days and 20 trades on new prices before a real order may name it.
+- A model on your own computer (Ollama) gets one question at a time.
+
+### Added: around it
+- Voice on every page: it asks and prepares, and never confirms. The browser says where the sound goes before it starts.
+- A small hologram for the Windows desktop with states, alerts, and answers. It is a program of its own with a key that
+  can only read and ask.
+- Portfolio page, chart workspace with up to four linked charts, one search for everything (Ctrl K), and "Size it by
+  risk" in the order form.
+- **Needs attention** on the System page lists what is wrong and what to do. A reference follows each question, job, or
+  order through its steps.
+- A copy of the database every day and before every upgrade; `restore-backup.bat` brings one back.
+- `python scripts/verify.py` runs every check with one command, `scripts/check_sources.py` asks the real price and news
+  sources, and `scripts/measure_pc.py` measures the program on your computer.
+
+### Security
+- A [threat model](docs/security/THREAT_MODEL.md) for 14 kinds of attack, each with the tests that prove what stands
+  against it, and a [map of what goes where](docs/DATA_FLOW_AND_TRUST_BOUNDARIES.md).
+- On your own computer the server answers only to its own addresses, so a website cannot pass itself off as it.
+- The first account, which becomes the administrator, can be made only at the computer itself.
+- No other website may call the server unless you list it (`APEX_CORS_ORIGINS` had local addresses in it before).
+- One person has at most 24 live price connections, and a live connection takes only small messages.
+- Packages are installed by checksum.
 
 ## [4.4.0, rebuilt] - 2026-12-28
 
