@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { ago, button, card, chip, confirm, day, facts, field, h, input, load, notice, num, pageHead, put, select, sourceName, stat, stats, table, toast, when, words } from "../ui.js";
+import { ago, button, card, chip, confirm, day, facts, field, h, input, load, notice, num, pageHead, price, put, select, sourceName, stat, stats, table, toast, when, words } from "../ui.js";
 
 const STATE = {
   connected: ["Working", "good"], idle: ["Worked earlier", "fact"], not_tested: ["Not used yet", "fact"], paused: ["Paused after errors", "warn"],
@@ -11,6 +11,7 @@ export async function page(root, _params, ctx) {
   const sources = h("div");
   const data = h("div");
   const live = h("div");
+  const aside = h("div");
   const jobs = h("div");
   const audit = h("div");
   put(root, pageHead("System health", "What is running, where prices come from, and a record of what happened."),
@@ -18,6 +19,7 @@ export async function page(root, _params, ctx) {
       card("Price sources", { kind: "fact", actions: ctx.can("analyze") ? button("Test all now", async () => { const r = await api.post("/providers/test"); await showSources(r.results); }, "small") : null, note: "“Working” means that a real call succeeded within the last hour." }, sources),
       card("Price history on this server", { wide: "w7", kind: "fact" }, data),
       card("Background jobs", { wide: "w5" }, jobs),
+      card("Prices set aside", { kind: "fact", note: "A price that jumps far away and comes straight back, or a row that cannot be right, is not used. It is kept here with its numbers." }, aside),
       card("Real-money orders", { wide: "w5", actions: h("a", { class: "button small", href: "#/brokers" }, "Brokers") }, live),
       card("Audit log", { wide: "w7", actions: button("Verify", () => showHealth(true), "small"), note: ctx.can("admin") ? "Everyone's events, because you are an administrator." : "Your events only." }, audit))));
 
@@ -54,7 +56,20 @@ export async function page(root, _params, ctx) {
       files.length ? table([{ title: "Imported file", cell: (f) => [f.name, h("span", { class: "sub" }, `${num(f.rows, 0)} rows, ${f.symbols} instruments`)] }, { title: "When", tight: true, cell: (f) => when(f.imported_at) }, { title: "", cell: (f) => button("Remove", async () => { if (await confirm("Remove this file from the list?", "You can then import it again. The prices already read from it stay on the server.", "Remove")) { await api.remove(`/data/datasets/${f.dataset_id}`); await showData(); } }, "small") }], files) : null);
   }, { keep: true });
 
-  await Promise.all([showHealth(), showSources(), showData(),
+  const showAside = () => load(aside, () => api.get("/data/set-aside?limit=60"), (rows) => table([
+    { title: "Instrument", cell: (r) => [h("a", { href: `#/markets/${encodeURIComponent(r.instrument)}` }, r.instrument), h("span", { class: "sub" }, `${r.timeframe ? `${r.timeframe} bar` : "Newest price"} from ${sourceName(r.source)}`)] },
+    { title: "Of", tight: true, cell: (r) => when(r.at) },
+    { title: "Numbers", cell: (r) => h("span", { class: "small" }, Object.entries(r.values).filter(([k]) => k !== "volume").map(([k, v]) => `${words(k)} ${price(v)}`).join(", ")) },
+    { title: "Why", cell: (r) => h("span", { class: "small wrap" }, r.detail) },
+    { title: "Now", tight: true, cell: (r) => chip(r.state === "released" ? "Used, by decision" : "Not used", r.state === "released" ? "fact" : "warn") },
+    ctx.can("admin") ? { title: "", cell: (r) => (r.reason === "far_from_neighbours" || r.reason === "far_from_last_price" ? button(r.state === "released" ? "Set aside again" : "Use it", async () => {
+      if (r.state !== "released" && !(await confirm("Use this price?", `${r.instrument}, ${when(r.at)}. Do this only when you know from another source that the price was real. The decision is written into the audit log.`, "Use it"))) return;
+      if (r.state === "released") await api.post(`/data/set-aside/${encodeURIComponent(r.id)}/hold`); else await api.post(`/data/set-aside/${encodeURIComponent(r.id)}/release`);
+      await showAside();
+    }, "small") : null) } : null,
+  ].filter(Boolean), rows, { empty: "No price had to be set aside.", caption: "Prices set aside", cards: true, tall: true }), { keep: true });
+
+  await Promise.all([showHealth(), showSources(), showData(), showAside(),
     load(live, () => api.get("/live/readiness"), (r) => h("ul", { class: "list small" }, h("li", null, chip(r.ready ? "Possible, each with your confirmation" : "Blocked", r.ready ? "bad" : "good")), r.gates.map((g) => h("li", null, chip(g.passed ? "Met" : "Not met", g.passed ? "good" : "plain"), ` ${g.requirement}`, g.passed ? null : h("div", { class: "muted" }, g.detail))))),
     load(audit, () => api.get(ctx.can("admin") ? "/admin/audit?limit=40" : "/audit/logs?limit=40"), (rows) => table([{ title: "Time", tight: true, cell: (r) => when(r.created_at) }, { title: "Event", cell: (r) => words(r.event_type.toLowerCase()) }, { title: "Details", cell: (r) => h("code", { class: "wrap small" }, JSON.stringify(r.details).slice(0, 160)) }], rows, { empty: "No events yet.", caption: "Audit log", cards: true, tall: true })),
   ]);

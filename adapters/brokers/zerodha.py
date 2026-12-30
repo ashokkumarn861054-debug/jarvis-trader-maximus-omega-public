@@ -159,6 +159,11 @@ class ZerodhaAdapter(BrokerAdapter):
             raise BrokerCannotError(
                 f"Zerodha orders are available for NSE and BSE shares, not for {instrument.symbol}."
             )
+        if instrument.exchange == "XNSE" and instrument.series not in (None, "EQ"):
+            raise BrokerCannotError(
+                f"{instrument.symbol} trades in the series {instrument.series}, and Zerodha gives such shares another "
+                "name. Orders for them are not built yet, so place them in Kite."
+            )
         exchange = "NSE" if instrument.exchange == "XNSE" else "BSE"
         return f"{exchange}:{instrument.symbol.rsplit('.', 1)[0]}"
 

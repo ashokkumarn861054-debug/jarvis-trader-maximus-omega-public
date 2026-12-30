@@ -45,9 +45,9 @@ export function pick(label, groups, chosen, change) {
 
 /**
  * ``settings`` holds what the person chose and is changed in place; ``changed`` is called so that it can be kept.
- * ``onReading`` receives the server's technical reading. ``onQuote`` receives every live price.
+ * ``onReading`` receives the server's technical reading, ``onQuote`` every live price, and ``onSource`` the origin of the bars.
  */
-export function chartPane(ctx, { symbol, settings = {}, height = 460, changed = () => {}, onReading = () => {}, onQuote = () => {}, onCross = null, head = null, small = false }) {
+export function chartPane(ctx, { symbol, settings = {}, height = 460, changed = () => {}, onReading = () => {}, onQuote = () => {}, onSource = () => {}, onCross = null, head = null, small = false }) {
   for (const [key, value] of Object.entries(START)) settings[key] ??= structuredClone(value);
   const drawn = `drawings:${ctx.user.user_id}:${symbol}`;
   const kept = () => { try { return JSON.parse(localStorage.getItem(drawn)) || []; } catch { return []; } };
@@ -111,6 +111,7 @@ export function chartPane(ctx, { symbol, settings = {}, height = 460, changed = 
       put(foot, dataClass(info.data_class), `${num(info.bars, 0)} completed bars from ${sourceName(info.source)}, last one ${time(info.last_bar)}. Data quality ${info.quality.score} of 100.`,
         info.quality.issues.length || info.notes.length ? h("details", null, h("summary", null, "Notes"), h("ul", { class: "plain" }, [...info.quality.issues, ...info.notes].map((n) => h("li", null, n)))) : null);
       onReading(technical);
+      onSource(info);
     } catch (error) {
       if (mine !== turn || gone) return;
       if (again) return;
@@ -175,7 +176,9 @@ export function chartPane(ctx, { symbol, settings = {}, height = 460, changed = 
   put(whole_, bar, trouble, chart.node, foot);
 
   const stopStream = streamPrice(symbol, (event) => {
-    if (event.type === "quote" && Number.isFinite(event.last)) chart.live(event.last);
+    if (event.type === "quote" && Number.isFinite(event.last) && !event.doubtful) chart.live(event.last);
+    // Prices were missed while the connection was away, so the bars are read again.
+    if (event.type === "gap") loadBars(true);
     onQuote(event);
   });
   const accountChanged = () => loadTrades();

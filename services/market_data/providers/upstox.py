@@ -55,6 +55,9 @@ class UpstoxProvider(MarketDataProvider):
         ),
         max_bars_per_call=5000,
         data_class=DataClass.LIVE,
+        # Its documents do not say so. Read from its history on 30 December 2026: no break at the splits or bonus issues
+        # of Reliance and Nestlé (2024), HDFC Bank (2025), Bajaj Finserv and Tata Steel (2022), and IRCTC (2021).
+        adjusts_splits=True,
         licence="Private use only, with an Upstox account. Must not be shown to other people.",
         documentation="https://upstox.com/developer/api-documentation/v3/get-historical-candle-data",
     )

@@ -17,6 +17,7 @@ import numpy as np
 from core.contracts.market import Timeframe
 from core.contracts.schemas import OHLCVCandle
 from services.market_data.providers.base import RawBars
+from services.market_data.quarantine import Refused
 from services.markets.calendars import TradingCalendar
 
 
@@ -26,6 +27,7 @@ class CleanResult:
     forming: OHLCVCandle | None
     taker_buy: tuple[float, ...] | None
     dropped: dict[str, int] = field(default_factory=dict)
+    refused: tuple[Refused, ...] = ()
 
 
 def bar_close_time(stamp: datetime, timeframe: Timeframe, calendar: TradingCalendar) -> datetime:
@@ -53,6 +55,15 @@ def bar_close_time(stamp: datetime, timeframe: Timeframe, calendar: TradingCalen
     return datetime.combine(last_day + timedelta(days=1), datetime.min.time(), tzinfo=UTC)
 
 
+_COLUMNS = ("open", "high", "low", "close", "volume")
+_PROBLEMS = {
+    "not_a_number": "One of the prices is not a number.",
+    "non_positive_price": "One of the prices is zero or below.",
+    "negative_volume": "The traded volume is below zero.",
+    "impossible_range": "The opening or closing price is outside the bar's own high and low.",
+}
+
+
 def _row_problem(o: float, h: float, low: float, c: float, v: float) -> str | None:
     if not all(math.isfinite(x) for x in (o, h, low, c, v)):
         return "not_a_number"
@@ -70,6 +81,7 @@ def _row_problem(o: float, h: float, low: float, c: float, v: float) -> str | No
 def clean_bars(raw: RawBars, timeframe: Timeframe, calendar: TradingCalendar, now: datetime) -> CleanResult:
     """Sort, de-duplicate, drop impossible rows, and separate the bar still being formed."""
     dropped: dict[str, int] = {}
+    refused: list[Refused] = []
 
     def drop(reason: str) -> None:
         dropped[reason] = dropped.get(reason, 0) + 1
@@ -80,6 +92,8 @@ def clean_bars(raw: RawBars, timeframe: Timeframe, calendar: TradingCalendar, no
         problem = _row_problem(*row)
         if problem is not None:
             drop(problem)
+            values = {k: v for k, v in zip(_COLUMNS, row, strict=True) if math.isfinite(v)}
+            refused.append(Refused(stamp, values, problem, _PROBLEMS[problem]))
             continue
         if stamp > now + timedelta(minutes=1):
             drop("future_timestamp")
@@ -102,7 +116,7 @@ def clean_bars(raw: RawBars, timeframe: Timeframe, calendar: TradingCalendar, no
         if taker is not None:
             takers.append(taker)
     has_taker = raw.taker_buy is not None and len(takers) == len(candles)
-    return CleanResult(tuple(candles), forming, tuple(takers) if has_taker else None, dropped)
+    return CleanResult(tuple(candles), forming, tuple(takers) if has_taker else None, dropped, tuple(refused))
 
 
 def _midnight(day: date) -> datetime:
@@ -142,8 +156,31 @@ class QualityReport:
     issues: tuple[str, ...]
     metrics: dict[str, Any]
 
+    @property
+    def grade(self) -> str:
+        return "good" if self.score >= 85 else "usable" if self.score >= 60 else "poor"
+
+    def with_set_aside(self, count: int) -> QualityReport:
+        """The same report when bars were set aside as doubtful before it was written."""
+        note = f"{count} doubtful bar{'s were' if count > 1 else ' was'} set aside and not used."
+        return QualityReport(
+            max(0, self.score - min(15, 4 * count)), (*self.issues, note), {**self.metrics, "set_aside": count}
+        )
+
     def as_dict(self) -> dict[str, Any]:
-        return {"score": self.score, "issues": list(self.issues), **self.metrics}
+        return {"score": self.score, "grade": self.grade, "issues": list(self.issues), **self.metrics}
+
+
+#: How a price changes on the day of a split or a bonus issue: new shares for each old one.
+_SPLITS = {1.5: "3 for 2", 2.0: "2 for 1", 3.0: "3 for 1", 4.0: "4 for 1", 5.0: "5 for 1", 10.0: "10 for 1"}
+
+
+def probable_split(before: float, after: float) -> str | None:
+    """``2 for 1`` when a price falls to about half overnight, and the like. A fall alone is no proof of a split."""
+    if after <= 0 or before <= 0:
+        return None
+    ratio = before / after
+    return next((name for size, name in _SPLITS.items() if abs(ratio / size - 1.0) <= 0.04), None)
 
 
 def assess_quality(
@@ -187,10 +224,18 @@ def assess_quality(
         centre = float(np.median(returns))
         spread = float(np.median(np.abs(returns - centre))) * 1.4826
         if spread > 0:
-            outliers = int(np.sum(np.abs(returns - centre) > 15.0 * spread))
+            far = np.flatnonzero(np.abs(returns - centre) > 15.0 * spread)
+            outliers = len(far)
             if outliers:
                 score -= min(10.0, 3.0 * outliers)
                 issues.append(f"{outliers} move(s) larger than 15 robust standard deviations. Check for splits.")
+                splits = [(i, probable_split(closes[i], closes[i + 1])) for i in map(int, far)]
+                for i, split in [found for found in splits if found[1] is not None][-3:]:
+                    day = candles[i + 1].timestamp.date()
+                    issues.append(
+                        f"On {day} the price fell as in a split of {split}. If there was one, the older prices are not "
+                        "adjusted for it."
+                    )
 
     flat = sum(1 for c in candles if c.high == c.low)
     if flat / n > 0.5:

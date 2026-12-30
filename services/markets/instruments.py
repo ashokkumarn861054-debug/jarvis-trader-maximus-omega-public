@@ -10,12 +10,14 @@ cash-equity specification for it.
 
 from __future__ import annotations
 
+import difflib
 import re
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field, replace
+from datetime import date
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Protocol
 
 from core.contracts.schemas import MarketClass
 from core.exceptions import InvalidRequestError
@@ -26,6 +28,8 @@ from services.markets.calendars import TradingCalendar, get_calendar
 _COUNTRIES = MappingProxyType(
     {"XNSE": "IN", "XBOM": "IN", "XNYS": "US", "XLON": "GB", "XETR": "DE", "XTKS": "JP", "XHKG": "HK"}
 )
+#: Futures sections of the Indian exchanges, by the names brokers use, and the exchange each belongs to.
+_DERIVATIVE_MICS = MappingProxyType({"NFO": "XNSE", "CDS": "XNSE", "BFO": "XBOM", "MCX": "XIMC"})
 
 
 class MarketCategory(StrEnum):
@@ -45,7 +49,7 @@ class MarketCategory(StrEnum):
 
 
 class SupportState(StrEnum):
-    """What the platform will do with an instrument. Real-money trading is off for all of them."""
+    """What the platform will do with an instrument. Real orders have rules of their own (``services/execution``)."""
 
     PAPER = "paper_trading"
     DATA_ONLY = "data_only"
@@ -81,6 +85,11 @@ class Instrument:
     cost_model: str = "generic"
     short_selling_allowed: bool = True
     notes: tuple[str, ...] = ()
+    #: The last day of a future, and what it follows.
+    expiry: date | None = None
+    underlying: str | None = None
+    #: The exchange's group for a share, for example "EQ" or "BE".
+    series: str | None = None
 
     @property
     def calendar(self) -> TradingCalendar:
@@ -91,6 +100,8 @@ class Instrument:
         """What the holder is really exposed to: one company on two exchanges, or one coin against two currencies."""
         if self.exchange in ("XNSE", "XBOM"):
             return self.symbol.rsplit(".", 1)[0]
+        if self.underlying is not None:
+            return self.underlying.rsplit(".", 1)[0]
         if self.market is MarketClass.CRYPTO and self.base_currency:
             return self.base_currency
         return self.symbol
@@ -98,6 +109,8 @@ class Instrument:
     @property
     def country(self) -> str | None:
         """Where the security is listed. Currencies, coins, and world commodity prices belong to no country."""
+        if self.expiry is not None:
+            return "IN"
         if self.market not in (MarketClass.STOCKS, MarketClass.ETFS):
             return None
         return _COUNTRIES.get(self.calendar_id)
@@ -105,6 +118,8 @@ class Instrument:
     @property
     def mic(self) -> str | None:
         """The exchange's own code (ISO 10383), where the listing exchange is known."""
+        if self.exchange is not None and self.exchange in _DERIVATIVE_MICS:
+            return _DERIVATIVE_MICS[self.exchange]
         return self.exchange if self.exchange in _COUNTRIES and self.exchange != "XNYS" else None
 
     @property
@@ -157,6 +172,11 @@ class Instrument:
             "base_currency": self.base_currency,
             "quote_currency": self.quote_currency,
             "exchange": self.exchange,
+            "mic": self.mic,
+            "country": self.country,
+            "series": self.series,
+            "expiry": self.expiry.isoformat() if self.expiry else None,
+            "underlying": self.underlying,
             "calendar": self.calendar_id,
             "timezone": self.calendar.timezone,
             "contract_size": self.contract_size,
@@ -173,6 +193,7 @@ class Instrument:
             "isin": self.isin,
             "sector": self.sector,
             "data_providers": sorted(self.provider_symbols),
+            "provider_symbols": dict(self.provider_symbols),
             "short_selling_allowed": self.short_selling_allowed,
             "notes": list(self.notes),
         }
@@ -254,7 +275,7 @@ def _fx(base: str, quote: str, spread_pips: float, max_leverage: float = 30.0) -
     )
 
 
-def _nse(symbol: str, name: str, isin: str | None = None, sector: str | None = None) -> Instrument:
+def nse_share(symbol: str, name: str, isin: str | None = None, sector: str | None = None) -> Instrument:
     providers = {"upstox": f"NSE_EQ|{isin}"} if isin else {}
     return Instrument(
         symbol=f"{symbol}.NS",
@@ -281,7 +302,7 @@ def _nse(symbol: str, name: str, isin: str | None = None, sector: str | None = N
     )
 
 
-def _bse(symbol: str, name: str, isin: str | None = None, sector: str | None = None) -> Instrument:
+def bse_share(symbol: str, name: str, isin: str | None = None, sector: str | None = None) -> Instrument:
     providers = {"upstox": f"BSE_EQ|{isin}"} if isin else {}
     return Instrument(
         symbol=f"{symbol}.BO",
@@ -465,11 +486,11 @@ def _build() -> dict[str, Instrument]:
         ("DRREDDY", "Dr. Reddy's Laboratories", "INE089A01031", "Health Care"),
         ("DIVISLAB", "Divi's Laboratories", "INE361B01024", "Health Care"),
     ]
-    items += [_nse(symbol, name, isin, sector) for symbol, name, isin, sector in indian]
+    items += [nse_share(symbol, name, isin, sector) for symbol, name, isin, sector in indian]
     items += [
-        _bse("RELIANCE", "Reliance Industries (BSE)", "INE002A01018", "Energy"),
-        _bse("HDFCBANK", "HDFC Bank (BSE)", "INE040A01034", "Financials"),
-        _bse("TCS", "Tata Consultancy Services (BSE)", "INE467B01029", "Information Technology"),
+        bse_share("RELIANCE", "Reliance Industries (BSE)", "INE002A01018", "Energy"),
+        bse_share("HDFCBANK", "HDFC Bank (BSE)", "INE040A01034", "Financials"),
+        bse_share("TCS", "Tata Consultancy Services (BSE)", "INE467B01029", "Information Technology"),
     ]
 
     items += [
@@ -684,44 +705,144 @@ _REGISTRY: dict[str, Instrument] = {}
 _REGISTRY.update(_build())
 
 
+class Listed(Protocol):
+    """One line of an exchange's list (``services/markets/listings.py``)."""
+
+    @property
+    def symbol(self) -> str: ...
+    @property
+    def name(self) -> str: ...
+    @property
+    def key(self) -> str: ...
+    @property
+    def isin(self) -> str | None: ...
+    @property
+    def expiry(self) -> date | None: ...
+    @property
+    def underlying(self) -> str | None: ...
+    @property
+    def active(self) -> bool: ...
+
+    def instrument(self) -> Instrument: ...
+
+
+#: The exchanges' complete lists, once they were read. Empty until then.
+_listed: Mapping[str, Listed] = {}
+
+
+def use_listed(rows: Mapping[str, Listed]) -> None:
+    """Make the exchanges' lists known to every part of the application. An empty mapping forgets them."""
+    global _listed
+    _listed = rows
+
+
+def listed() -> Mapping[str, Listed]:
+    return _listed
+
+
 def find_instrument(symbol: str) -> Instrument | None:
-    """Registered instrument, or a standard specification for an unlisted NSE or BSE share."""
+    """An instrument by its symbol.
+
+    While no list of the exchange is loaded, any NSE or BSE code gives a standard share. With the list, a code that is
+    not on it is unknown, so a typing mistake does not become a share.
+    """
     key = normalize_symbol(symbol)
-    found = _REGISTRY.get(key)
+    found, line = _REGISTRY.get(key), _listed.get(key)
     if found is not None:
+        # A split changes a share's ISIN, and with it the key at the data source. The newer list knows it.
+        if line is not None and line.isin and line.isin != found.isin:
+            return replace(found, isin=line.isin, provider_symbols={**found.provider_symbols, "upstox": line.key})
         return found
-    if key.endswith(".NS") and _NSE_SYMBOL.match(key[:-3]):
-        return _nse(key[:-3], key[:-3])
-    if key.endswith(".BO") and _NSE_SYMBOL.match(key[:-3]):
-        return _bse(key[:-3], key[:-3])
+    if line is not None:
+        return line.instrument()
+    suffix = key[-3:]
+    if suffix in (".NS", ".BO") and _NSE_SYMBOL.match(key[:-3]) and not _has_list(suffix):
+        return standard_share(key)
     return None
+
+
+def _has_list(suffix: str) -> bool:
+    return f"RELIANCE{suffix}" in _listed
+
+
+def standard_share(key: str) -> Instrument:
+    """The usual terms of an NSE or BSE share about which nothing more is known."""
+    build = nse_share if key.endswith(".NS") else bse_share
+    return build(key[:-3], key[:-3])
 
 
 def get_instrument(symbol: str) -> Instrument:
     found = find_instrument(symbol)
     if found is None:
-        raise InvalidRequestError(
-            f"Unknown instrument '{symbol[:32]}'. Search the instrument list, or add '.NS' or '.BO' for an "
-            "Indian share."
-        )
+        raise InvalidRequestError(f"Unknown instrument '{symbol[:32]}'. {_hint(symbol)}")
     return found
 
 
+def _hint(symbol: str) -> str:
+    key = symbol.strip().upper()[:32]
+    known = [*_REGISTRY, *(s for s, row in _listed.items() if row.active)]
+    if f"{key}.NS" in _listed:
+        return f"Did you mean {key}.NS?"
+    close = difflib.get_close_matches(key, dict.fromkeys(known), 3, 0.85)
+    close = close or [f"{i.symbol} ({i.name})" for i in search_instruments(key.split(".")[0], limit=3)]
+    if close:
+        return f"Did you mean {', '.join(close)}?"
+    return "Search the instrument list, or add '.NS' or '.BO' for an Indian share."
+
+
 def all_instruments() -> list[Instrument]:
+    """The instruments that are built in, with their sectors. The exchanges' lists are searched, never listed whole."""
     return list(_REGISTRY.values())
+
+
+def front_contract(underlying: str, today: date) -> Instrument | None:
+    """The future of ``underlying`` that ends next."""
+    rows = [r for r in _listed.values() if r.underlying == underlying and r.active and r.expiry and r.expiry >= today]
+    return min(rows, key=lambda r: r.expiry or today).instrument() if rows else None
+
+
+def _rank(needle: str, symbol: str, name: str) -> int | None:
+    """How well something matches what was typed. 0 is best, ``None`` is not at all."""
+    code, title = symbol.lower(), name.lower()
+    if needle in (code, code.split(".")[0]):
+        return 0
+    if code.startswith(needle):
+        return 1
+    if title.startswith(needle):
+        return 2
+    if f" {needle}" in title:
+        return 3
+    return 4 if needle in code or needle in title else None
+
+
+def _matches(needle: str) -> Iterator[tuple[tuple[int, int, date, int, str], str]]:
+    for symbol, item in _REGISTRY.items():
+        rank = _rank(needle, symbol, item.name)
+        if rank is not None:
+            yield (rank, _LAST["BO"] if symbol.endswith(".BO") else 0, date.min, len(symbol), symbol), symbol
+    for symbol, row in _listed.items():
+        if row.active and symbol not in _REGISTRY:
+            rank = _rank(needle, symbol, row.name)
+            if rank is not None:
+                last = _LAST.get(symbol.rsplit(".", 1)[-1], 1)
+                yield (rank, last, row.expiry or date.min, len(symbol), symbol), symbol
+
+
+#: Among equals, shares on NSE come first, then indexes, the futures, and BSE.
+_LAST = {"NS": 1, "IX": 2, "FUT": 3, "MCX": 3, "BO": 4, "BFUT": 5}
 
 
 def search_instruments(
     query: str = "", *, category: MarketCategory | None = None, limit: int = 200
 ) -> list[Instrument]:
-    needle = query.strip().lower()
+    """The best matches first. Without a query, the built-in instruments."""
+    needle = " ".join(query.lower().split())
+    symbols = [s for _, s in sorted(_matches(needle))] if needle else list(_REGISTRY)
     out: list[Instrument] = []
-    for item in _REGISTRY.values():
-        if category is not None and item.category is not category:
-            continue
-        if needle and needle not in item.symbol.lower() and needle not in item.name.lower():
-            continue
-        out.append(item)
-        if len(out) >= limit:
-            break
+    for symbol in symbols:
+        item = find_instrument(symbol)
+        if item is not None and (category is None or item.category is category):
+            out.append(item)
+            if len(out) >= limit:
+                break
     return out

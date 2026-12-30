@@ -2,8 +2,14 @@ import { api } from "../api.js";
 import { chartPane } from "../chartpane.js";
 import { change, pulse, year } from "../quotes.js";
 import { ticket } from "../ticket.js";
-import { ago, amount, button, card, chip, facts, freshness, h, load, notice, num, pageHead, pct, price, put, sourceName, stat, stats, table, toast, when, words } from "../ui.js";
+import { ago, amount, button, card, chip, dataClass, day as dateOf, facts, freshness, h, load, notice, num, pageHead, pct, price, put, sourceName, stat, stats, table, toast, when, words } from "../ui.js";
 import { supportChip } from "./markets.js";
+
+/** A reference rate or a middle price is not something anybody traded at, so it is named. */
+const PRICE_KINDS = {
+  last: "The last trade", close: "The closing price", settlement: "The settlement price", mid: "The middle between bid and ask", bid: "The bid", ask: "The ask",
+  reference: "A reference rate, fixed once a day. Nobody trades at it", indicative: "Indicative: what some dealers show, not trades of one exchange",
+};
 
 export async function page(root, [symbol], ctx) {
   const live = h("div");
@@ -11,6 +17,7 @@ export async function page(root, [symbol], ctx) {
   const readings = h("div");
   const side = h("div", { class: "stack" });
   const depth = h("div");
+  const origin = h("div");
   const info = await api.get(`/markets/instruments/${encodeURIComponent(symbol)}`);
   ctx.lastSymbol = info.symbol;
 
@@ -31,6 +38,7 @@ export async function page(root, [symbol], ctx) {
   const pane = chartPane(ctx, {
     symbol: info.symbol, settings, height: 500, changed: (s) => localStorage.setItem(store, JSON.stringify(s)),
     onReading: (t) => put(readings, t.error ? notice("warn", "No technical reading", t.error.code === "NO_MARKET_DATA" ? "A reading needs price history, and there is none." : t.error.message) : reading(t)),
+    onSource: (data) => put(origin, whereFrom(data)),
     onQuote: (event) => {
       if (event.type === "quote" && Number.isFinite(event.last)) put(live, showPrice(event));
       if (event.type === "error") toast(event.detail, "bad");
@@ -47,7 +55,21 @@ export async function page(root, [symbol], ctx) {
         card(null, { wide: "hud" }, live, day, pane.node),
         card("Technical reading", { kind: "calculated", note: "Calculated from completed bars. It describes the past and is not advice to buy or sell." }, readings),
         card("Order book", { kind: "fact", note: "Shown only when the exchange itself provides it. It is never estimated from prices." }, depth)),
-      h("div", { class: "w4" }, side)));
+      h("div", { class: "w4" }, side),
+      card("Where these numbers come from", { kind: "fact", wide: "w6" }, origin),
+      card("Rules in your country", { wide: "w6" }, h("p", null, info.eligibility.summary), h("ul", { class: "plain small" }, info.eligibility.conditions.map((c) => h("li", null, c))),
+        h("p", { class: "note" }, info.eligibility.disclaimer), h("ul", { class: "plain small" }, info.eligibility.sources.map((s) => h("li", null, h("a", { href: s.url, rel: "noopener noreferrer", target: "_blank" }, s.title)))))));
+
+  const futures = h("div");
+  api.get(`/markets/instruments/${encodeURIComponent(info.symbol)}/contracts`).then((found) => {
+    const others = found.filter((c) => c.symbol !== info.symbol).slice(0, 8);
+    if (others.length) {
+      put(futures, card("Futures", { note: "Each contract is an instrument of its own with an own price and a last day." }, table([
+        { title: "Contract", cell: (c) => h("a", { href: `#/markets/${encodeURIComponent(c.symbol)}` }, c.symbol) },
+        { title: "Ends", right: true, cell: (c) => dateOf(c.expiry) },
+        { title: "Size", right: true, cell: (c) => amount(c.contract_size) }], others, { caption: "Futures" })));
+    }
+  }).catch(() => {});
 
   put(side,
     card("New order", { kind: "account" }, form || notice("", "Prices only", "Paper trading is not available for this instrument.")),
@@ -60,10 +82,28 @@ export async function page(root, [symbol], ctx) {
     card("Contract", {}, facts([
       ["Smallest price step", num(info.tick_size, info.precision)], ["Quantity step", `${amount(info.lot_step)} ${info.lot_step === 1 ? info.quantity_unit.replace(/^([a-z ]+)s$/, "$1") : info.quantity_unit}`],
       ["Units per lot", num(info.contract_size, 0)], ["Highest leverage", `${num(info.max_leverage, 0)}×`],
-      ["Can be sold short", info.short_selling_allowed ? "Yes" : "No"], ["Sector", info.sector], ["ISIN", info.isin]]),
+      info.expiry ? ["Ends on", dateOf(info.expiry)] : null,
+      info.underlying ? ["Follows", info.underlying.includes(".") || !info.expiry || info.quote_currency !== "INR" || info.exchange !== "MCX" ? h("a", { href: `#/markets/${encodeURIComponent(info.underlying)}` }, info.underlying) : words(info.underlying.toLowerCase())] : null,
+      ["Can be sold short", info.short_selling_allowed ? "Yes" : "No"], info.sector ? ["Sector", info.sector] : null, info.isin ? ["ISIN", info.isin] : null,
+      info.series ? ["Series", info.series] : null, info.mic ? ["Exchange code (MIC)", info.mic] : null,
+      ...Object.entries(info.provider_symbols).map(([source, code]) => [`At ${sourceName(source)}`, h("span", { class: "small" }, code)])]),
       info.notes.length ? h("ul", { class: "plain small muted" }, info.notes.map((n) => h("li", null, n))) : null),
-    card("Rules in your country", {}, h("p", null, info.eligibility.summary), h("ul", { class: "plain small" }, info.eligibility.conditions.map((c) => h("li", null, c))),
-      h("p", { class: "note" }, info.eligibility.disclaimer), h("ul", { class: "plain small" }, info.eligibility.sources.map((s) => h("li", null, h("a", { href: s.url, rel: "noopener noreferrer", target: "_blank" }, s.title))))));
+    futures);
+
+  function whereFrom(data) {
+    const { quality } = data;
+    return h("div", { class: "stack" },
+      facts([
+        ["Source", h("span", { class: "row" }, sourceName(data.source), dataClass(data.data_class))],
+        data.source_symbol ? ["Its name there", h("code", { class: "small" }, data.source_symbol)] : null,
+        ["The price is", PRICE_KINDS[data.price_kind] || words(data.price_kind)],
+        ["In", `${data.currency || info.quote_currency}, days by the clock of ${words((data.timezone || info.calendar.timezone).split("/").pop())}`],
+        ["Read", ago(data.retrieved_at)],
+        ["stocks", "etfs"].includes(info.market) ? ["Older prices", data.adjusted ? "Adjusted for splits and bonus issues, not for dividends" : "The source does not say if they are adjusted for splits"] : null,
+        ["Quality", h("span", { class: "row" }, chip({ good: "Good", usable: "Usable", poor: "Poor" }[quality.grade], { good: "good", usable: "warn", poor: "bad" }[quality.grade]), h("span", { class: "small" }, `${quality.score} of 100`))]]),
+      quality.issues.length ? h("ul", { class: "plain small" }, quality.issues.map((x) => h("li", null, x))) : null,
+      h("details", { class: "small" }, h("summary", null, "What was done to them"), h("ol", null, data.steps.map((x) => h("li", null, x)))));
+  }
 
   function reading(t) {
     const r = t.readings;

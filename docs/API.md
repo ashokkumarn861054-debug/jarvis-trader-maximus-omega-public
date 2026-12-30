@@ -64,6 +64,9 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | GET | `/markets/categories` | read | The 13 market categories: what each needs, and what this application supports today. |
 | GET | `/markets/instruments` | read | Search the instrument list, with what the platform can do for each in your region. |
 | GET | `/markets/instruments/{symbol}` | read | How an instrument trades, whether its market is open, the rules for your country, and stored history. |
+| GET | `/markets/instruments/{symbol}/contracts` | read | The futures of an instrument that have not ended, the next to end first. |
+| GET | `/markets/listings` | read | How many shares, funds, indexes, and futures are known, and from which day the exchanges' lists are. |
+| POST | `/markets/listings/refresh` | analyze | Read today's lists of NSE, BSE, and MCX now. They are also read by themselves every morning. |
 | GET | `/markets/quote/{symbol}` | read | The best available price with its source and age, or an error that says why there is none. |
 | GET | `/markets/quotes` | read | Several prices at once. An instrument without a price has an ``error`` instead. |
 | GET | `/markets/pulse` | read | The day's change, a small price path, and the place in the year for up to 60 instruments. |
@@ -78,6 +81,9 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | GET | `/data/datasets` | read | Price files you have imported. |
 | POST | `/data/import` | analyze | Import a CSV of bars for one symbol, or an NSE or BSE daily file. Use only files you have the right to use. |
 | DELETE | `/data/datasets/{dataset_id}` | analyze | Remove one of your imported price files. |
+| GET | `/data/set-aside` | read | Bars and prices that were not used because they are probably wrong, with their numbers and the reason. |
+| POST | `/data/set-aside/{record_id}/release` | admin | Say that a price was real, so that it is used from now on. |
+| POST | `/data/set-aside/{record_id}/hold` | admin | Set a released price aside again. |
 | WS | `/ws/stream/{symbol}` | read | Live price updates for one instrument. Needs the same sign-in as every other route. |
 
 ## Paper trading

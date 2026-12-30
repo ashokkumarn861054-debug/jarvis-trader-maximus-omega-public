@@ -1,7 +1,7 @@
 import { api, query } from "../api.js";
 import { heatmap } from "../charts.js";
 import { change, moves, pulse, quoteTable } from "../quotes.js";
-import { button, card, chip, h, input, load, pageHead, put, select, sourceName, table, tabs, toast, words } from "../ui.js";
+import { button, card, chip, h, input, load, num, pageHead, put, select, sourceName, table, tabs, toast, when, words } from "../ui.js";
 
 const SUPPORT = {
   live_verified: ["good", "Live"], paper_trading: ["good", "Paper trading"], data_only: ["fact", "Prices only"],
@@ -11,10 +11,12 @@ export const supportChip = (state) => { const [kind, text] = SUPPORT[state] || [
 /** Markets that have their own tab, when the server knows instruments in them. */
 const GROUPS = [["indian_equities", "Indian shares"], ["indices", "Indices"], ["cryptocurrencies", "Crypto"], ["foreign_exchange", "Currencies"], ["global_equities", "US shares"], ["commodities", "Commodities"], ["energy", "Energy"]];
 const AT_ONCE = 24;
+const KINDS = { share: "shares", sme_share: "shares of small companies", fund: "funds", trust: "trusts", index: "indexes", future: "futures" };
 
 export async function page(root, _params, ctx) {
   const watch = h("div");
   const list = h("div");
+  const book = h("div");
   const overview = h("div");
   const map = h("div");
   const leaders = h("div");
@@ -31,7 +33,7 @@ export async function page(root, _params, ctx) {
       card("Market map", { wide: "w8 hud", kind: "fact", actions: tabs(groups, group, (id) => { group = id; showMap(); }), note: "A larger tile moved more. Each change is measured from the last daily close." }, map),
       card("Leaders", { wide: "w4", kind: "fact" }, leaders),
       card("Watchlist", { kind: "fact", actions: button("Refresh", () => quotes(), "small") }, watch),
-      card("Instruments", { wide: "w7" }, h("div", { class: "row" }, h("div", { style: { flex: "2 1 200px" } }, search), h("div", { style: { flex: "1 1 160px" } }, category)), list),
+      card("Instruments", { wide: "w7" }, h("div", { class: "row" }, h("div", { style: { flex: "2 1 200px" } }, search), h("div", { style: { flex: "1 1 160px" } }, category)), list, book),
       card("What each market supports", { wide: "w5" }, overview)));
 
   let shown = 0;
@@ -61,6 +63,12 @@ export async function page(root, _params, ctx) {
     extra: [{ title: "", minor: true, cell: (q) => button("Remove", () => saveList(ctx.prefs.watchlist.filter((s) => s !== q.instrument)), "small quiet") }],
   }), { keep: true });
 
+  /** How complete the list is. With an Upstox account it holds everything on NSE, BSE, and MCX. */
+  const showBook = (state) => put(book, h("div", { class: "row spread small muted" }, state.total
+    ? h("span", null, `${num(state.total, 0)} more from the lists of NSE, BSE, and MCX: ${Object.entries(state.counts).map(([kind, n]) => `${num(n, 0)} ${KINDS[kind] || words(kind)}`).join(", ")}. Read ${when(state.read_at)}.`)
+    : h("span", null, state.allowed ? "The complete lists of NSE, BSE, and MCX have not been read yet." : "The most used instruments are built in. With an Upstox account for private use, every share, fund, index, and future of NSE, BSE, and MCX is added. The start file asks for it."),
+    state.allowed && ctx.can("analyze") ? button("Read the lists now", async () => { const done = await api.post("/markets/listings/refresh"); showBook(done); toast(Object.values(done.problems)[0] || "The lists are up to date.", Object.keys(done.problems).length ? "bad" : ""); await find(); }, "small") : null));
+
   let turn = 0;
   const find = () => {
     const mine = (turn += 1);
@@ -81,7 +89,7 @@ export async function page(root, _params, ctx) {
   put(overview, categories.map((c) => h("details", { class: "small" }, h("summary", null, `${c.title} (${c.instrument_count})`),
     h("div", { class: "row" }, Object.keys(c.support_states).map(supportChip)),
     h("dl", { class: "facts" }, [["Prices from", c.data_providers.map(sourceName).join(", ") || "None"], ["History", c.history], ["Delay", c.latency], ["Terms", c.licensing], ["Cost", c.api_cost], ["Broker", c.broker_availability], ["Rules", c.regional_restrictions]].flatMap(([k, v]) => [h("dt", null, k), h("dd", null, v)])))));
-  await Promise.all([quotes(), find(), showMap()]);
+  await Promise.all([quotes(), find(), showMap(), api.get("/markets/listings").then(showBook)]);
   const timer = setInterval(() => { if (!document.hidden) { quotes(); showMap(); } }, 45000);
   return () => clearInterval(timer);
 }

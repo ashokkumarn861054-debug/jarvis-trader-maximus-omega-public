@@ -117,7 +117,8 @@ class OandaAdapter(BrokerAdapter):
         )  # fmt: skip
 
     def symbol_for(self, instrument: Instrument) -> str:
-        if instrument.market is not MarketClass.FOREX or not instrument.base_currency:
+        # A currency future is a contract of an exchange with a last day. It must never become the pair itself.
+        if instrument.market is not MarketClass.FOREX or not instrument.base_currency or instrument.expiry is not None:
             raise BrokerCannotError(f"OANDA's practice system is used for currency pairs, not for {instrument.symbol}.")
         return f"{instrument.base_currency}_{instrument.quote_currency}"
 

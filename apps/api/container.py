@@ -35,6 +35,7 @@ from services.jobs.worker import BackgroundWorker, Job
 from services.market_data.files import PriceFiles
 from services.market_data.service import MarketDataService
 from services.market_data.streaming import PriceStream
+from services.markets.listings import ListingBook
 from services.monitoring.monitor import MonitoringService
 from services.monitoring.notifications import NotificationCenter
 from services.news.service import NewsService
@@ -70,6 +71,7 @@ class AppContainer:
         self.started_at = clock()
         self.db = DatabaseManager(settings.database_url, audit_secret=settings.secret_key)
         self.rate_limiter = SlidingWindowRateLimiter(settings.rate_limit_per_minute)
+        self.listings = ListingBook(self.db, allowed=settings.upstox_private_use, clock=clock)
         if market_data is None:
             self.market_data = MarketDataService.from_settings(settings, self.db)
         else:
@@ -120,6 +122,7 @@ class AppContainer:
                     Job("broker_accounts", BROKER_SYNC_SECONDS, 120.0, self.sync_brokers),
                     Job("forecast_scores", 3_600.0, 900.0, self._score_forecasts),
                     Job("paper_trials", 3_600.0, 1_800.0, self.trials.follow_all),
+                    Job("instrument_list", 3_600.0, 600.0, self.listings.refresh_if_due),
                 ),
             ),
         )
@@ -177,6 +180,7 @@ class AppContainer:
     def start(self) -> None:
         self.settings.storage_dir.mkdir(parents=True, exist_ok=True)
         self.prepare_database()
+        self.listings.load()
         self.check_audit()
         if self.settings.worker_enabled:
             self.worker.start()
@@ -188,6 +192,7 @@ class AppContainer:
         self.brokers.accounts.close()
         self.ai.close()
         self.market_data.close()
+        self.listings.close()
         self.db.dispose()
 
     # Audit chain ----------------------------------------------------------------------------------------

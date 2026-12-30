@@ -96,6 +96,47 @@ def save_series(db: Session, series: CandleSeries) -> int:
     )
 
 
+#: A source corrects a price by less than this. A split changes it by far more.
+_RESTATED = 0.02
+
+
+def restated_by(db: Session, series: CandleSeries) -> float | None:
+    """By how much the source changed prices that it had sent before, which it does after a split or a bonus issue.
+
+    The oldest bars that both have are compared, because such a change reaches back to the first bar.
+    """
+    closes = {int(c.timestamp.timestamp()): c.close for c in series.candles}
+    if not closes:
+        return None
+    query = (
+        select(CandleRecord.ts, CandleRecord.close)
+        .where(*_same(series), CandleRecord.ts >= min(closes))
+        .order_by(CandleRecord.ts)
+        .limit(5)
+    )
+    ratios = sorted(closes[ts] / close for ts, close in db.execute(query) if ts in closes and close > 0)
+    if not ratios or ratios[-1] / ratios[0] - 1.0 > _RESTATED:
+        return None
+    middle = ratios[len(ratios) // 2]
+    return middle if abs(middle - 1.0) > _RESTATED else None
+
+
+def drop_older(db: Session, series: CandleSeries) -> int:
+    """Remove the stored bars before this series, because they are in the old scale."""
+    if series.start is None:
+        return 0
+    result = db.execute(delete(CandleRecord).where(*_same(series), CandleRecord.ts < int(series.start.timestamp())))
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
+def _same(series: CandleSeries) -> tuple[Any, ...]:
+    return (
+        CandleRecord.symbol == series.symbol,
+        CandleRecord.timeframe == series.timeframe.value,
+        CandleRecord.source == series.source,
+    )
+
+
 def coverage(db: Session, symbol: str | None = None, timeframe: str | None = None) -> list[Coverage]:
     query = (
         select(

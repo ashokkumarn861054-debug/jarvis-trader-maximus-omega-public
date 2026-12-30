@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from apps.api.deps import Requires, get_container, identify_socket
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import ApexError, SecurityError
-from services.accounts.permissions import ANALYZE, READ, Principal
+from services.accounts.permissions import ADMIN, ANALYZE, READ, Principal
 from services.intelligence.technical import chart_lines, technical_snapshot
 from services.market_data.pulse import market_pulse
 from services.markets.categories import category_overview
@@ -25,6 +25,7 @@ router = APIRouter(prefix="/api/v1", tags=["Markets"])
 
 Reader = Annotated[Principal, Depends(Requires(READ))]
 Analyst = Annotated[Principal, Depends(Requires(ANALYZE))]
+Admin = Annotated[Principal, Depends(Requires(ADMIN))]
 Bars = Annotated[int, Query(ge=1, le=5_000)]
 
 
@@ -49,7 +50,9 @@ def instruments(
     limit: Annotated[int, Query(ge=1, le=1_000)] = 500,
 ) -> list[dict[str, Any]]:
     """Search the instrument list, with what the platform can do for each in your region."""
-    region = get_container(request).settings.jurisdiction
+    container = get_container(request)
+    container.listings.fresh()
+    region = container.settings.jurisdiction
     return [
         {**item.as_dict(), "platform_support": effective_support(item, region).value}
         for item in search_instruments(search, category=category, limit=limit)
@@ -68,6 +71,25 @@ def instrument_details(symbol: str, request: Request, caller: Reader) -> dict[st
         "stored_history": container.market_data.stored_coverage(item.symbol),
         "features": container.market_data.features_for(item.symbol),
     }
+
+
+@router.get("/markets/instruments/{symbol}/contracts")
+def contracts(symbol: str, request: Request, caller: Reader) -> list[dict[str, Any]]:
+    """The futures of an instrument that have not ended, the next to end first."""
+    container = get_container(request)
+    return [i.as_dict() for i in container.listings.contracts(container.market_data.resolve(symbol))]
+
+
+@router.get("/markets/listings")
+def listings(request: Request, caller: Reader) -> dict[str, Any]:
+    """How many shares, funds, indexes, and futures are known, and from which day the exchanges' lists are."""
+    return get_container(request).listings.status()
+
+
+@router.post("/markets/listings/refresh")
+def refresh_listings(request: Request, caller: Analyst) -> dict[str, Any]:
+    """Read today's lists of NSE, BSE, and MCX now. They are also read by themselves every morning."""
+    return get_container(request).listings.refresh(caller.user_id)
 
 
 @router.get("/markets/quote/{symbol}")
@@ -243,6 +265,36 @@ def forget_dataset(dataset_id: str, request: Request, caller: Analyst) -> dict[s
     """Remove one of your imported price files."""
     get_container(request).price_files.forget(caller.user_id, dataset_id)
     return {"status": "removed", "dataset_id": dataset_id}
+
+
+@router.get("/data/set-aside")
+def prices_set_aside(
+    request: Request,
+    caller: Reader,
+    symbol: Annotated[str | None, Query(max_length=40)] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> list[dict[str, Any]]:
+    """Bars and prices that were not used because they are probably wrong, with their numbers and the reason."""
+    return get_container(request).market_data.quarantine.all(instrument=symbol, limit=limit)
+
+
+@router.post("/data/set-aside/{record_id}/release")
+def release_price(record_id: str, request: Request, caller: Admin) -> dict[str, Any]:
+    """Say that a price was real, so that it is used from now on."""
+    return _decide(request, record_id, caller, release=True)
+
+
+@router.post("/data/set-aside/{record_id}/hold")
+def hold_price(record_id: str, request: Request, caller: Admin) -> dict[str, Any]:
+    """Set a released price aside again."""
+    return _decide(request, record_id, caller, release=False)
+
+
+def _decide(request: Request, record_id: str, caller: Principal, *, release: bool) -> dict[str, Any]:
+    market_data = get_container(request).market_data
+    view = market_data.quarantine.decide(record_id, release=release, actor=caller.user_id)
+    market_data.clear_cache()
+    return view
 
 
 # Live prices --------------------------------------------------------------------------------------------------

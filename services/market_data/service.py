@@ -23,7 +23,7 @@ from sqlalchemy import select
 from core.configuration.settings import DEFAULT_MARKET_DATA_PROVIDERS, Settings
 from core.contracts.market import CandleSeries, OrderBookSnapshot, Timeframe, TradePrint
 from core.contracts.schemas import MarketClass, MarketQuote
-from core.contracts.vocabulary import DataClass
+from core.contracts.vocabulary import DataClass, PriceKind
 from core.exceptions import (
     ConfigurationError,
     InsufficientDataError,
@@ -52,9 +52,16 @@ from services.market_data.providers.keyed import (
 from services.market_data.providers.simulated import SimulatedProvider
 from services.market_data.providers.upstox import UpstoxProvider
 from services.market_data.quality import assess_quality, bar_close_time, clean_bars, expected_last_bar
+from services.market_data.quarantine import Quarantine
 from services.markets.calendars import active_fx_sessions
 from services.markets.fx import CurrencyConverter, FxRate
-from services.markets.instruments import Instrument, find_instrument, get_instrument
+from services.markets.instruments import (
+    Instrument,
+    find_instrument,
+    get_instrument,
+    normalize_symbol,
+    standard_share,
+)
 
 log = get_logger(__name__)
 T = TypeVar("T")
@@ -178,6 +185,7 @@ class MarketDataService:
         self._clock = clock or (lambda: datetime.now(UTC))
         self._cache = _TimedCache(512, monotonic)
         self._locks = _KeyedLocks()
+        self.quarantine = Quarantine(db, self._clock)
 
     @classmethod
     def from_settings(
@@ -191,7 +199,7 @@ class MarketDataService:
 
     def resolve(self, symbol: str) -> Instrument:
         """Instrument details, completed with an ISIN learned from imported exchange files."""
-        instrument = get_instrument(symbol)
+        instrument = find_instrument(symbol) or self._from_file(symbol) or get_instrument(symbol)
         if instrument.isin is None and instrument.exchange in ("XNSE", "XBOM") and self._db is not None:
             with self._db.read_session() as db:
                 row = db.execute(
@@ -208,6 +216,14 @@ class MarketDataService:
                     provider_symbols={**instrument.provider_symbols, "upstox": f"{segment}|{row[0]}"},
                 )
         return instrument
+
+    def _from_file(self, symbol: str) -> Instrument | None:
+        """A share that is on no list any more, but in a file that somebody imported."""
+        key = normalize_symbol(symbol)
+        if self._db is None or not key.endswith((".NS", ".BO")):
+            return None
+        with self._db.read_session() as db:
+            return standard_share(key) if db.get(InstrumentMasterRecord, key) is not None else None
 
     # Calls to sources -----------------------------------------------------------------------------------
 
@@ -363,12 +379,15 @@ class MarketDataService:
             return None
         with self._db.read_session() as db:
             series = storage.load_series(db, instrument.symbol, tf, count, end=end)
+        if series is not None:
+            series = self.quarantine.screen(self._with_origin(series, instrument), instrument, newest=False)
         if series is None and tf in (Timeframe.W1, Timeframe.MN1):
             weekly, monthly = (7, 31) if instrument.calendar.kind == "continuous" else (5, 23)
             days = min(MAX_BARS, (count + 1) * (weekly if tf is Timeframe.W1 else monthly))
             with self._db.read_session() as db:
                 daily = storage.load_series(db, instrument.symbol, Timeframe.D1, days, end=end)
             if daily is not None:
+                daily = self.quarantine.screen(self._with_origin(daily, instrument), instrument, newest=False)
                 series = resample(daily, tf, instrument, self._clock())
         return self._scored(series.tail(count), instrument, count, {}) if series is not None and len(series) else None
 
@@ -384,7 +403,23 @@ class MarketDataService:
             dropped=dropped,
             expects_volume=instrument.market not in (MarketClass.FOREX, MarketClass.INDICES),
         )
-        return replace(series, quality=report.as_dict())
+        aside = series.quality.get("set_aside", 0)
+        return replace(series, quality=report.with_set_aside(aside).as_dict() if aside else report.as_dict())
+
+    def _with_origin(self, series: CandleSeries, instrument: Instrument) -> CandleSeries:
+        """What the numbers are, beside where they came from. Stored bars get it from their source again."""
+        provider = next((s.provider for s in self._states if s.provider.id == series.source), None)
+        return replace(
+            series,
+            price_kind=provider.price_kind_of(instrument) if provider is not None else PriceKind.LAST,
+            adjusted=provider is not None
+            and provider.capabilities.adjusts_splits
+            and instrument.market in (MarketClass.STOCKS, MarketClass.ETFS),
+            currency=instrument.quote_currency,
+            timezone=instrument.calendar.timezone,
+            source_symbol=instrument.provider_symbols.get(series.source),
+            steps=(*series.steps, "Read from the local database") if series.notes else series.steps,
+        )
 
     def _from_provider(
         self,
@@ -409,7 +444,12 @@ class MarketDataService:
         raw = self._call(state, partial(provider.fetch_candles, instrument, source_tf, wanted, end), attempts)
         if raw is None:
             return None
-        series = self._series_from_raw(raw, instrument, source_tf, provider)
+        series = self._series_from_raw(raw, instrument, source_tf, provider, newest=end is None)
+        bad = sum(n for why, n in series.quality.get("dropped_rows", {}).items() if why != "duplicate_timestamp")
+        broken = self.quarantine.broken(len(raw), bad)
+        if broken is not None:
+            attempts.append({"source": provider.id, "outcome": f"{provider.title}: {broken}"})
+            return None
         if not len(series):
             attempts.append({"source": provider.id, "outcome": f"{provider.title} returned no completed bars."})
             return None
@@ -422,8 +462,21 @@ class MarketDataService:
 
     def _keep(self, series: CandleSeries, provider: MarketDataProvider) -> None:
         if self._db is not None and provider.capabilities.may_store and series.is_real:
-            with self._db.session() as db:
-                storage.save_series(db, series)
+            self._store(self._db, series)
+
+    @staticmethod
+    def _store(database: DatabaseManager, series: CandleSeries) -> None:
+        """Keep the bars. Older ones are removed first when the source has since changed the scale of its prices."""
+        with database.session() as db:
+            factor = storage.restated_by(db, series)
+            if factor is not None:
+                details = {
+                    "instrument": series.symbol, "timeframe": series.timeframe.value, "source": series.source,
+                    "factor": round(factor, 6), "removed_bars": storage.drop_older(db, series),
+                }  # fmt: skip
+                database.append_audit_event(db, "PRICE_HISTORY_RESTATED", "system", details)
+                log.info("price_history_restated", extra=details)
+            storage.save_series(db, series)
 
     def _with_older_bars(
         self,
@@ -458,20 +511,28 @@ class MarketDataService:
                     self._keep(older, provider)
             if older is None or not len(older):
                 break
-            series = replace(series, candles=older.candles + series.candles, taker_buy_volume=None)
+            joined = f"{len(older):,} older bars from the same source put in front"
+            aside = series.quality.get("set_aside", 0) + older.quality.get("set_aside", 0)
+            series = replace(
+                series, candles=older.candles + series.candles, taker_buy_volume=None, steps=(*series.steps, joined),
+                quality={**series.quality, "set_aside": aside},
+            )  # fmt: skip
             if not pages:
                 break
         return series
 
     def _series_from_raw(
-        self, raw: RawBars, instrument: Instrument, tf: Timeframe, provider: MarketDataProvider
+        self, raw: RawBars, instrument: Instrument, tf: Timeframe, provider: MarketDataProvider, *, newest: bool = False
     ) -> CandleSeries:
         now = self._clock()
         cleaned = clean_bars(raw, tf, instrument.calendar, now)
         data_class = provider.capabilities.data_class
         if data_class is DataClass.LIVE and not tf.is_intraday:
             data_class = DataClass.END_OF_DAY
-        return CandleSeries(
+        if cleaned.refused and data_class.is_real:
+            self.quarantine.write(instrument.symbol, tf.value, provider.id, cleaned.refused)
+        lost = sum(cleaned.dropped.values())
+        series = CandleSeries(
             symbol=instrument.symbol,
             timeframe=tf,
             candles=cleaned.candles,
@@ -482,7 +543,12 @@ class MarketDataService:
             quality={"dropped_rows": cleaned.dropped},
             forming=cleaned.forming,
             taker_buy_volume=cleaned.taker_buy,
+            steps=(
+                f"{len(raw):,} {tf.value} bars received from {provider.title}",
+                *((f"{lost} impossible or repeated rows left out",) if lost else ()),
+            ),
         )
+        return self.quarantine.screen(self._with_origin(series, instrument), instrument, newest=newest)
 
     def import_bars(
         self, symbol: str, timeframe: Timeframe, raw: RawBars, source: str
@@ -533,8 +599,7 @@ class MarketDataService:
                 series = self._series_from_raw(raw, instrument, tf, provider)
                 if not len(series) or series.start is None:
                     break
-                with self._db.session() as db:
-                    storage.save_series(db, series)
+                self._store(self._db, series)
                 collected += len(series)
                 if oldest is not None and series.start >= oldest:
                     break
@@ -576,12 +641,20 @@ class MarketDataService:
 
     def _load_quote(self, instrument: Instrument, allow_simulated: bool, simulated_only: bool) -> MarketQuote:
         attempts: list[dict[str, str]] = []
+        doubtful: MarketQuote | None = None
         if not simulated_only:
             for state in self._candidates(instrument, Feature.QUOTE, simulated=False):
                 provider = state.provider
                 quote = self._call(state, partial(provider.fetch_quote, instrument), attempts)
-                if quote is not None:
+                if quote is None:
+                    continue
+                quote = self.screen_quote(quote, instrument)
+                if quote.doubt is None:
                     return quote
+                # Another source may confirm the price or have the right one.
+                doubtful = doubtful or quote
+            if doubtful is not None:
+                return doubtful
             fallback = self._quote_from_daily(instrument)
             if fallback is not None:
                 return fallback
@@ -593,6 +666,23 @@ class MarketDataService:
                     return quote
         raise self._no_data(instrument, "price", attempts)
 
+    def screen_quote(self, quote: MarketQuote, instrument: Instrument) -> MarketQuote:
+        """A new price with what it is a price of, and with the reason when it is not believed yet."""
+        provider = next((s.provider for s in self._states if s.provider.id == quote.provider), None)
+        return quote.model_copy(
+            update={
+                "price_kind": provider.price_kind_of(instrument) if provider is not None else quote.price_kind,
+                "source_symbol": instrument.provider_symbols.get(quote.provider),
+                "doubt": self.quarantine.judge(instrument, quote, partial(self._last_close, instrument)),
+            }
+        )
+
+    def _last_close(self, instrument: Instrument) -> float | None:
+        """The newest stored daily close, as a yardstick for a new price. It is read, never fetched."""
+        stored = self._stored(instrument, Timeframe.D1, 1, None)
+        fresh = stored is not None and stored.end is not None and self._clock() - stored.end <= timedelta(days=12)
+        return stored.candles[-1].close if stored is not None and fresh else None
+
     def _quote_from_daily(self, instrument: Instrument) -> MarketQuote | None:
         """Last daily close as an end-of-day quote, when no source has a current price."""
         try:
@@ -603,7 +693,9 @@ class MarketDataService:
         at = bar_close_time(last.timestamp, Timeframe.D1, instrument.calendar)
         data_class = series.data_class if series.data_class is not DataClass.LIVE else DataClass.END_OF_DAY
         try:
-            return quote_from_last(instrument, last.close, at, series.source, data_class)
+            made = quote_from_last(instrument, last.close, at, series.source, data_class)
+            kind = PriceKind.CLOSE if series.price_kind is PriceKind.LAST else series.price_kind
+            return made.model_copy(update={"price_kind": kind, "source_symbol": series.source_symbol})
         except ProviderError:
             return None
 
@@ -615,7 +707,9 @@ class MarketDataService:
         age = (now - quote.timestamp).total_seconds()
         is_open = calendar.is_open(now)
         reason: str | None = None
-        if age < -60:
+        if quote.doubt is not None:
+            reason = quote.doubt
+        elif age < -60:
             reason = "its timestamp is in the future, so a clock is wrong"
         elif quote.data_class in (DataClass.LIVE, DataClass.DELAYED, DataClass.SIMULATED):
             allowed = self.stale_after_seconds * (4 if quote.data_class is DataClass.DELAYED else 1)
@@ -867,6 +961,7 @@ def resample(series: CandleSeries, target: Timeframe, instrument: Instrument, no
         forming=cleaned.forming,
         taker_buy_volume=cleaned.taker_buy[drop_first:] if cleaned.taker_buy is not None else None,
         notes=(*series.notes, f"Built from {series.timeframe.value} bars."),
+        steps=(*series.steps, f"{series.timeframe.value} bars combined into {target.value} bars"),
     )
 
 

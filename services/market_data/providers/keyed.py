@@ -10,7 +10,7 @@ import httpx
 
 from core.contracts.market import Timeframe
 from core.contracts.schemas import MarketClass, MarketQuote
-from core.contracts.vocabulary import DataClass
+from core.contracts.vocabulary import DataClass, PriceKind
 from services.market_data.providers.base import (
     Capabilities,
     Feature,
@@ -170,6 +170,11 @@ class TwelveDataProvider(MarketDataProvider):
             instrument, to_float(body.get("close")), from_epoch(float(stamp)), self.id, DataClass.LIVE
         )
 
+    def price_kind_of(self, instrument: Instrument) -> PriceKind:
+        """Currencies and metals have no single exchange, so their price is only what some dealers show."""
+        loose = instrument.market in (MarketClass.FOREX, MarketClass.COMMODITIES)
+        return PriceKind.INDICATIVE if loose else PriceKind.LAST
+
 
 class AlphaVantageProvider(MarketDataProvider):
     id = "alpha_vantage"
@@ -299,6 +304,7 @@ class FrankfurterProvider(MarketDataProvider):
         max_bars_per_call=2000,
         data_class=DataClass.END_OF_DAY,
         has_volume=False,
+        price_kind=PriceKind.REFERENCE,
         licence="Free, no key. Source: European Central Bank, for information only. Pairs without the euro are "
         "calculated from two of its rates.",
         documentation="https://frankfurter.dev/",

@@ -406,7 +406,7 @@ def _disclose(
         "limitations": [
             *template.limitations,
             "Dividends are not included.",
-            "Prices adjusted for splits are used where the source adjusts them." if series.adjusted
+            "The source adjusts older prices for splits and bonus issues, but not for dividends." if series.adjusted
             else "The source does not say that prices are adjusted for splits. A split would look like a price move.",
             "Bars do not show the order of prices inside them.",
             *([f"{result.ambiguous_bars} bars held both the stop and the target."] if result.ambiguous_bars else []),

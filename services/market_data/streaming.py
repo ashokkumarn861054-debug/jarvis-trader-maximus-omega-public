@@ -12,7 +12,7 @@ import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from websockets.asyncio.client import connect as websocket_connect
@@ -43,6 +43,8 @@ def quote_event(quote: MarketQuote) -> dict[str, Any]:
         "data_class": quote.data_class.value,
         "spread_is_estimated": quote.spread_is_estimated,
         "session_open": quote.session_open,
+        "price_kind": quote.price_kind.value,
+        "doubtful": quote.doubt is not None,
         "is_stale": quote.is_stale,
         "stale_reason": quote.stale_reason,
     }
@@ -83,10 +85,14 @@ class _Channel:
     task: asyncio.Task[None] | None = None
     latest: dict[str, Any] | None = None
     last_key: tuple[Any, ...] | None = None
+    #: The time and the source of the newest price that was passed on.
+    newest: tuple[datetime, str] | None = None
 
 
 class PriceStream:
     QUEUE_SIZE = 32
+    #: The ticker sends about once a second. A longer silence means that prices were missed.
+    GAP = timedelta(seconds=15)
 
     def __init__(
         self,
@@ -157,8 +163,22 @@ class PriceStream:
 
     # Upstream --------------------------------------------------------------------------------------------
 
+    def _pass_on(self, channel: _Channel, quote: MarketQuote) -> None:
+        """Publish a price unless a newer one is out already, and say so when prices were missed in between."""
+        if channel.newest is not None and channel.newest[1] == quote.provider:
+            waited = quote.timestamp - channel.newest[0]
+            if waited < timedelta(0):
+                METRICS.increment("stream_updates_out_of_order_total", provider=quote.provider)
+                return
+            if quote.provider == "binance" and waited > self.GAP:
+                METRICS.increment("stream_gaps_total", provider=quote.provider)
+                gap = {"seconds": round(waited.total_seconds()), "since": channel.newest[0].isoformat()}
+                self._publish(channel, {"type": "gap", "instrument": quote.instrument, **gap})
+        channel.newest = (quote.timestamp, quote.provider)
+        self._publish(channel, quote_event(quote))
+
     def _publish(self, channel: _Channel, event: dict[str, Any]) -> None:
-        key = (event["type"], event.get("bid"), event.get("ask"), event.get("timestamp"), event.get("state"))
+        key = tuple(event.get(k) for k in ("type", "bid", "ask", "timestamp", "state", "since", "is_stale"))
         if key == channel.last_key:
             return
         channel.last_key = key
@@ -205,7 +225,10 @@ class PriceStream:
                 message = await asyncio.wait_for(socket.recv(), timeout=60)
                 quote = parse_binance_ticker(message, channel.instrument)
                 if quote is not None:
-                    self._publish(channel, quote_event(quote))
+                    self._pass_on(channel, await asyncio.to_thread(self._screened, quote, channel.instrument))
+
+    def _screened(self, quote: MarketQuote, instrument: Instrument) -> MarketQuote:
+        return self._market_data.annotate_quote(self._market_data.screen_quote(quote, instrument), instrument)
 
     async def _poll_once(self, channel: _Channel) -> None:
         try:
@@ -213,7 +236,7 @@ class PriceStream:
         except ApexError as exc:
             self._publish(channel, self._status(channel, "no_data", exc.message))
             return
-        self._publish(channel, quote_event(quote))
+        self._pass_on(channel, quote)
 
     @staticmethod
     def _status(channel: _Channel, state: str, detail: str) -> dict[str, Any]:

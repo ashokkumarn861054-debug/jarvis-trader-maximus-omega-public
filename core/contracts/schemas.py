@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from core.contracts.vocabulary import DataClass
+from core.contracts.vocabulary import DataClass, PriceKind
 
 
 class MarketClass(StrEnum):
@@ -80,6 +80,11 @@ class MarketQuote(BaseModel):
     retrieved_at: datetime | None = None
     session_open: bool | None = None
     is_verified_external: bool = False
+    #: What ``last`` is a price of, and the instrument's name at the source.
+    price_kind: PriceKind = PriceKind.LAST
+    source_symbol: str | None = None
+    #: Why the price is not believed yet. It then counts as out of date (``services/market_data/quarantine.py``).
+    doubt: str | None = None
     is_stale: bool = False
     staleness_seconds: float = 0.0
     stale_reason: str | None = None

@@ -6,7 +6,7 @@ with a freshly migrated database, so a model change without a migration fails th
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -14,6 +14,7 @@ from sqlalchemy import (
     JSON,
     BigInteger,
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -397,6 +398,53 @@ class InstrumentMasterRecord(Base):
     series: Mapped[str | None] = mapped_column(String(8), nullable=True)
     source: Mapped[str] = mapped_column(String(64), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
+
+
+class ListingRecord(Base):
+    """One line of an exchange's own list: a share, fund, trust, index, or future."""
+
+    __tablename__ = "listings"
+
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    exchange: Mapped[str] = mapped_column(String(8), nullable=False, index=True)
+    segment: Mapped[str] = mapped_column(String(16), nullable=False)
+    key: Mapped[str] = mapped_column(String(80), nullable=False)
+    isin: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    series: Mapped[str] = mapped_column(String(8), nullable=False, default="")
+    lot: Mapped[float] = mapped_column(Float, nullable=False)
+    size: Mapped[float] = mapped_column(Float, nullable=False)
+    tick: Mapped[float] = mapped_column(Float, nullable=False)
+    expiry: Mapped[date | None] = mapped_column(Date, nullable=True)
+    underlying: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    unit: Mapped[str] = mapped_column(String(24), nullable=False, default="")
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    seen_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+
+
+class SetAsideRecord(Base):
+    """A bar or a price that was not used, with its numbers, the reason, and what somebody decided about it."""
+
+    __tablename__ = "prices_set_aside"
+    __table_args__ = (
+        UniqueConstraint("instrument", "timeframe", "source", "ts", name="uq_prices_set_aside"),
+        Index("ix_prices_set_aside_found", "found_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    instrument: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: Empty for the newest price, which belongs to no bar.
+    timeframe: Mapped[str] = mapped_column(String(8), nullable=False, default="")
+    source: Mapped[str] = mapped_column(String(64), nullable=False)
+    ts: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    values_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    reason: Mapped[str] = mapped_column(String(32), nullable=False)
+    detail: Mapped[str] = mapped_column(String(300), nullable=False)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    found_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    decided_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class StrategyVersionRecord(Base):

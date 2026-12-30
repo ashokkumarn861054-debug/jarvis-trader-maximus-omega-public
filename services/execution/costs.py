@@ -86,6 +86,21 @@ def _india_cash(instrument: Instrument, side: OrderSide, turnover: float, produc
     )
 
 
+def _india_fund(instrument: Instrument, side: OrderSide, turnover: float, product: Product) -> CostBreakdown:
+    """Units of a fund: the share charges with a far smaller transaction tax, on the sale only.
+
+    Funds of gold, bonds, and cash pay no such tax at all. The list does not say which ones they are, so one rupee for
+    each lakh too much is possible.
+    """
+    base = _india_cash(instrument, side, turnover, product)
+    items = dict(base.items)
+    if product is Product.DELIVERY:
+        items.pop("securities_transaction_tax", None)
+        if side is OrderSide.SELL:
+            items["securities_transaction_tax"] = turnover * 0.00001
+    return CostBreakdown(f"india_fund_{product.value}", "INR", items, False, base.note)
+
+
 def india_futures_costs(side: OrderSide, turnover: float) -> CostBreakdown:
     """NSE futures. ``turnover`` is contracts x lot size x price."""
     brokerage = min(turnover * 0.0003, 20.0)
@@ -99,6 +114,23 @@ def india_futures_costs(side: OrderSide, turnover: float) -> CostBreakdown:
         "gst": _GST * (brokerage + exchange + sebi),
     }
     return CostBreakdown("india_futures", "INR", {k: v for k, v in items.items() if v > 0}, False)
+
+
+def _india_contracts(
+    name: str, side: OrderSide, turnover: float, *, tax: float, fee: float, stamp: float
+) -> CostBreakdown:
+    """Currency and commodity futures. Zerodha's charges page, read 29 December 2026."""
+    buying = side is OrderSide.BUY
+    brokerage, exchange, sebi = min(turnover * 0.0003, 20.0), turnover * fee, turnover * _SEBI_FEE
+    items = {
+        "brokerage": brokerage,
+        "commodity_transaction_tax": 0.0 if buying else turnover * tax,
+        "exchange_fee": exchange,
+        "sebi_fee": sebi,
+        "stamp_duty": turnover * stamp if buying else 0.0,
+        "gst": _GST * (brokerage + exchange + sebi),
+    }
+    return CostBreakdown(name, "INR", {k: v for k, v in items.items() if v > 0}, False)
 
 
 def india_options_costs(side: OrderSide, premium_turnover: float) -> CostBreakdown:
@@ -126,6 +158,16 @@ def trading_costs(
     model = instrument.cost_model
     if model == "india_equity_delivery":
         return _india_cash(instrument, side, turnover, product)
+    if model == "india_futures":
+        return india_futures_costs(side, turnover)
+    if model == "india_currency_futures":
+        return _india_contracts(model, side, turnover, tax=0.0, fee=0.0000035, stamp=0.000001)
+    if model == "india_commodity_futures":
+        return _india_contracts(model, side, turnover, tax=0.0001, fee=0.000021, stamp=0.00002)
+    if model == "india_farm_futures":
+        return _india_contracts(model, side, turnover, tax=0.0, fee=0.000021, stamp=0.00002)
+    if model == "india_fund":
+        return _india_fund(instrument, side, turnover, product)
     if model == "fx_retail":
         return CostBreakdown(
             "fx_retail", "USD", {"commission": 3.5 * quantity}, True, "Assumes USD 3.50 per lot on each side."
@@ -196,7 +238,7 @@ def holding_rates(instrument: Instrument, override: float | None = None) -> Hold
 
     The published figures were read on 30 December 2026. They change, and another broker's differ.
     """
-    is_pair = instrument.market is MarketClass.FOREX
+    is_pair = instrument.market is MarketClass.FOREX and instrument.expiry is None
     if override is not None:
         return HoldingRates(override, override, override if is_pair else 0.0, f"{override:.2%} a year, as you entered")
     if is_pair:
@@ -207,7 +249,7 @@ def holding_rates(instrument: Instrument, override: float | None = None) -> Hold
             f"{rate:.0%} a year of the position, which is OANDA's average administration fee for this pair. The "
             "difference between the two countries' interest rates is not included",
         )  # fmt: skip
-    if instrument.category is MarketCategory.FUTURES:
+    if instrument.category is MarketCategory.FUTURES or instrument.expiry is not None:
         return HoldingRates(0.0, 0.0, 0.0, "nothing, because the price of a future already contains the financing")
     if instrument.market is MarketClass.CRYPTO:
         return HoldingRates(

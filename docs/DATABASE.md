@@ -404,6 +404,29 @@ An emergency stop. It blocks new orders while ``cleared_at`` is empty, and the r
 | `set_at` | DATETIME | required |
 | `cleared_at` | DATETIME |  |
 
+## `listings`
+
+One line of an exchange's own list: a share, fund, trust, index, or future.
+
+| Column | Type | Notes |
+|---|---|---|
+| `symbol` | VARCHAR(32) | primary key |
+| `kind` | VARCHAR(16) | required |
+| `name` | VARCHAR(200) | required |
+| `exchange` | VARCHAR(8) | required |
+| `segment` | VARCHAR(16) | required |
+| `key` | VARCHAR(80) | required |
+| `isin` | VARCHAR(16) |  |
+| `series` | VARCHAR(8) | required |
+| `lot` | FLOAT | required |
+| `size` | FLOAT | required |
+| `tick` | FLOAT | required |
+| `expiry` | DATE |  |
+| `underlying` | VARCHAR(32) |  |
+| `unit` | VARCHAR(24) | required |
+| `active` | BOOLEAN | required |
+| `seen_at` | DATETIME | required |
+
 ## `live_authorizations`
 
 The owner's written permission to trade real money in one account, within bounds, for a limited time.
@@ -562,6 +585,25 @@ One execution. An order has an opening fill and one or more closing fills.
 | `data_class` | VARCHAR(24) | required |
 | `quote_time` | DATETIME |  |
 | `created_at` | DATETIME | required |
+
+## `prices_set_aside`
+
+A bar or a price that was not used, with its numbers, the reason, and what somebody decided about it.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | VARCHAR(64) | primary key |
+| `instrument` | VARCHAR(32) | required |
+| `timeframe` | VARCHAR(8) | required |
+| `source` | VARCHAR(64) | required |
+| `ts` | BIGINT | required |
+| `values_json` | JSON | required |
+| `reason` | VARCHAR(32) | required |
+| `detail` | VARCHAR(300) | required |
+| `state` | VARCHAR(16) | required |
+| `found_at` | DATETIME | required |
+| `decided_by` | VARCHAR(64) |  |
+| `decided_at` | DATETIME |  |
 
 ## `risk_limit_versions`
 

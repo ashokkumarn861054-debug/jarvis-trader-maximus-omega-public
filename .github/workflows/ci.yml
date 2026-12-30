@@ -94,7 +94,18 @@ jobs:
         env:
           APEX_TEST_POSTGRES_URL: postgresql+psycopg://apex:ci-only-password@localhost:5432/apex
           APEX_REQUIRE_BROWSER: "1"
+          APEX_BROWSER_SHOTS: ${{ runner.temp }}/shots
         run: pytest --cov=core --cov=services --cov=adapters --cov=infrastructure --cov=apps --cov-report=term-missing:skip-covered
+
+      # What the browser showed when a step of its test failed. The pages hold only made-up accounts and prices.
+      - name: Keep the pictures of a failed browser test
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-browser-steps
+          path: ${{ runner.temp }}/shots/failed-*.png
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Run the server and use it over the network
         run: PYTHONPATH=. python scripts/live_smoke_test.py

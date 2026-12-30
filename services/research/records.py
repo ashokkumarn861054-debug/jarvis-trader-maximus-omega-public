@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from core.contracts.market import CandleSeries, DataClass, Timeframe
+from core.contracts.market import CandleSeries, DataClass, PriceKind, Timeframe
 from core.contracts.schemas import OHLCVCandle
 from infrastructure.database.models import DataSnapshotRecord, HoldoutLookRecord
 
@@ -80,6 +80,8 @@ def _packed(mark: str, item: CandleSeries) -> DataSnapshotRecord:
         details_json={
             "retrieved_at": item.retrieved_at.isoformat(), "has_volume": item.has_volume, "adjusted": item.adjusted,
             "notes": list(item.notes), "quality": item.quality, "columns": len(columns),
+            "price_kind": item.price_kind.value, "currency": item.currency, "timezone": item.timezone,
+            "source_symbol": item.source_symbol, "steps": list(item.steps),
         },
         content=zlib.compress(raw, 6),
     )  # fmt: skip
@@ -102,6 +104,10 @@ def stored_prices(db: Session, mark: str) -> CandleSeries | None:
         data_class=DataClass(row.data_class), retrieved_at=datetime.fromisoformat(details["retrieved_at"]),
         has_volume=details["has_volume"], adjusted=details["adjusted"], notes=tuple(details["notes"]),
         quality=details["quality"],
+        # Prices that an older version kept do not say these.
+        price_kind=PriceKind(details.get("price_kind", PriceKind.LAST)), currency=details.get("currency"),
+        timezone=details.get("timezone"), source_symbol=details.get("source_symbol"),
+        steps=tuple(details.get("steps", ())),
         taker_buy_volume=tuple(numbers[5].tolist()) if details["columns"] > 5 else None,
     )  # fmt: skip
     return series if data_fingerprint([series]) == mark else None

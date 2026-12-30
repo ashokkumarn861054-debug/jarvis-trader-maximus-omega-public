@@ -13,14 +13,42 @@ Besides these, you can import your own CSV or NSE/BSE UDiFF files, which are use
 | [Binance public market data](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints) | nothing | live | S1, M1, M3, M5, M15, M30, H1, H2, H4, H8, H12, D1, W1, MN1 | Public endpoints, no key. Binance's terms apply. | Yes, 2026-12-29: every listed pair and bar length, quotes, order books, trades, and the live stream |
 | [Kraken public market data](https://docs.kraken.com/api/docs/rest-api/get-ohlc-data) | nothing | live | M1, M5, M15, M30, H1, H4, D1 | Public endpoints, no key. Kraken's terms apply. | Yes, 2026-12-29: every listed pair and bar length, quotes, order books, and trades |
 | [Coinbase Exchange public market data](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) | nothing | live | M1, M5, M15, H1, D1 | Public endpoints, no key. Coinbase's market data terms apply. | Yes, 2026-12-29: every listed pair and bar length, quotes, order books, and trades |
-| [Upstox market data](https://upstox.com/developer/api-documentation/v3/get-historical-candle-data) | `APEX_UPSTOX_PRIVATE_USE_ACK=true` | live | M1, M3, M5, M15, M30, H1, H2, H4, D1, W1, MN1 | Private use only, with an Upstox account. Must not be shown to other people. | Yes, 2026-12-28: daily, 5-minute, and hourly bars, and a quote |
+| [Upstox market data](https://upstox.com/developer/api-documentation/v3/get-historical-candle-data) | `APEX_UPSTOX_PRIVATE_USE_ACK=true` | live | M1, M3, M5, M15, M30, H1, H2, H4, D1, W1, MN1 | Private use only, with an Upstox account. Must not be shown to other people. | Yes, 2026-12-28 to 30: bars of one minute to a month, and quotes, of shares, indexes, funds, futures |
 | [Twelve Data](https://twelvedata.com/docs) | an API key | live | M1, M5, M15, M30, H1, H2, H4, H8, D1, W1, MN1 | Free keys are for personal or internal use: 8 calls a minute and 800 a day. | Yes, 2026-12-28, with the vendor's public demo key: AAPL and EUR/USD bars, AAPL quote |
 | [Alpha Vantage](https://www.alphavantage.co/documentation/) | an API key | end of day | D1 | Free keys are for personal, non-commercial use and return the latest 100 days. | Yes, 2026-12-28, with the vendor's public demo key: IBM bars and quote |
 | [European Central Bank (via Frankfurter)](https://frankfurter.dev/) | nothing | end of day | D1 | Free, no key. Source: European Central Bank, for information only. Pairs without the euro are calculated from two of its rates. | Yes, 2026-12-29: daily rates for every listed pair |
 
+## Every share, fund, index, and future of NSE, BSE, and MCX
+
+With `APEX_UPSTOX_PRIVATE_USE_ACK=true` the server reads the three exchanges' lists once a day from [Upstox](https://upstox.com/developer/api-documentation/instruments). On 30 December 2026 they held 10,098 instruments: 6,980 shares, 1,176 shares of small companies, 707 funds, 55 trusts, 214 indexes, and 966 futures. Each keeps its ISIN, exchange code (MIC), series, lot, price step, currency, last day, trading calendar, and its name at the source. The Markets page shows when the lists were read and can read them again.
+
+- `TATAPOWER.NS` is a share on NSE and `TATAPOWER.BO` the same company on BSE. They are two instruments with two prices, and one is never used in place of the other.
+- `NIFTY-25JAN27.FUT` is a contract with its last day in its name; `.BFUT` is a contract of BSE and `.MCX` one of MCX. After its last day it stays readable and is marked as ended.
+- `NIFTY-IT.IX` is an index. Nobody can buy an index itself.
+- Futures are for research. There is no paper trading in them, because margin calls and the settlement on the last day are not modelled, and no broker connection takes them. Options are left out.
+- When the lists are loaded, a code that is not in them is refused instead of guessed.
+
+## How wrong prices are kept out
+
+`services/market_data/quarantine.py` and `quality.py` look at every answer of a source before anything uses it.
+
+| What happens | What the server does |
+|---|---|
+| A row cannot be right: no number, zero, below zero, or a close outside its own high and low | The row is not used and is kept with its numbers. When more than a tenth of an answer is like that, none of it is used |
+| One bar jumps far away and the next is back | The bar is set aside. Far means 25% for shares and funds, 21% for indexes, 6% for currencies, 15% for commodities, and 35% for crypto, and 12 usual bar ranges as well |
+| The newest bar is suddenly far away | It waits until the next bar agrees or the newest price is believed |
+| The newest price is suddenly far away | It counts as out of date, so no order, alert, or paper fill uses it, until a second source shows the same or it has stayed for two minutes with a newer time |
+| Older prices changed since they were stored, as after a split | The stored bars in the old scale are removed, and the audit log says by which factor the source changed them |
+| A live update is older than one already shown | It is dropped and counted |
+| The live connection missed more than 15 seconds | The page is told and reads its bars again |
+
+The System page lists what was set aside. An administrator can say that a price was real, and the audit log keeps that decision. On 30 December 2026 the rules were tried on 136,694 real daily bars of shares, crypto pairs, and currencies, and set none aside.
+
+Each series says what its price is (last trade, close, reference rate, or indicative), its name at the source, the currency, the time zone, whether older prices are adjusted for splits, and every step from the source to the screen. Quality is a score from 0 to 100: good from 85, usable from 60, and poor below.
+
 ## Market categories
 
-Support states: **paper trading** means prices, analysis, and simulated orders; **data only** means prices without orders; **research only** means figures you supply or import; **unsupported** is refused. No category can be traded with real money.
+Support states: **paper trading** means prices, analysis, and simulated orders; **data only** means prices without orders; **research only** means figures you supply or import; **unsupported** is refused. Of all categories only Indian shares can reach a real-money order, after the owner's own steps in [LIVE_EXECUTION_POLICY.md](LIVE_EXECUTION_POLICY.md).
 
 | Category | Instruments listed | Support | Price sources |
 |---|---|---|---|

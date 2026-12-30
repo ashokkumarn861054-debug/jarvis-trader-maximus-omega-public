@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from sqlalchemy import select, text
@@ -560,10 +561,18 @@ def test_partial_close_quantity_must_make_sense(desk: Desk, quantity: float) -> 
 # Splits ---------------------------------------------------------------------------------------------------
 
 
+def _halved(desk: Desk) -> list[dict[str, Any]]:
+    """The price falls to half. Nothing acts on it until it has stayed there for two minutes, and then this happens."""
+    desk.price(RELIANCE, 500.0, 500.1)
+    assert desk.engine.process_account(USER)["events"] == []
+    desk.clock.advance(seconds=121)
+    events: list[dict[str, Any]] = desk.engine.process_account(USER)["events"]
+    return events
+
+
 def test_a_share_split_pauses_the_stop_until_the_user_decides(desk: Desk) -> None:
     order_id = _held(desk)
-    desk.price(RELIANCE, 500.0, 500.1)
-    events = desk.engine.process_account(USER)["events"]
+    events = _halved(desk)
     assert [e["event"] for e in events] == ["held"]
     row = desk.engine.reports.orders(USER)[0]
     assert row["status"] == "FILLED" and "split" in row["hold_reason"]
@@ -580,8 +589,7 @@ def test_a_share_split_pauses_the_stop_until_the_user_decides(desk: Desk) -> Non
 
 def test_a_real_crash_closes_once_the_hold_is_released(desk: Desk) -> None:
     order_id = _held(desk)
-    desk.price(RELIANCE, 500.0, 500.1)
-    desk.engine.process_account(USER)
+    _halved(desk)
     desk.engine.release_hold(USER, order_id)
     assert desk.engine.process_account(USER)["closed_count"] == 1
 

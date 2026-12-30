@@ -12,7 +12,7 @@ import numpy as np
 import numpy.typing as npt
 
 from core.contracts.schemas import OHLCVCandle
-from core.contracts.vocabulary import DataClass, EvidenceLabel, Timeframe
+from core.contracts.vocabulary import DataClass, EvidenceLabel, PriceKind, Timeframe
 from core.exceptions import InsufficientDataError
 
 __all__ = [
@@ -21,6 +21,7 @@ __all__ = [
     "EvidenceLabel",
     "FloatArray",
     "OrderBookSnapshot",
+    "PriceKind",
     "Timeframe",
     "TradePrint",
     "finite_or_none",
@@ -56,6 +57,12 @@ class CandleSeries:
     forming: OHLCVCandle | None = None
     #: Volume of buyer-initiated trades per bar, where the exchange reports it (Binance does).
     taker_buy_volume: tuple[float, ...] | None = None
+    price_kind: PriceKind = PriceKind.LAST
+    currency: str | None = None
+    timezone: str | None = None
+    #: The instrument's name at the source, and everything that was done to the numbers since they left it.
+    source_symbol: str | None = None
+    steps: tuple[str, ...] = ()
 
     def __len__(self) -> int:
         return len(self.candles)
@@ -136,6 +143,11 @@ class CandleSeries:
             "retrieved_at": self.retrieved_at.isoformat(),
             "has_volume": self.has_volume,
             "adjusted": self.adjusted,
+            "price_kind": self.price_kind.value,
+            "currency": self.currency,
+            "timezone": self.timezone,
+            "source_symbol": self.source_symbol,
+            "steps": list(self.steps),
             "quality": self.quality,
             "notes": list(self.notes),
         }

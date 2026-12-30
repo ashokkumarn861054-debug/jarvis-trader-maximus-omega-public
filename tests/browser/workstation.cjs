@@ -183,14 +183,21 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     return { hash, marks };
   });
 
+  // Hovering waits until the chart stands still and nothing covers this place, which reading its position does not.
+  const SPOT = { position: { x: 300, y: 120 } };
   /** The picture once it differs from these earlier ones. On a slow computer that takes some moments. */
-  const redrawn = async (...earlier) => {
+  const redrawn = async (after, ...earlier) => {
     for (let tries = 0; tries < 100; tries += 1) {
       const now = await painted();
       if (!earlier.some((picture) => picture.hash === now.hash)) return now;
       await page.waitForTimeout(50);
     }
-    throw new Error("the picture did not change");
+    const state = await page.evaluate(([x, y]) => {
+      const box = document.querySelector("canvas.top-layer").getBoundingClientRect();
+      const under = document.elementFromPoint(box.left + x, box.top + y);
+      return { top: Math.round(box.top), scrolled: Math.round(document.scrollingElement.scrollTop), under: under && `${under.tagName}.${under.className}`, loading: Boolean(document.querySelector(".loading")) };
+    }, [SPOT.position.x, SPOT.position.y]);
+    throw new Error(`the picture did not change after ${after}: ${JSON.stringify({ ...state, marks: earlier.map((p) => p.marks), noise })}`);
   };
 
   await step("the chart works with the keyboard and has a table", async () => {
@@ -212,17 +219,18 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
   await step("the chart zooms, moves, and shows every bar again", async () => {
     await go("#/markets/RELIANCE.NS");
     await page.waitForFunction(() => /EMA 20/.test(document.querySelector(".legend-box")?.innerText || ""));
-    const box = await chart().boundingBox();
     const seen = [await painted()];
-    await page.mouse.move(box.x + 300, box.y + 120);
+    await chart().hover(SPOT);
     await page.mouse.wheel(0, -600);
-    seen.push(await redrawn(...seen));
+    seen.push(await redrawn("turning the wheel", ...seen));
+    await chart().hover(SPOT);
+    const box = await chart().boundingBox();
     await page.mouse.down();
     await page.mouse.move(box.x + 420, box.y + 140, { steps: 5 });
     await page.mouse.up();
-    seen.push(await redrawn(...seen));
+    seen.push(await redrawn("dragging", ...seen));
     await page.getByRole("button", { name: "Show every bar" }).click();
-    await redrawn(...seen);
+    await redrawn("the button for every bar", ...seen);
   });
 
   await step("indicators and drawings can be added, and stay after a reload", async () => {
@@ -238,7 +246,7 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await page.mouse.down();
     await page.mouse.move(box.x + 330, box.y + 90, { steps: 5 });
     await page.mouse.up();
-    await redrawn(before);
+    await redrawn("drawing a line", before);
     const kept = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("drawings:")).map(([, v]) => JSON.parse(v).length));
     check((await kept())[0] === 1, "the drawing was not kept");
     await page.reload();

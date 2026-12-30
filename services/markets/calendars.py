@@ -386,6 +386,15 @@ CALENDARS: dict[str, TradingCalendar] = {
         typical_days_per_year=252.0,
         notes=("The evening close moves with US daylight saving time.", "Exchange holidays are not loaded."),
     ),
+    "XNCD": TradingCalendar(
+        "XNCD",
+        "Currency futures on NSE",
+        _IST,
+        open_time=time(9, 0),
+        close_time=time(17, 0),
+        typical_days_per_year=242.0,
+        notes=("Exchange holidays are not loaded.", "Pairs without the rupee trade until 19:30."),
+    ),
     "XLON": TradingCalendar(
         "XLON",
         "London Stock Exchange",

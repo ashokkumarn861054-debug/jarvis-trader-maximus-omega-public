@@ -22,6 +22,19 @@ class DataClass(StrEnum):
         return self is not DataClass.SIMULATED
 
 
+class PriceKind(StrEnum):
+    """What a price is a price of. A reference rate or a middle price is not something anybody traded at."""
+
+    LAST = "last"
+    BID = "bid"
+    ASK = "ask"
+    MID = "mid"
+    CLOSE = "close"
+    SETTLEMENT = "settlement"
+    REFERENCE = "reference"
+    INDICATIVE = "indicative"
+
+
 class EvidenceLabel(StrEnum):
     """What kind of statement a result is. The interface renders each kind differently."""
 

@@ -22,7 +22,7 @@ import httpx
 
 from core.contracts.market import CandleSeries, OrderBookSnapshot, Timeframe, TradePrint
 from core.contracts.schemas import MarketQuote, OHLCVCandle
-from core.contracts.vocabulary import DataClass
+from core.contracts.vocabulary import DataClass, PriceKind
 from core.exceptions import ProviderUnavailableError
 from services.markets.instruments import Instrument
 
@@ -63,6 +63,10 @@ class Capabilities:
     may_store: bool = True
     #: Whether a request can end in the past, so that older bars can be fetched page by page.
     pages_back: bool = False
+    #: What a price from here is a price of.
+    price_kind: PriceKind = PriceKind.LAST
+    #: Whether older prices of a share are restated after a split or a bonus issue. False where that is not known.
+    adjusts_splits: bool = False
 
 
 class CircuitBreaker:
@@ -311,6 +315,9 @@ class MarketDataProvider:
 
     def supports(self, instrument: Instrument, feature: Feature) -> bool:
         return feature in self.capabilities.features and self.id in instrument.provider_symbols
+
+    def price_kind_of(self, instrument: Instrument) -> PriceKind:
+        return self.capabilities.price_kind
 
     def supports_timeframe(self, timeframe: Timeframe) -> bool:
         return timeframe in self.capabilities.timeframes

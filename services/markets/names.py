@@ -7,10 +7,11 @@ Oil, so it finds nothing: a question back is better than an answer about the wro
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
-from services.markets.instruments import all_instruments, find_instrument
+from services.markets.instruments import Listed, all_instruments, find_instrument, front_contract, listed
 
 #: Everyday names that are neither a symbol nor an official name.
 _EVERYDAY = {
@@ -126,6 +127,56 @@ def _from_money(mentions: list[_Mention], *, amounts: bool) -> Iterator[tuple[in
                     yield first.start, symbol
 
 
+#: Capital letters that mean something else in a question about markets, although a share has the same code.
+_NOT_SHARES = {
+    "ACE", "AGI", "ALL", "ARE", "ASK", "BEST", "BID", "BSE", "BUY", "CAN", "CEO", "DAY", "ETF", "FOR", "FUT", "GDP",
+    "GO", "HIGH", "IPO", "KEY", "LOW", "MACD", "MCX", "NEWS", "NOT", "NOW", "NSE", "OPEN", "RBI", "RISK", "RSI",
+    "SELL", "SIP", "SMA", "STOP", "THE", "TOP", "UP", "USD", "VWAP", "WHY", "YES",
+}  # fmt: skip
+_CODE = re.compile(r"(?<![A-Za-z0-9&.\-])[A-Z][A-Z0-9&\-]{2,19}(?![A-Za-z0-9&\-])")
+_WORD = re.compile(r"[a-z0-9&'\-]+(?:\.(?!\s|$))?[a-z0-9&'\-]*")
+_LEGAL = re.compile(r"\b(?:ltd|limited|co|corp|corporation|company|inc)\b\.?|[.,()]")
+_named: tuple[Mapping[str, Listed] | None, dict[str, str]] = (None, {})
+
+
+def _company_names() -> dict[str, str]:
+    """Names of two or more words from NSE's own list. A single word such as "Orient" could mean anything."""
+    global _named
+    rows = listed()
+    if _named[0] is not rows:
+        names: dict[str, str] = {}
+        twice: set[str] = set()
+        for symbol, row in rows.items():
+            name = " ".join(_LEGAL.sub(" ", row.name.lower()).split())
+            if symbol.endswith(".NS") and row.active and " " in name and len(name) >= 8:
+                twice.update({name} if name in names else ())
+                names[name] = symbol
+        _named = (rows, {name: symbol for name, symbol in names.items() if name not in twice})
+    return _named[1]
+
+
+def _in_lists(text: str) -> list[tuple[int, str]]:
+    """Shares that a text names by the exchange's code or by the company's name."""
+    if not listed():
+        return []
+    found = [(m.start(), f"{m.group()}.NS") for m in _CODE.finditer(text) if m.group() not in _NOT_SHARES]
+    found = [(start, symbol) for start, symbol in found if symbol in listed()]
+    names, words = _company_names(), list(_WORD.finditer(text.lower()))
+    for length in (5, 4, 3, 2):
+        for i in range(len(words) - length + 1):
+            symbol = names.get(" ".join(w.group() for w in words[i : i + length]))
+            if symbol is not None:
+                found.append((words[i].start(), symbol))
+    return found
+
+
+def _now_traded(symbol: str) -> str:
+    """The contract that ends next, where the general name of a future is all that was said."""
+    index = {"NIFTYFUT": "NIFTY50", "BANKNIFTYFUT": "BANKNIFTY"}.get(symbol)
+    contract = front_contract(index, datetime.now(UTC).date()) if index else None
+    return contract.symbol if contract is not None else symbol
+
+
 def _found(text: str) -> list[tuple[int, str]]:
     """Where each instrument is named, and its symbol."""
     lower = text.lower()
@@ -147,8 +198,8 @@ def _found(text: str) -> list[tuple[int, str]]:
                 found.append((start, share.symbol))
     found += _from_money(money, amounts=False)
     if not found:
-        found += _from_money(money, amounts=True)
-    return sorted(found)
+        found += _in_lists(text) or _from_money(money, amounts=True)
+    return sorted((start, _now_traded(symbol)) for start, symbol in found)
 
 
 def instruments_in(text: str) -> list[str]:
