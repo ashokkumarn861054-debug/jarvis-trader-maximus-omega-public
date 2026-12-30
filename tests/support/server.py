@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import itertools
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -18,6 +18,7 @@ from apps.api.main import create_app
 from core.configuration.settings import Settings
 from core.contracts.vocabulary import DataClass, Timeframe
 from services.market_data.service import MarketDataService
+from tests.support.ai import FakeProvider
 from tests.support.broker import FakeUpstox
 from tests.support.market import NSE_OPEN, Clock, ScriptedProvider
 
@@ -107,6 +108,7 @@ def make_server(
     now: datetime = NSE_OPEN,
     data_class: DataClass = DataClass.LIVE,
     with_broker: bool = False,
+    ai: Sequence[FakeProvider] = (),
     **changes: Any,
 ) -> Server:
     """The application and its scripted prices, before it starts."""
@@ -124,6 +126,7 @@ def make_server(
         ),
         clock=clock,
         broker_client=broker.client() if broker else None,
+        ai_providers={p.id: p for p in ai} if ai else None,
     )
     return Server(TestClient(create_app(container=container)), container, clock, provider, broker)
 

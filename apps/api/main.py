@@ -26,6 +26,7 @@ from apps.api.routers import (
     alerts,
     assistant,
     brokers,
+    council,
     intelligence,
     markets,
     orders,
@@ -41,7 +42,9 @@ from core.observability import configure_logging, get_logger
 log = get_logger(__name__)
 
 WEB_ROOT = Path(__file__).resolve().parents[1] / "web"
-ROUTERS = (system, accounts, markets, paper, risk, brokers, orders, alerts, research, assistant, intelligence)
+ROUTERS = (
+    system, accounts, markets, paper, risk, brokers, orders, alerts, research, assistant, council, intelligence,
+)  # fmt: skip
 
 
 class _WebFiles(StaticFiles):

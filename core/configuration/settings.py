@@ -52,6 +52,7 @@ _SECRET_FIELDS: frozenset[str] = frozenset(
         "openai_api_key",
         "anthropic_api_key",
         "gemini_api_key",
+        "perplexity_api_key",
         "alpha_vantage_api_key",
         "twelve_data_api_key",
     }
@@ -183,13 +184,16 @@ class Settings:
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None
     gemini_api_key: str | None = None
+    perplexity_api_key: str | None = None
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "llama3.2:3b"
     openai_model: str | None = None
     anthropic_model: str | None = None
     gemini_model: str | None = None
+    perplexity_model: str | None = None
     ai_daily_budget_usd: float = 5.0
     ai_timeout_seconds: float = 60.0
+    council_max_cost_usd: float = 0.5
 
     # Market data and news
     market_data_provider: str = "auto"
@@ -256,8 +260,8 @@ class Settings:
             raise ConfigurationError("Session lifetime and rate limit must be positive.")
         if self.market_data_stale_seconds < 1:
             raise ConfigurationError("market_data_stale_seconds must be positive.")
-        if self.ai_daily_budget_usd < 0:
-            raise ConfigurationError("ai_daily_budget_usd cannot be negative.")
+        if self.ai_daily_budget_usd < 0 or self.council_max_cost_usd < 0:
+            raise ConfigurationError("ai_daily_budget_usd and council_max_cost_usd cannot be negative.")
         if self.worker_interval_seconds < 1:
             raise ConfigurationError("worker_interval_seconds must be at least 1.")
         if not 100.0 <= self.paper_starting_balance <= 10_000_000_000.0:
@@ -383,13 +387,16 @@ class Settings:
             openai_api_key=get("APEX_OPENAI_API_KEY") or None,
             anthropic_api_key=get("APEX_ANTHROPIC_API_KEY") or None,
             gemini_api_key=get("APEX_GEMINI_API_KEY") or None,
+            perplexity_api_key=get("APEX_PERPLEXITY_API_KEY") or None,
             ollama_base_url=get("APEX_OLLAMA_BASE_URL") or "http://127.0.0.1:11434",
             ollama_model=get("APEX_OLLAMA_MODEL") or "llama3.2:3b",
             openai_model=get("APEX_OPENAI_MODEL") or None,
             anthropic_model=get("APEX_ANTHROPIC_MODEL") or None,
             gemini_model=get("APEX_GEMINI_MODEL") or None,
+            perplexity_model=get("APEX_PERPLEXITY_MODEL") or None,
             ai_daily_budget_usd=get_float("APEX_AI_DAILY_BUDGET_USD", 5.0),
             ai_timeout_seconds=get_float("APEX_AI_TIMEOUT_SECONDS", 60.0),
+            council_max_cost_usd=get_float("APEX_COUNCIL_MAX_COST_USD", 0.5),
             market_data_provider=provider_alias,
             market_data_providers=provider_list,
             market_data_stale_seconds=get_int("APEX_MARKET_DATA_STALE_SECONDS", 300),

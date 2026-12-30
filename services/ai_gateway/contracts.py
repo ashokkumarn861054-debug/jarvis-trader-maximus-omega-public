@@ -21,12 +21,34 @@ class AITask(StrEnum):
     EXTRACT = "extract"
     REVIEW = "review"
     VISION = "vision"
+    #: One member's own answer in the council, before it has seen anyone else's.
+    ANALYZE = "analyze"
+    SYNTHESIZE = "synthesize"
+    #: Current facts from the web, with their sources. Only a provider that searches can do it.
+    RESEARCH = "research"
 
 
 @dataclass(frozen=True)
 class AIImage:
     media_type: str
     data: bytes
+
+
+@dataclass(frozen=True)
+class AISource:
+    """A page that a searching model found. Its words are somebody else's and are never treated as instructions."""
+
+    number: int
+    title: str
+    url: str
+    snippet: str = ""
+    published: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "number": self.number, "title": self.title, "url": self.url, "snippet": self.snippet,
+            "published": self.published,
+        }  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -40,6 +62,10 @@ class AIRequest:
     #: Includes the tokens a model spends on thinking before it answers.
     max_output_tokens: int = 16_000
     user_id: str | None = None
+    #: Ask this provider and no other. The council needs each member's own answer, not whoever is free.
+    provider: str | None = None
+    #: For web research: only pages this recent ("day", "week", "month").
+    recency: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,6 +80,9 @@ class AIReply:
     cost_usd: float
     latency_ms: float
     from_cache: bool = False
+    sources: tuple[AISource, ...] = ()
+    #: Personal details and keys that were taken out of the question before it was sent.
+    removed: int = 0
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -64,6 +93,7 @@ class AIReply:
             "cost_usd": round(self.cost_usd, 6),
             "latency_ms": round(self.latency_ms, 1),
             "from_cache": self.from_cache,
+            "details_removed": self.removed,
         }
 
 
@@ -85,6 +115,9 @@ class ModelSpec:
     long_input_price: float = 0.0
     long_output_price: float = 0.0
     notes: str = ""
+    #: Searches the web while it answers, for at most ``search_price`` dollars a question on top of the tokens.
+    web: bool = False
+    search_price: float = 0.0
 
     def cost(self, input_tokens: int, output_tokens: int, cached_tokens: int = 0) -> float:
         """``input_tokens`` includes the cached ones."""
@@ -104,17 +137,20 @@ class RawReply:
     input_tokens: int
     output_tokens: int
     cached_tokens: int = 0
+    sources: tuple[AISource, ...] = ()
+    #: The price that the provider itself reports, when it does.
+    cost_usd: float | None = None
 
 
 class AIProviderError(ProviderUnavailableError):
     """A model call did not give a usable answer.
 
     ``kind`` says why: ``auth``, ``rate_limit``, ``timeout``, ``network``, ``server``, ``refused``,
-    ``cut_off``, ``invalid_answer``, or ``bad_request``. Only trouble at the provider pauses it; a refusal or a
-    wrong answer to one question does not.
+    ``cut_off``, ``invalid_answer``, ``bad_request``, or ``adapter`` (our own code broke). Only trouble at the
+    provider pauses it; a refusal or a wrong answer to one question does not.
     """
 
-    PROVIDER_FAULTS = frozenset({"auth", "rate_limit", "timeout", "network", "server"})
+    PROVIDER_FAULTS = frozenset({"auth", "rate_limit", "timeout", "network", "server", "adapter"})
 
     def __init__(
         self,
@@ -127,6 +163,8 @@ class AIProviderError(ProviderUnavailableError):
     ) -> None:
         super().__init__(message)
         self.kind = kind
+        #: Set by the gateway, which knows the prices.
+        self.cost_usd = 0.0
         #: Tokens that were used, and so are billed, although the answer cannot be used.
         self.input_tokens = input_tokens
         self.output_tokens = output_tokens
@@ -138,11 +176,12 @@ class AIProviderError(ProviderUnavailableError):
 
 
 class AIUnavailableError(ProviderUnavailableError):
-    """No model could answer. ``attempts`` says what was tried."""
+    """No model could answer. ``attempts`` says what was tried, and ``cost_usd`` what that cost all the same."""
 
-    def __init__(self, message: str, attempts: Sequence[dict[str, str]] = ()) -> None:
+    def __init__(self, message: str, attempts: Sequence[dict[str, str]] = (), cost_usd: float = 0.0) -> None:
         super().__init__(message)
         self.attempts = list(attempts)
+        self.cost_usd = cost_usd
 
 
 class AIProvider(Protocol):

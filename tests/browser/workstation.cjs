@@ -31,7 +31,7 @@ const go = async (hash) => {
   await settled();
 };
 const card = (title) => page.locator("section.card", { has: page.locator("h2", { hasText: title }) }).first();
-const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade", "brokers", "portfolio", "risk", "lab", "agents", "assistant", "news", "screenshot", "alerts", "system", "settings"];
+const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade", "brokers", "portfolio", "risk", "lab", "agents", "assistant", "council", "news", "screenshot", "alerts", "system", "settings"];
 
 (async () => {
   const browser = await chromium.launch();
@@ -338,15 +338,50 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     check((await page.locator(".talk .said.you").innerText()).includes("Is the system healthy?"), "the question did not arrive");
   });
 
-  await step("an agent can be opened and run, and shows its figures", async () => {
+  await step("an agent says what it may do, runs, and its health changes", async () => {
     await go("#/agents");
     check((await page.locator("main").innerText()).includes("130 of 130 agents"), "the list of agents is not complete");
+    check(await page.locator(".matrix .cells i").count() === 130, "not every agent has a mark in the overview");
     await page.getByLabel("Search agents").fill("trend");
-    await page.locator("tbody tr", { has: page.locator("strong", { hasText: /^Trend$/ }) }).getByRole("button", { name: "Details and run" }).click();
-    await page.locator("dialog").getByRole("button", { name: "Run on the chosen instrument" }).click();
+    const row = page.locator("li.agent", { has: page.locator("strong", { hasText: /^Trend$/ }) });
+    await row.getByRole("button", { name: "Open and run" }).click();
+    const about = await page.locator("dialog").innerText();
+    check(/Fixed rules/.test(about) && /Version 1\.0\.0/.test(about) && /does not place, change, or cancel an order/.test(about), `the declaration is not complete: ${about.slice(0, 300)}`);
+    await page.locator("dialog").getByRole("button", { name: /^Run on / }).click();
     await settled();
-    const shown = await card("All agents").page().locator("main").innerText();
-    check(shown.includes("Done"), `the agent did not finish: ${shown.slice(0, 300)}`);
+    await page.locator("main .chip", { hasText: "Done" }).first().waitFor();
+    await row.locator(".health.answered").waitFor();
+    await page.getByLabel("Search agents").fill("");
+    await page.locator(".tile", { hasText: "Execution" }).click();
+    check(await page.locator("details.division[open]").count() === 1, "a tile did not open its division");
+  });
+
+  await step("the council answers, shows its checks, and places nothing", async () => {
+    const positions = async () => page.evaluate(async () => (await (await fetch("/api/v1/demo/portfolio")).json()).open_positions_count);
+    const before = await positions();
+    await go("#/council");
+    check(await page.locator(".seats .identity").count() === 4, "there are not four members");
+    const seat = (name) => page.locator(".seats .identity", { has: page.locator("h3", { hasText: name }) });
+    check((await seat("ULTRON").innerText()).includes("Claude by Anthropic"), "the real product is not named");
+    await seat("BUMBLEBEE").getByRole("button", { name: "Add a key" }).click();
+    check((await page.locator("dialog").innerText()).includes("APEX_PERPLEXITY_API_KEY=your key"), "the way to add a key is not explained");
+    check(await page.locator("dialog input").count() === 0, "the page asks for a key");
+    await page.locator("dialog").getByRole("button", { name: "Close" }).click();
+    await page.getByLabel("Your question to the council").fill("What speaks for and against Reliance?");
+    await page.getByRole("button", { name: "Open a session" }).click();
+    await page.locator(".verdict").waitFor({ timeout: 90000 });
+    const text = await page.locator("main").innerText();
+    check(/not a probability/.test(text), "the count of arguments is not explained");
+    check(await page.locator(".voice.ultron .claim.holds").count() === 1 && await page.locator(".voice.ultron .claim.dropped").count() === 1, "the claims were not checked");
+    check(/It contains a number that is nowhere in the evidence/.test(text), "the reason for dropping a claim is not shown");
+    await page.locator(".voice.ultron .ref").first().click();
+    check((await page.locator("dialog").innerText()).includes("Figures"), "the evidence behind a claim cannot be opened");
+    await page.locator("dialog").getByRole("button", { name: "Close" }).click();
+    check(await positions() === before, "a council session changed the paper account");
+    const address = await page.evaluate(() => location.hash);
+    await go("#/dashboard");
+    await go(address);
+    await page.locator(".verdict").waitFor();
   });
 
   await step("a question is answered, and suggesting an order places nothing", async () => {

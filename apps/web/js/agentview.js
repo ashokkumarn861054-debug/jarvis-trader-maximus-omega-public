@@ -4,7 +4,7 @@ import { chip, dataClass, evidence, facts, h, num, pct, sourceName, table, when,
 const STATUS = {
   ok: ["Done", "good"], no_data: ["No data", "warn"], needs_input: ["Needs input", "plain"],
   not_applicable: ["Does not apply", "plain"], denied: ["Not allowed", "bad"], timeout: ["Timed out", "bad"],
-  failed: ["Failed", "bad"],
+  failed: ["Failed", "bad"], paused: ["Resting after failures", "warn"], stopped: ["Stopped", "plain"],
 };
 export const statusChip = (status) => chip(...(STATUS[status] || [words(status), "plain"]));
 

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import anthropic
@@ -29,12 +28,12 @@ from services.ai_gateway.contracts import (
     AIRequest,
     AITask,
     AIUnavailableError,
-    ModelSpec,
     RawReply,
 )
 from services.ai_gateway.gateway import AIGateway
 from services.ai_gateway.http_providers import GeminiProvider, OllamaProvider, OpenAIProvider, strict_schema
 from services.ai_gateway.verification import problems_in, unsupported_numbers
+from tests.support.ai import FakeProvider, Time, fails, says
 from tests.support.database import memory_database
 
 
@@ -48,49 +47,10 @@ ASK = AIRequest(AITask.EXPLAIN, "You explain.", "Explain RELIANCE.NS.", schema=A
 GOOD = json.dumps({"summary": "Up", "score": 0.4, "note": None})
 
 
-class FakeProvider:
-    """Answers what a test tells it to, and counts the calls."""
-
-    paid = True
-
-    def __init__(self, name: str, act: Callable[[AIRequest], RawReply], *, configured: bool = True) -> None:
-        self.id, self.title, self._act, self._configured = name, name.title(), act, configured
-        self.calls: list[AIRequest] = []
-
-    def configured(self) -> bool:
-        return self._configured
-
-    def not_configured_reason(self) -> str:
-        return "No key."
-
-    def complete(self, request: AIRequest, model: ModelSpec, effort: str) -> RawReply:
-        self.calls.append(request)
-        return self._act(request)
-
-    def close(self) -> None: ...
-
-
-class Time:
-    def __init__(self) -> None:
-        self.now = datetime(2026, 12, 28, 9, 0, tzinfo=UTC)
-        self.seconds = 0.0
-
-    def forward(self, seconds: float) -> None:
-        self.seconds += seconds
-        self.now += timedelta(seconds=seconds)
-
-
 def answers(
     text: str = GOOD, tokens: tuple[int, int] = (1_000, 500), model: str = ""
 ) -> Callable[[AIRequest], RawReply]:
-    return lambda request: RawReply(text, model or "claude-opus-5-6", *tokens)
-
-
-def fails(kind: str) -> Callable[[AIRequest], RawReply]:
-    def act(request: AIRequest) -> RawReply:
-        raise AIProviderError(kind, f"{kind} happened")
-
-    return act
+    return says(text, tokens, model or "claude-opus-5-6")
 
 
 @pytest.fixture
@@ -167,6 +127,19 @@ def test_a_failing_provider_is_paused_and_then_tried_again(db: DatabaseManager) 
     time.forward(61)
     assert ai.complete(ASK).provider == "anthropic"
     assert ai.status()["providers"][0]["status"] == "connected"
+
+
+def test_an_adapter_that_breaks_does_not_take_the_question_with_it(db: DatabaseManager) -> None:
+    def breaks(request: AIRequest) -> RawReply:
+        raise KeyError("output")
+
+    broken, good = FakeProvider("anthropic", breaks), FakeProvider("openai", says("A plain answer."))
+    ai = gateway(db, broken, good)
+    for number in range(4):
+        assert ai.complete(AIRequest(AITask.EXPLAIN, "s", f"question {number}")).provider == "openai"
+    # After three faults in a row it is left alone, like a provider that is down.
+    assert len(broken.calls) == 3
+    assert {r.status for r in usage(db) if r.provider == "anthropic"} == {"adapter"}
 
 
 def test_refusals_do_not_pause_a_provider(db: DatabaseManager) -> None:

@@ -94,10 +94,12 @@ See [AI_MODELS.md](AI_MODELS.md).
 | `APEX_ANTHROPIC_API_KEY` | none | Anthropic API key. The server reads this variable, not `ANTHROPIC_API_KEY`. |
 | `APEX_OPENAI_API_KEY` | none | OpenAI API key. |
 | `APEX_GEMINI_API_KEY` | none | Google Gemini API key. |
-| `APEX_ANTHROPIC_MODEL`, `APEX_OPENAI_MODEL`, `APEX_GEMINI_MODEL` | by task | Use this model for every task of that provider. |
+| `APEX_PERPLEXITY_API_KEY` | none | Perplexity API key. Used only for web research in the AI council. |
+| `APEX_ANTHROPIC_MODEL`, `APEX_OPENAI_MODEL`, `APEX_GEMINI_MODEL`, `APEX_PERPLEXITY_MODEL` | by task | Use this model for every task of that provider. |
 | `APEX_OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Ollama server. Used only when the primary provider is `ollama`. |
 | `APEX_OLLAMA_MODEL` | `llama3.2:3b` | Ollama model. |
 | `APEX_AI_DAILY_BUDGET_USD` | `5` | Paid models are not called once this much has been spent today (UTC). |
+| `APEX_COUNCIL_MAX_COST_USD` | `0.5` | One session of the AI council never costs more than this. A member that could go over it is left out. |
 | `APEX_AI_TIMEOUT_SECONDS` | `60` | How long to wait for a model. |
 
 ## Paper account and risk

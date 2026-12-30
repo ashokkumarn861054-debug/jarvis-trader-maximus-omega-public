@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 import uuid
 from collections.abc import Sequence
-from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, wait
 from dataclasses import dataclass, replace
+from functools import partial
 
 from core.exceptions import (
     ApexError,
@@ -36,8 +38,11 @@ from services.agents.framework import (
     clean,
     parse_params,
 )
+from services.agents.manifest import PAUSE_AFTER, PAUSE_SECONDS
 from services.agents.platform import PlatformData
+from services.agents.pool import Priority, PriorityPool
 from services.agents.registry import get_agent as get_spec
+from services.market_data.providers.base import CircuitBreaker
 
 log = logging.getLogger(__name__)
 
@@ -66,14 +71,44 @@ class _Task:
 
 
 class AgentRunner:
-    def __init__(self, *, workers: int = 8) -> None:
-        self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="agent")
+    """Quick and heavy agents wait in separate queues, so that a long back-test never holds up a price reading."""
+
+    def __init__(self, *, workers: int = 8, heavy_workers: int | None = None) -> None:
+        heavy = heavy_workers or max(2, min(4, (os.cpu_count() or 2) - 1))
+        self._quick, self._heavy = PriorityPool(workers, "agent"), PriorityPool(heavy, "agent-heavy")
+        #: Only agents that failed lately are in here, for the person whose request failed.
+        self._breakers: dict[tuple[str, str], CircuitBreaker] = {}
+        self._lock = threading.Lock()
 
     def close(self) -> None:
-        self._pool.shutdown(wait=False, cancel_futures=True)
+        self._quick.close()
+        self._heavy.close()
 
     def run(self, agent_id: str, request: AgentRequest, data: PlatformData) -> AgentResult:
         return self.run_many([agent_id], request, data)[0]
+
+    def load(self) -> dict[str, dict[str, int]]:
+        pools = {"quick": self._quick, "heavy": self._heavy}
+        return {name: {"workers": p.workers, "waiting": p.waiting} for name, p in pools.items()}
+
+    def resting(self, user_id: str) -> set[str]:
+        """Agents that failed several times in a row for this person and are not tried for now."""
+        with self._lock:
+            return {agent for (user, agent), b in self._breakers.items() if user == user_id and b.state == "open"}
+
+    def _may_run(self, user_id: str, agent_id: str) -> bool:
+        with self._lock:
+            breaker = self._breakers.get((user_id, agent_id))
+        return breaker is None or breaker.allow()
+
+    def _remember(self, user_id: str, agent_id: str, *, broke: bool) -> None:
+        with self._lock:
+            if not broke:
+                self._breakers.pop((user_id, agent_id), None)
+                return
+            key = (user_id, agent_id)
+            breaker = self._breakers.setdefault(key, CircuitBreaker(PAUSE_AFTER, PAUSE_SECONDS))
+        breaker.record_failure()
 
     def run_many(
         self,
@@ -83,32 +118,53 @@ class AgentRunner:
         *,
         session_id: str | None = None,
         deadline_seconds: float = 120.0,
+        priority: Priority = Priority.NOW,
+        cancel: threading.Event | None = None,
     ) -> list[AgentResult]:
         """Every agent gets its own answer; one that fails never stops the others. Order is kept."""
         specs = [get_spec(a) for a in dict.fromkeys(agent_ids)]
+        user = data.caller.user_id
         deadline = time.monotonic() + deadline_seconds
         tasks = {s.id: _Task(s, threading.Event()) for s in specs}
-        futures: dict[Future[AgentResult], str] = {
-            self._pool.submit(self._one, tasks[s.id], request, data): s.id for s in specs
-        }
+        futures: dict[Future[AgentResult], str] = {}
         results: dict[str, AgentResult] = {}
+        broke: set[str] = set()
+        for spec in specs:
+            if self._may_run(user, spec.id):
+                pool = self._heavy if spec.heavy else self._quick
+                futures[pool.submit(priority, partial(self._one, tasks[spec.id], request, data))] = spec.id
+            else:
+                results[spec.id] = self._result(
+                    spec, AgentStatus.PAUSED,
+                    f"It failed {PAUSE_AFTER} times in a row, so it rests for a few minutes and is then tried again.",
+                    0.0,
+                )  # fmt: skip
         pending = set(futures)
         while pending:
             done, pending = wait(pending, timeout=0.05, return_when=FIRST_COMPLETED)
             for future in done:
                 results[futures[future]] = future.result()
             now = time.monotonic()
+            stopped = cancel is not None and cancel.is_set()
             for future in list(pending):
                 task = tasks[futures[future]]
                 late = task.started is not None and now - task.started > task.spec.timeout_seconds
-                if late or now > deadline:
-                    task.cancelled.set()
-                    future.cancel()
-                    pending.discard(future)
-                    results[task.spec.id] = self._result(
-                        task.spec, AgentStatus.TIMEOUT, "It did not finish in time.",
-                        (now - (task.started or now)) * 1000,
-                    )  # fmt: skip
+                if not (late or stopped or now > deadline):
+                    continue
+                task.cancelled.set()
+                future.cancel()
+                pending.discard(future)
+                status, why = (
+                    (AgentStatus.STOPPED, "You stopped it.") if stopped and not late
+                    else (AgentStatus.TIMEOUT, "It did not finish in time.")
+                )  # fmt: skip
+                results[task.spec.id] = self._result(task.spec, status, why, (now - (task.started or now)) * 1000)
+                if late:
+                    broke.add(task.spec.id)
+        broke |= {a for a in futures.values() if results[a].status is AgentStatus.FAILED}
+        for agent_id in futures.values():
+            # Waiting too long in the queue, or being stopped, says nothing against the agent.
+            self._remember(user, agent_id, broke=agent_id in broke)
         ordered = [replace(results[s.id], run_id=f"run_{uuid.uuid4().hex[:24]}") for s in specs]
         self._record(ordered, request, data, session_id)
         return ordered
@@ -120,7 +176,7 @@ class AgentRunner:
         METRICS.observe_ms("agent_duration_ms", duration_ms, division=spec.division)
         return AgentResult(
             spec.id, spec.title, spec.division, status, summary, duration_ms, spec.evidence.value,
-            **fields,  # type: ignore[arg-type]
+            version=spec.exact_version, **fields,  # type: ignore[arg-type]
         )  # fmt: skip
 
     def _one(self, task: _Task, request: AgentRequest, data: PlatformData) -> AgentResult:

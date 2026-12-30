@@ -47,6 +47,32 @@
     "Calling a market risk-on or risk-off uses a fixed cut-off, which is a convention and not a fitted value."
    ],
    "implementation": "services.agents.divisions.a_market:global_market_monitoring",
+   "version": "1.0.0",
+   "code": "f4f147a649d1",
+   "kind": "deterministic",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -99,6 +125,32 @@
     "Uses the large companies this application lists, not every share on the exchange."
    ],
    "implementation": "services.agents.divisions.a_market:equity_market",
+   "version": "1.0.0",
+   "code": "e568051a43b0",
+   "kind": "deterministic",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -144,6 +196,32 @@
     "Needs at least four pairs that connect the currencies."
    ],
    "implementation": "services.agents.divisions.a_market:forex_market",
+   "version": "1.0.0",
+   "code": "4c524eb65dd0",
+   "kind": "statistical",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -189,6 +267,32 @@
     "Covers only the coins this application lists."
    ],
    "implementation": "services.agents.divisions.a_market:cryptocurrency_market",
+   "version": "1.0.0",
+   "code": "0ba6af536a52",
+   "kind": "deterministic",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -233,6 +337,32 @@
     "Funds such as GLD and USO stand in for the metals and oil themselves."
    ],
    "implementation": "services.agents.divisions.a_market:commodity_market",
+   "version": "1.0.0",
+   "code": "26561c47f659",
+   "kind": "deterministic",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -281,6 +411,32 @@
     "The volatility index is available only for India here."
    ],
    "implementation": "services.agents.divisions.a_market:index_market",
+   "version": "1.0.0",
+   "code": "2ee28dcbd4f4",
+   "kind": "deterministic",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -337,6 +493,32 @@
     "The yield change assumes a duration of 16 years for the fund."
    ],
    "implementation": "services.agents.divisions.a_market:fixed_income",
+   "version": "1.0.0",
+   "code": "6dd4978dbff2",
+   "kind": "statistical",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -432,6 +614,32 @@
     "Assumes European options."
    ],
    "implementation": "services.agents.divisions.a_market:derivatives_market",
+   "version": "1.0.0",
+   "code": "7d3ba460ef72",
+   "kind": "deterministic",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -479,6 +687,32 @@
     "The oil fund USO loses value when contracts are rolled, so it is not the oil price itself."
    ],
    "implementation": "services.agents.divisions.a_market:energy_market",
+   "version": "1.0.0",
+   "code": "cd2abd118c43",
+   "kind": "deterministic",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -546,6 +780,32 @@
     "There is no free official feed for all figures, so you enter them with their dates."
    ],
    "implementation": "services.agents.divisions.a_market:macro_economic_intelligence",
+   "version": "1.0.0",
+   "code": "9ae3798f7fb3",
+   "kind": "deterministic",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -592,6 +852,32 @@
     "Many sectors hold only one or two of the listed shares, so a sector can mean a single company."
    ],
    "implementation": "services.agents.divisions.a_market:sector_analysis",
+   "version": "1.0.0",
+   "code": "450afc0039b8",
+   "kind": "deterministic",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -637,6 +923,32 @@
     "Markets close at different hours, which makes same-day links look weaker than they are."
    ],
    "implementation": "services.agents.divisions.a_market:intermarket_relationships",
+   "version": "1.0.0",
+   "code": "d66678ec9e70",
+   "kind": "statistical",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -683,6 +995,32 @@
     "A word list misses irony and context, and cannot tell what the price already reflects."
    ],
    "implementation": "services.agents.divisions.a_market:news_and_events",
+   "version": "1.0.0",
+   "code": "e90976d023f6",
+   "kind": "deterministic",
+   "non_goals": [
+    "It describes how markets moved. It does not say where they go next.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -729,6 +1067,32 @@
     "Averages follow the price, so a trend is seen only after it has begun."
    ],
    "implementation": "services.agents.divisions.b_technical:trend",
+   "version": "1.0.0",
+   "code": "e075d7205221",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -775,6 +1139,32 @@
     "A level describes the past. Nothing forces the price to respect it again."
    ],
    "implementation": "services.agents.divisions.b_technical:support_resistance",
+   "version": "1.0.0",
+   "code": "61153962b17e",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -821,6 +1211,32 @@
     "A turning point is confirmed three bars later, so the newest one can still be missing."
    ],
    "implementation": "services.agents.divisions.b_technical:market_structure",
+   "version": "1.0.0",
+   "code": "5399d6643770",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -868,6 +1284,32 @@
     "A few bars say little on their own; other agents add the wider view."
    ],
    "implementation": "services.agents.divisions.b_technical:price_action",
+   "version": "1.0.0",
+   "code": "028237aab631",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -911,6 +1353,32 @@
     "Rare patterns have too few past cases to judge. The success rate then says nothing."
    ],
    "implementation": "services.agents.divisions.b_technical:candlestick",
+   "version": "1.0.0",
+   "code": "bed44b683030",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -954,6 +1422,32 @@
     "Uses completed bars only, so the running week or month is not included."
    ],
    "implementation": "services.agents.divisions.b_technical:multi_timeframe",
+   "version": "1.0.0",
+   "code": "91c0612e2326",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1000,6 +1494,32 @@
     "Momentum often continues, and it can also end without warning."
    ],
    "implementation": "services.agents.divisions.b_technical:momentum",
+   "version": "1.0.0",
+   "code": "022fb009246a",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1048,6 +1568,32 @@
     "The volatility forecast needs 300 bars and says nothing about direction."
    ],
    "implementation": "services.agents.divisions.b_technical:volatility_agent",
+   "version": "1.0.0",
+   "code": "ce9cac40847f",
+   "kind": "statistical",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1097,6 +1643,32 @@
     "Exchange volume only. Trades outside the exchange are not included."
    ],
    "implementation": "services.agents.divisions.b_technical:volume_agent",
+   "version": "1.0.0",
+   "code": "4e4a3f91ad0a",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1143,6 +1715,32 @@
     "Large traders use it as a yardstick, which does not make it a level that must hold."
    ],
    "implementation": "services.agents.divisions.b_technical:vwap",
+   "version": "1.0.0",
+   "code": "ad6a154c4cb4",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1189,6 +1787,32 @@
     "Bars do not show the exact price of each trade, so volume inside a bar is spread evenly."
    ],
    "implementation": "services.agents.divisions.b_technical:volume_profile",
+   "version": "1.0.0",
+   "code": "472e1de99034",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1235,6 +1859,32 @@
     "Time at a price is not volume. The two can disagree."
    ],
    "implementation": "services.agents.divisions.b_technical:market_profile",
+   "version": "1.0.0",
+   "code": "713a018f5c6f",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1280,6 +1930,32 @@
     "Many breakouts fail. The strategy tests show how often on this instrument."
    ],
    "implementation": "services.agents.divisions.b_technical:breakout_detection",
+   "version": "1.0.0",
+   "code": "65060517a9a7",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1324,6 +2000,32 @@
     "Strong trends produce many false reversal signs."
    ],
    "implementation": "services.agents.divisions.b_technical:reversal_detection",
+   "version": "1.0.0",
+   "code": "78457fbfc4c4",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1367,6 +2069,32 @@
     "Shapes are partly in the eye of the beholder. The fit value says how clean each one is."
    ],
    "implementation": "services.agents.divisions.b_technical:chart_pattern",
+   "version": "1.0.0",
+   "code": "683bf5157c42",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1411,6 +2139,32 @@
     "Agreement between indicators is not proof, because all of them come from the same prices."
    ],
    "implementation": "services.agents.divisions.b_technical:indicator_confluence",
+   "version": "1.0.0",
+   "code": "fafd029cb9f4",
+   "kind": "deterministic",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1482,6 +2236,32 @@
     "One instrument is one history."
    ],
    "implementation": "services.agents.divisions.b_technical:technical_signal_validation",
+   "version": "1.0.0",
+   "code": "99e26adcb433",
+   "kind": "statistical",
+   "non_goals": [
+    "It reads the chart. It does not know news, results, or your own situation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1527,6 +2307,32 @@
     "Describes the past sample. Markets change their behaviour."
    ],
    "implementation": "services.agents.divisions.c_quant:statistical_analysis",
+   "version": "1.0.0",
+   "code": "a5c53a239426",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1615,6 +2421,32 @@
     "A stop can fill at a worse price."
    ],
    "implementation": "services.agents.divisions.c_quant:probability_modeling",
+   "version": "1.0.0",
+   "code": "403801b80622",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1660,6 +2492,32 @@
     "The starting belief is that there is no edge, so short histories barely move it."
    ],
    "implementation": "services.agents.divisions.c_quant:bayesian_inference",
+   "version": "1.0.0",
+   "code": "b8e4c22d2c36",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1704,6 +2562,32 @@
     "Calendar effects that others know about tend to disappear."
    ],
    "implementation": "services.agents.divisions.c_quant:hypothesis_testing",
+   "version": "1.0.0",
+   "code": "84fb5265db24",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1750,6 +2634,32 @@
     "Correlation rises in market falls, just when spreading risk is needed."
    ],
    "implementation": "services.agents.divisions.c_quant:correlation",
+   "version": "1.0.0",
+   "code": "779b57b667e0",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1795,6 +2705,32 @@
     "A past relation can end for good, for example after a merger."
    ],
    "implementation": "services.agents.divisions.c_quant:cointegration",
+   "version": "1.0.0",
+   "code": "1ccce6826743",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1843,6 +2779,32 @@
     "Beta is an average of the period and changes with time."
    ],
    "implementation": "services.agents.divisions.c_quant:regression",
+   "version": "1.0.0",
+   "code": "8a33fbaacc2b",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1895,6 +2857,32 @@
     "Most of the time no model beats 'no change'. Then only the range is meaningful."
    ],
    "implementation": "services.agents.divisions.c_quant:time_series",
+   "version": "1.0.0",
+   "code": "1350842b559b",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 30,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1942,6 +2930,32 @@
     "Share prices almost never pass the strict test. Spreads between two shares sometimes do."
    ],
    "implementation": "services.agents.divisions.c_quant:mean_reversion_research",
+   "version": "1.0.0",
+   "code": "bbab39194bd7",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -1990,6 +3004,32 @@
     "Needs selling short, which delivery trading in Indian shares does not allow."
    ],
    "implementation": "services.agents.divisions.c_quant:statistical_arbitrage",
+   "version": "1.0.0",
+   "code": "7cebf6b70020",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2035,6 +3075,32 @@
     "Only finds candidates. The pair back-test shows whether trading them would have paid."
    ],
    "implementation": "services.agents.divisions.c_quant:pairs_trading_research",
+   "version": "1.0.0",
+   "code": "fbe801b61690",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2081,6 +3147,32 @@
     "The factors come from a small group of large shares and only resemble the academic ones."
    ],
    "implementation": "services.agents.divisions.c_quant:factor_modeling",
+   "version": "1.0.0",
+   "code": "4f5f09eed80a",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2138,6 +3230,32 @@
     "Assumes that the future is made of moves like the past ones. New kinds of shocks are not in it."
    ],
    "implementation": "services.agents.divisions.c_quant:monte_carlo",
+   "version": "1.0.0",
+   "code": "058dc38f8e92",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2199,6 +3317,32 @@
     "Links between markets often change in a crash, so the real range is wider."
    ],
    "implementation": "services.agents.divisions.c_quant:scenario_modeling",
+   "version": "1.0.0",
+   "code": "db261f1f5863",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2244,6 +3388,32 @@
     "The limits between conditions are conventions, not laws."
    ],
    "implementation": "services.agents.divisions.c_quant:regime_detection",
+   "version": "1.0.0",
+   "code": "c75719aa5274",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 30,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2291,6 +3461,32 @@
     "Below about 100 scored forecasts, good and bad luck still dominate."
    ],
    "implementation": "services.agents.divisions.c_quant:forecast_evaluation",
+   "version": "1.0.0",
+   "code": "5cccc3ebb808",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures the past. A pattern that was found is not a promise that it repeats.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2335,6 +3531,32 @@
     "Exists only where a source publishes its book, such as Binance."
    ],
    "implementation": "services.agents.divisions.d_microstructure:order_book",
+   "version": "1.0.0",
+   "code": "b6a2af7fa2bd",
+   "kind": "deterministic",
+   "non_goals": [
+    "It judges how a market can be traded, not whether the trade is a good idea.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2380,6 +3602,32 @@
     "Based on daily bars. It says nothing about single moments of the day."
    ],
    "implementation": "services.agents.divisions.d_microstructure:liquidity",
+   "version": "1.0.0",
+   "code": "7372700f55db",
+   "kind": "deterministic",
+   "non_goals": [
+    "It judges how a market can be traded, not whether the trade is a good idea.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2426,6 +3674,32 @@
     "Needs a source with a live order book."
    ],
    "implementation": "services.agents.divisions.d_microstructure:order_flow_imbalance",
+   "version": "1.0.0",
+   "code": "8215e47d173f",
+   "kind": "deterministic",
+   "non_goals": [
+    "It judges how a market can be traded, not whether the trade is a good idea.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 30,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2471,6 +3745,32 @@
     "For Indian shares the source does not say who started a trade, so the value is an estimate."
    ],
    "implementation": "services.agents.divisions.d_microstructure:cumulative_volume_delta",
+   "version": "1.0.0",
+   "code": "647f7cf57c58",
+   "kind": "deterministic",
+   "non_goals": [
+    "It judges how a market can be traded, not whether the trade is a good idea.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2516,6 +3816,32 @@
     "Needs a source that publishes each trade, such as Binance or Kraken."
    ],
    "implementation": "services.agents.divisions.d_microstructure:trade_flow",
+   "version": "1.0.0",
+   "code": "16afcb25d31b",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges how a market can be traded, not whether the trade is a good idea.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2571,6 +3897,32 @@
     "The square-root law is an average over many markets. Single orders vary widely."
    ],
    "implementation": "services.agents.divisions.d_microstructure:market_impact",
+   "version": "1.0.0",
+   "code": "fbbe25da9090",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges how a market can be traded, not whether the trade is a good idea.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2638,6 +3990,32 @@
     "Fast markets can slip far more than any estimate."
    ],
    "implementation": "services.agents.divisions.d_microstructure:slippage_estimation",
+   "version": "1.0.0",
+   "code": "d7a547d5b8d4",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges how a market can be traded, not whether the trade is a good idea.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2686,6 +4064,32 @@
     "Estimates from daily bars are rough for very liquid shares, where the spread is tiny."
    ],
    "implementation": "services.agents.divisions.d_microstructure:spread_analysis",
+   "version": "1.0.0",
+   "code": "c7040d5e6bfe",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges how a market can be traded, not whether the trade is a good idea.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2732,6 +4136,32 @@
     "The order book inside the auction is not published by the connected sources."
    ],
    "implementation": "services.agents.divisions.d_microstructure:auction_dynamics",
+   "version": "1.0.0",
+   "code": "ba66044fe251",
+   "kind": "deterministic",
+   "non_goals": [
+    "It judges how a market can be traded, not whether the trade is a good idea.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2777,6 +4207,32 @@
     "Nobody can see from bars whether stop orders were really hit."
    ],
    "implementation": "services.agents.divisions.d_microstructure:liquidity_sweep",
+   "version": "1.0.0",
+   "code": "e6056a842507",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges how a market can be traded, not whether the trade is a good idea.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2823,6 +4279,32 @@
     "Paper fills are simulated, so this measures the model of costs and not a real broker."
    ],
    "implementation": "services.agents.divisions.d_microstructure:execution_quality",
+   "version": "1.0.0",
+   "code": "b65e15677771",
+   "kind": "deterministic",
+   "non_goals": [
+    "It judges how a market can be traded, not whether the trade is a good idea.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2867,6 +4349,32 @@
     "Learns only from this instrument's own past prices and volume."
    ],
    "implementation": "services.agents.divisions.e_learning:feature_engineering",
+   "version": "1.0.0",
+   "code": "e5bbd7e83c8d",
+   "kind": "deterministic",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2921,6 +4429,32 @@
     "Learns only from this instrument's own past prices and volume."
    ],
    "implementation": "services.agents.divisions.e_learning:feature_selection",
+   "version": "1.0.0",
+   "code": "66b955884686",
+   "kind": "statistical",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -2979,6 +4513,32 @@
     "One split of the history. The model evaluation agent uses several."
    ],
    "implementation": "services.agents.divisions.e_learning:model_training",
+   "version": "1.0.0",
+   "code": "f50de76ece14",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3032,6 +4592,32 @@
     "On daily prices the usual result is that no model is worth using."
    ],
    "implementation": "services.agents.divisions.e_learning:model_evaluation",
+   "version": "1.0.0",
+   "code": "0c3205e5451b",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 90,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3106,6 +4692,32 @@
     "Learns only from this instrument's own past prices and volume."
    ],
    "implementation": "services.agents.divisions.e_learning:hyperparameter_optimization",
+   "version": "1.0.0",
+   "code": "5e27e6d71d4c",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 120,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3161,6 +4773,32 @@
     "Learns only from this instrument's own past prices and volume."
    ],
    "implementation": "services.agents.divisions.e_learning:xgboost_model",
+   "version": "1.0.0",
+   "code": "45baa4a64316",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3220,6 +4858,32 @@
     "Learns only from this instrument's own past prices and volume."
    ],
    "implementation": "services.agents.divisions.e_learning:random_forest_model",
+   "version": "1.0.0",
+   "code": "cdc0e7e8e090",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3275,6 +4939,32 @@
     "Learns only from this instrument's own past prices and volume."
    ],
    "implementation": "services.agents.divisions.e_learning:deep_learning_model",
+   "version": "1.0.0",
+   "code": "ce4ca44b015a",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 90,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3331,6 +5021,32 @@
     "Learns only from this instrument's own past prices and volume."
    ],
    "implementation": "services.agents.divisions.e_learning:sequence_model",
+   "version": "1.0.0",
+   "code": "a557d1f4d315",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 90,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3388,6 +5104,32 @@
     "Learns only from this instrument's own past prices and volume."
    ],
    "implementation": "services.agents.divisions.e_learning:transformer_model",
+   "version": "1.0.0",
+   "code": "010786a501d6",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 90,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3432,6 +5174,32 @@
     "Unusual does not mean wrong, good, or bad."
    ],
    "implementation": "services.agents.divisions.e_learning:anomaly_detection",
+   "version": "1.0.0",
+   "code": "8db244b4691f",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3486,6 +5254,32 @@
     "Learns only from this instrument's own past prices and volume."
    ],
    "implementation": "services.agents.divisions.e_learning:clustering",
+   "version": "1.0.0",
+   "code": "90bd4d94d237",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 30,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3540,6 +5334,32 @@
     "Calibration cannot add knowledge that the model does not have."
    ],
    "implementation": "services.agents.divisions.e_learning:probability_calibration",
+   "version": "1.0.0",
+   "code": "73dc7df1d9d1",
+   "kind": "statistical",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 30,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3594,6 +5414,32 @@
     "Drift is seen only after it has happened."
    ],
    "implementation": "services.agents.divisions.e_learning:drift_detection",
+   "version": "1.0.0",
+   "code": "5f74a81ccc0a",
+   "kind": "statistical",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 30,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3649,6 +5495,32 @@
     "Effects of related measurements are hard to separate."
    ],
    "implementation": "services.agents.divisions.e_learning:explainability",
+   "version": "1.0.0",
+   "code": "4d869c82d197",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It shows whether a model learned anything. Its output is not a signal to trade.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3699,6 +5571,32 @@
     "One instrument is one history. A strategy that worked once can stop working."
    ],
    "implementation": "services.agents.divisions.f_strategies:trend_following_strategy",
+   "version": "1.0.0",
+   "code": "df4f8c6c15da",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3751,6 +5649,32 @@
     "One instrument is one history. A strategy that worked once can stop working."
    ],
    "implementation": "services.agents.divisions.f_strategies:momentum_strategy",
+   "version": "1.0.0",
+   "code": "acdbfaf2183e",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3801,6 +5725,32 @@
     "One instrument is one history. A strategy that worked once can stop working."
    ],
    "implementation": "services.agents.divisions.f_strategies:mean_reversion_strategy",
+   "version": "1.0.0",
+   "code": "c048250f117e",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3851,6 +5801,32 @@
     "One instrument is one history. A strategy that worked once can stop working."
    ],
    "implementation": "services.agents.divisions.f_strategies:breakout_strategy",
+   "version": "1.0.0",
+   "code": "e9bb2fcaa59f",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3898,6 +5874,32 @@
     "Real scalping competes with firms that are far faster."
    ],
    "implementation": "services.agents.divisions.f_strategies:scalping_strategy",
+   "version": "1.0.0",
+   "code": "b390a783b8fe",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3947,6 +5949,32 @@
     "One instrument is one history. A strategy that worked once can stop working."
    ],
    "implementation": "services.agents.divisions.f_strategies:intraday_strategy",
+   "version": "1.0.0",
+   "code": "3681a543bb35",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -3997,6 +6025,32 @@
     "One instrument is one history. A strategy that worked once can stop working."
    ],
    "implementation": "services.agents.divisions.f_strategies:swing_strategy",
+   "version": "1.0.0",
+   "code": "a0ef45b2ba8b",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4049,6 +6103,32 @@
     "One instrument is one history. A strategy that worked once can stop working."
    ],
    "implementation": "services.agents.divisions.f_strategies:position_strategy",
+   "version": "1.0.0",
+   "code": "2373b2039d76",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4126,6 +6206,32 @@
     "Real premiums are usually higher than the ones from past volatility, which hurts buyers."
    ],
    "implementation": "services.agents.divisions.f_strategies:options_strategy",
+   "version": "1.0.0",
+   "code": "2c4fbb0fb9b7",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4207,6 +6313,32 @@
     "No free source for Indian futures prices is connected, so the market price is not compared."
    ],
    "implementation": "services.agents.divisions.f_strategies:futures_strategy",
+   "version": "1.0.0",
+   "code": "60aa31af0468",
+   "kind": "deterministic",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4271,6 +6403,32 @@
     "One instrument is one history. A strategy that worked once can stop working."
    ],
    "implementation": "services.agents.divisions.f_strategies:pairs_trading_strategy",
+   "version": "1.0.0",
+   "code": "953abf78d963",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4318,6 +6476,32 @@
     "The best method of the past is often not the best one later."
    ],
    "implementation": "services.agents.divisions.f_strategies:portfolio_strategy",
+   "version": "1.0.0",
+   "code": "41b736303df0",
+   "kind": "statistical",
+   "non_goals": [
+    "It judges a rule on past prices. It does not start trading that rule.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4405,6 +6589,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:position_sizing",
+   "version": "1.0.0",
+   "code": "18846890549c",
+   "kind": "deterministic",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4481,6 +6691,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:portfolio_allocation",
+   "version": "1.0.0",
+   "code": "ea574c26cf1d",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4526,6 +6762,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:exposure_monitoring",
+   "version": "1.0.0",
+   "code": "b9e5bdbbd82e",
+   "kind": "deterministic",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4584,6 +6846,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:volatility_adjusted_risk",
+   "version": "1.0.0",
+   "code": "13ebd8e271e6",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4632,6 +6920,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:value_at_risk",
+   "version": "1.0.0",
+   "code": "d57d2e76ba55",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4680,6 +6994,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:conditional_value_at_risk",
+   "version": "1.0.0",
+   "code": "e06d9cd8df75",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4728,6 +7068,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:expected_shortfall",
+   "version": "1.0.0",
+   "code": "b4f6ba2ed507",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4775,6 +7141,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:drawdown_monitoring",
+   "version": "1.0.0",
+   "code": "734c0f9f25ae",
+   "kind": "deterministic",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4820,6 +7212,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:stress_testing",
+   "version": "1.0.0",
+   "code": "9d60ff3d78cf",
+   "kind": "deterministic",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4867,6 +7285,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:liquidity_risk",
+   "version": "1.0.0",
+   "code": "1e642ca94746",
+   "kind": "deterministic",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4912,6 +7356,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:concentration_risk",
+   "version": "1.0.0",
+   "code": "7178667fa53a",
+   "kind": "deterministic",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -4961,6 +7431,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:correlation_risk",
+   "version": "1.0.0",
+   "code": "f6c4a7480cf6",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5007,6 +7503,32 @@
     "One in 1,000 days is an extrapolation from a few dozen bad days."
    ],
    "implementation": "services.agents.divisions.g_risk:tail_risk",
+   "version": "1.0.0",
+   "code": "e6b153ae028f",
+   "kind": "statistical",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5057,6 +7579,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:risk_limit_enforcement",
+   "version": "1.0.0",
+   "code": "07d6e4d2a1c6",
+   "kind": "deterministic",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5113,6 +7661,32 @@
     "Looks at your paper account only."
    ],
    "implementation": "services.agents.divisions.g_risk:circuit_breaker_monitoring",
+   "version": "1.0.0",
+   "code": "3687363c87f7",
+   "kind": "deterministic",
+   "non_goals": [
+    "It measures risk. It does not say that a risk is acceptable to you.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5256,6 +7830,32 @@
     "The answer holds for this moment. The order is checked again when you place it."
    ],
    "implementation": "services.agents.divisions.h_execution:order_validation",
+   "version": "1.0.0",
+   "code": "fffa03c9aa92",
+   "kind": "deterministic",
+   "non_goals": [
+    "It prepares and reviews execution. The order itself takes your own confirmation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5303,6 +7903,32 @@
     "The assessment of rules is a summary of public sources, not legal advice."
    ],
    "implementation": "services.agents.divisions.h_execution:order_routing",
+   "version": "1.0.0",
+   "code": "7fb245fb052f",
+   "kind": "deterministic",
+   "non_goals": [
+    "It prepares and reviews execution. The order itself takes your own confirmation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5387,6 +8013,32 @@
     "This is a plan. Nothing is sent, and the paper account has no automatic slicing."
    ],
    "implementation": "services.agents.divisions.h_execution:execution_planning",
+   "version": "1.0.0",
+   "code": "99066dafaf6f",
+   "kind": "deterministic",
+   "non_goals": [
+    "It prepares and reviews execution. The order itself takes your own confirmation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5466,6 +8118,32 @@
     "This is a plan. Nothing is sent, and the paper account has no automatic slicing."
    ],
    "implementation": "services.agents.divisions.h_execution:vwap_execution",
+   "version": "1.0.0",
+   "code": "933857aa145a",
+   "kind": "deterministic",
+   "non_goals": [
+    "It prepares and reviews execution. The order itself takes your own confirmation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5549,6 +8227,32 @@
     "This is a plan. Nothing is sent, and the paper account has no automatic slicing."
    ],
    "implementation": "services.agents.divisions.h_execution:twap_execution",
+   "version": "1.0.0",
+   "code": "8483607bd371",
+   "kind": "deterministic",
+   "non_goals": [
+    "It prepares and reviews execution. The order itself takes your own confirmation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5629,6 +8333,32 @@
     "Based on daily highs and lows."
    ],
    "implementation": "services.agents.divisions.h_execution:limit_order_logic",
+   "version": "1.0.0",
+   "code": "b321bf4048ae",
+   "kind": "statistical",
+   "non_goals": [
+    "It prepares and reviews execution. The order itself takes your own confirmation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5702,6 +8432,32 @@
     "Conditions can change in the second after the check."
    ],
    "implementation": "services.agents.divisions.h_execution:market_order_safeguards",
+   "version": "1.0.0",
+   "code": "54e46fc7e975",
+   "kind": "deterministic",
+   "non_goals": [
+    "It prepares and reviews execution. The order itself takes your own confirmation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5748,6 +8504,32 @@
     "Paper slippage comes from a model, so it changes with spread, size, and volatility only."
    ],
    "implementation": "services.agents.divisions.h_execution:slippage_monitoring",
+   "version": "1.0.0",
+   "code": "e1aac11dfd61",
+   "kind": "deterministic",
+   "non_goals": [
+    "It prepares and reviews execution. The order itself takes your own confirmation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5795,6 +8577,32 @@
     "The day's range is known only afterwards, so the best price could not have been aimed at."
    ],
    "implementation": "services.agents.divisions.h_execution:fill_quality_analysis",
+   "version": "1.0.0",
+   "code": "a6ad633ec1ae",
+   "kind": "deterministic",
+   "non_goals": [
+    "It prepares and reviews execution. The order itself takes your own confirmation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5866,6 +8674,32 @@
     "Two equal orders can be intended."
    ],
    "implementation": "services.agents.divisions.h_execution:duplicate_order_prevention",
+   "version": "1.0.0",
+   "code": "63ab2ea2341f",
+   "kind": "deterministic",
+   "non_goals": [
+    "It prepares and reviews execution. The order itself takes your own confirmation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5914,6 +8748,32 @@
     "Without a connected broker there is only one set of books to check."
    ],
    "implementation": "services.agents.divisions.h_execution:broker_reconciliation",
+   "version": "1.0.0",
+   "code": "b674f546dc6c",
+   "kind": "deterministic",
+   "non_goals": [
+    "It prepares and reviews execution. The order itself takes your own confirmation.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -5963,6 +8823,32 @@
     "Recognises English words only. The AI planner, when a model is set up, understands more."
    ],
    "implementation": "services.agents.divisions.i_operations:task_planning",
+   "version": "1.0.0",
+   "code": "374794e2937d",
+   "kind": "deterministic",
+   "non_goals": [
+    "It watches this application. It repairs nothing and changes no setting by itself.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6009,6 +8895,32 @@
     "Covers your own most recent 500 runs."
    ],
    "implementation": "services.agents.divisions.i_operations:agent_orchestration",
+   "version": "1.0.0",
+   "code": "ef4d498a1e8b",
+   "kind": "deterministic",
+   "non_goals": [
+    "It watches this application. It repairs nothing and changes no setting by itself.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6066,6 +8978,32 @@
     "An exchange holiday that the calendar does not know looks like a missing day."
    ],
    "implementation": "services.agents.divisions.i_operations:data_quality_monitoring",
+   "version": "1.0.0",
+   "code": "a39890dde6fe",
+   "kind": "deterministic",
+   "non_goals": [
+    "It watches this application. It repairs nothing and changes no setting by itself.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6110,6 +9048,32 @@
     "Sees only what has been tried: an unused source can be broken without showing it."
    ],
    "implementation": "services.agents.divisions.i_operations:failure_detection",
+   "version": "1.0.0",
+   "code": "434788917f80",
+   "kind": "deterministic",
+   "non_goals": [
+    "It watches this application. It repairs nothing and changes no setting by itself.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6153,6 +9117,32 @@
     "Gives advice only. It restarts and changes nothing."
    ],
    "implementation": "services.agents.divisions.i_operations:recovery_coordination",
+   "version": "1.0.0",
+   "code": "e5f201df7204",
+   "kind": "deterministic",
+   "non_goals": [
+    "It watches this application. It repairs nothing and changes no setting by itself.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6197,6 +9187,32 @@
     "Checks the settings of this process only, not of a server in front of it."
    ],
    "implementation": "services.agents.divisions.i_operations:configuration_validation",
+   "version": "1.0.0",
+   "code": "51f14e879eb6",
+   "kind": "deterministic",
+   "non_goals": [
+    "It watches this application. It repairs nothing and changes no setting by itself.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6243,6 +9259,32 @@
     "Shows your own events only."
    ],
    "implementation": "services.agents.divisions.i_operations:audit_monitoring",
+   "version": "1.0.0",
+   "code": "35fa09be8f41",
+   "kind": "deterministic",
+   "non_goals": [
+    "It watches this application. It repairs nothing and changes no setting by itself.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6290,6 +9332,32 @@
     "Describes this machine at this moment."
    ],
    "implementation": "services.agents.divisions.i_operations:resource_monitoring",
+   "version": "1.0.0",
+   "code": "38f024e468b2",
+   "kind": "deterministic",
+   "non_goals": [
+    "It watches this application. It repairs nothing and changes no setting by itself.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6336,6 +9404,32 @@
     "Notifications are shown inside the application only."
    ],
    "implementation": "services.agents.divisions.i_operations:notification_management",
+   "version": "1.0.0",
+   "code": "708ae624df40",
+   "kind": "deterministic",
+   "non_goals": [
+    "It watches this application. It repairs nothing and changes no setting by itself.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6384,6 +9478,32 @@
     "Health of this server process only."
    ],
    "implementation": "services.agents.divisions.i_operations:system_health",
+   "version": "1.0.0",
+   "code": "c35596fabc26",
+   "kind": "deterministic",
+   "non_goals": [
+    "It watches this application. It repairs nothing and changes no setting by itself.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6446,6 +9566,32 @@
     "A test that passes here can still fail tomorrow."
    ],
    "implementation": "services.agents.divisions.j_governance:strategy_review",
+   "version": "1.0.0",
+   "code": "435fe1f0ce9d",
+   "kind": "deterministic",
+   "non_goals": [
+    "It looks for faults in the work of others. Finding none is not proof that there are none.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6506,6 +9652,32 @@
     "A source that revises its history makes an old test differ without any fault."
    ],
    "implementation": "services.agents.divisions.j_governance:backtest_integrity",
+   "version": "1.0.0",
+   "code": "dc6708311cc3",
+   "kind": "deterministic",
+   "non_goals": [
+    "It looks for faults in the work of others. Finding none is not proof that there are none.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 90.0,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6560,6 +9732,32 @@
     "Catches leaks in the pipeline, not ones built into the source's data."
    ],
    "implementation": "services.agents.divisions.j_governance:data_leakage_detection",
+   "version": "1.0.0",
+   "code": "ef5e02fd685c",
+   "kind": "machine_learning",
+   "non_goals": [
+    "It looks for faults in the work of others. Finding none is not proof that there are none.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 60.0,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6622,6 +9820,32 @@
     "Low numbers do not prove an edge; they only fail to show that it was luck."
    ],
    "implementation": "services.agents.divisions.j_governance:overfitting_detection",
+   "version": "1.0.0",
+   "code": "aa276a833af3",
+   "kind": "statistical",
+   "non_goals": [
+    "It looks for faults in the work of others. Finding none is not proof that there are none.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6671,6 +9895,32 @@
     "Delisted instruments are not available from the free sources, so this can warn but not correct."
    ],
    "implementation": "services.agents.divisions.j_governance:survivorship_bias",
+   "version": "1.0.0",
+   "code": "535e4fd45f48",
+   "kind": "deterministic",
+   "non_goals": [
+    "It looks for faults in the work of others. Finding none is not proof that there are none.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6716,6 +9966,32 @@
     "Checks the built-in strategies on this instrument's bars, at several cut points."
    ],
    "implementation": "services.agents.divisions.j_governance:look_ahead_bias",
+   "version": "1.0.0",
+   "code": "24e7c235a9d7",
+   "kind": "deterministic",
+   "non_goals": [
+    "It looks for faults in the work of others. Finding none is not proof that there are none.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 90.0,
+    "queue": "heavy",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6761,6 +10037,32 @@
     "The ceilings are conventions, not science."
    ],
    "implementation": "services.agents.divisions.j_governance:risk_policy_review",
+   "version": "1.0.0",
+   "code": "aeb62271ffec",
+   "kind": "deterministic",
+   "non_goals": [
+    "It looks for faults in the work of others. Finding none is not proof that there are none.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6810,6 +10112,32 @@
     "Few forecasts say little. Overlapping ones are not independent."
    ],
    "implementation": "services.agents.divisions.j_governance:model_performance_review",
+   "version": "1.0.0",
+   "code": "ec98f2547a14",
+   "kind": "deterministic",
+   "non_goals": [
+    "It looks for faults in the work of others. Finding none is not proof that there are none.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6857,6 +10185,32 @@
     "Covers your own account and keys."
    ],
    "implementation": "services.agents.divisions.j_governance:trading_permission_review",
+   "version": "1.0.0",
+   "code": "b3062b512442",
+   "kind": "deterministic",
+   "non_goals": [
+    "It looks for faults in the work of others. Finding none is not proof that there are none.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {
@@ -6902,6 +10256,32 @@
     "Agreement shows the arithmetic is right, not that the inputs are."
    ],
    "implementation": "services.agents.divisions.j_governance:independent_verification",
+   "version": "1.0.0",
+   "code": "ff0a40c735a7",
+   "kind": "deterministic",
+   "non_goals": [
+    "It looks for faults in the work of others. Finding none is not proof that there are none.",
+    "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
+   ],
+   "budget": {
+    "seconds": 20.0,
+    "queue": "quick",
+    "paid_calls": 0
+   },
+   "on_failure": {
+    "missing_data": "It says what is missing. Nothing is put in its place.",
+    "timeout_or_crash": "The other agents go on. It is not repeated, because it would give the same result.",
+    "pause_after_failures_in_a_row": 3,
+    "pause_seconds": 300.0
+   },
+   "record": {
+    "table": "agent_runs",
+    "holds": "who asked, instrument, result, sources, warnings, status, duration, and this version",
+    "metrics": [
+     "agent_runs_total",
+     "agent_duration_ms"
+    ]
+   },
    "status": "verified",
    "test_evidence": [
     {

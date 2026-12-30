@@ -334,7 +334,7 @@ def settings_view(settings: Settings) -> dict[str, Any]:
     env = environment()
     keys = {
         "anthropic": settings.anthropic_api_key, "openai": settings.openai_api_key,
-        "gemini": settings.gemini_api_key,
+        "gemini": settings.gemini_api_key, "perplexity": settings.perplexity_api_key,
     }  # fmt: skip
     return {
         "env": settings.env,

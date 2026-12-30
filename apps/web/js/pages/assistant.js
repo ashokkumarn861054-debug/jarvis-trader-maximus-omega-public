@@ -2,9 +2,9 @@
 import { api } from "../api.js";
 import { lean, sourcesTable, statusChip } from "../agentview.js";
 import { mountOrb } from "../orb.js";
+import { proposalView } from "../proposal.js";
 import { symbolBox } from "../symbolbox.js";
-import { amount, button, card, check, chip, evidence, facts, field, h, input, load, money, notice, num, pageHead, pct, price, problem, put, select, table, when, words } from "../ui.js";
-import { ticket } from "../ticket.js";
+import { button, card, check, chip, evidence, facts, field, h, load, money, notice, num, pageHead, pct, problem, put, select, table, when, words } from "../ui.js";
 
 const FRAMES = [["D1", "Daily"], ["W1", "Weekly"], ["H4", "4 hours"], ["H1", "1 hour"], ["M15", "15 minutes"], ["M5", "5 minutes"]];
 const EXAMPLES = ["Should I buy Reliance?", "How far could Nifty move in a month?", "How risky is my portfolio?", "Review my recent trades", "Is the system healthy?"];
@@ -21,31 +21,6 @@ function prose(text) {
     } else blocks.push(line);
   }
   return blocks.map((b) => (Array.isArray(b) ? list(b) : h("p", { class: "wrap" }, b)));
-}
-
-function proposalView(proposal, ctx) {
-  if (!proposal) return null;
-  if (proposal.action === "consider_closing") return notice("", "You hold this instrument", [proposal.reason, " ", h("a", { href: "#/trade" }, "Open the trading page"), "."]);
-  if (proposal.action !== "consider_paper_order") return notice("", "No order suggested", proposal.reason);
-  const { order } = proposal;
-  const form = h("div");
-  return h("div", { class: "stack" },
-    h("h3", null, "A paper order to consider"),
-    facts([
-      ["Order", `${order.side === "BUY" ? "Buy" : "Sell"} ${amount(order.quantity_lots)} ${order.instrument} at the market price`],
-      ["Estimated price", price(proposal.estimated_fill_price)],
-      ["Stop loss", price(order.stop_loss)],
-      ["Take profit", price(order.take_profit)],
-      ["Charges", proposal.charges === null || proposal.charges === undefined ? "–" : money(proposal.charges, ctx.currency)],
-    ]),
-    proposal.proven === false ? notice("warn", "No proof behind it", "None of the tests found a signal that predicts this market better than chance. Use the order to practise, not because it is likely to win.") : null,
-    proposal.risk_allows ? notice("good", "The risk check allows it", proposal.note) : notice("warn", "The risk check refuses it", [list(proposal.risk_reasons || []), proposal.note]),
-    ctx.can("demo") ? h("div", null, button("Open in an order form", () => {
-      const made = ticket(ctx, { symbol: order.instrument, side: order.side, onPlaced: () => ctx.refreshCounts() });
-      made.fill?.({ quantity: order.quantity_lots, stop: order.stop_loss, target: order.take_profit });
-      put(form, made);
-    })) : null,
-    form);
 }
 
 function answerView(answer, ctx) {
@@ -145,7 +120,8 @@ export async function page(root, params, ctx) {
   question.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); ask(); } });
 
   put(root,
-    pageHead("Ask JARVIS", "Ask about an instrument, your paper account, or the system. JARVIS picks specialist agents, weighs what they find, and says where they disagree. It never places an order."),
+    pageHead("Ask JARVIS", "Ask about an instrument, your paper account, or the system. JARVIS picks specialist agents, weighs what they find, and says where they disagree. It never places an order.",
+      h("a", { class: "button small", href: "#/council" }, "Several AI models on one question")),
     h("div", { class: "grid" },
       h("div", { class: "w8 stack" }, card("Ask", { wide: "hud" }, can ? form : notice("", "Your role can read answers but not ask", "Ask an administrator for the trader role."), talk)),
       h("div", { class: "w4 stack" }, card(null, {}, h("div", { class: "orb-panel" }, canvas, h("div", { class: "orb-name" }, "JARVIS"), state)), card("Earlier questions", { kind: "account" }, history), card("Language model", {}, model))));

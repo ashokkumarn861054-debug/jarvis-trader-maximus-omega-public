@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import Enum, StrEnum
+from functools import cached_property
 from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
@@ -24,6 +25,7 @@ from core.contracts.market import CandleSeries, OrderBookSnapshot, TradePrint
 from core.contracts.schemas import MarketQuote
 from core.contracts.vocabulary import EvidenceLabel, Timeframe
 from core.exceptions import ApexError, InsufficientDataError, InvalidRequestError, PermissionDeniedError
+from services.agents.manifest import declaration, fingerprint, version_of
 from services.agents.tools import counted, has_range, number
 from services.markets.instruments import Instrument, MarketCategory, SupportState, all_instruments, get_instrument
 
@@ -81,6 +83,10 @@ class AgentStatus(StrEnum):
     DENIED = "denied"
     TIMEOUT = "timeout"
     FAILED = "failed"
+    #: It failed several times in a row and rests for a few minutes.
+    PAUSED = "paused"
+    #: The person stopped the work before this agent was done.
+    STOPPED = "stopped"
 
 
 class NotApplicable(ApexError):  # noqa: N818 - it is a normal answer, not an error
@@ -134,6 +140,11 @@ class AgentSpec:
     def permissions(self) -> tuple[Permission, ...]:
         return tuple(dict.fromkeys(PERMISSION_FOR[need] for need in self.needs))
 
+    @cached_property
+    def exact_version(self) -> str:
+        """The version and the code behind it, kept with every result."""
+        return f"{version_of(self.id)}+{fingerprint(self.run)}"
+
     def as_dict(self) -> dict[str, Any]:
         module = self.run.__module__
         return {
@@ -154,6 +165,7 @@ class AgentSpec:
             "outputs": dict(self.outputs),
             "limitations": list(self.limitations),
             "implementation": f"{module}:{self.run.__name__}",
+            **declaration(self.id, self.division, self.run, self.timeout_seconds, self.heavy),
         }
 
 
@@ -536,6 +548,7 @@ class AgentResult:
     sources: list[dict[str, Any]] = field(default_factory=list)
     is_real_data: bool | None = None
     run_id: str | None = None
+    version: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {**dataclasses.asdict(self), "status": self.status.value, "duration_ms": round(self.duration_ms, 1)}

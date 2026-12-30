@@ -187,6 +187,7 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | Method | Path | Permission | What it does |
 |---|---|---|---|
 | GET | `/agents` | read | Every specialist agent with what it does, what it may read, and what it cannot do. |
+| GET | `/agents/status` | read | How the agents did for you lately, which ones rest after repeated failures, and how busy the workers are. |
 | GET | `/agents/runs` | read | Your recent agent runs. |
 | GET | `/agents/runs/{run_id}` | read | One agent run with its inputs and result. |
 | GET | `/agents/{agent_id}` | read | One agent: what it does, what it needs, and its limits. |
@@ -195,9 +196,20 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | POST | `/assistant/ask` | analyze | The supervisor plans, runs agents, checks the result, and answers. It never places an order. |
 | GET | `/assistant/answers` | read | Your past assistant answers. |
 | GET | `/assistant/answers/{session_id}` | read | One past assistant answer. |
-| GET | `/ai/status` | read | Which language models are set up, what they cost, and what was spent today. |
 | POST | `/agent/run` | analyze | Ask the assistant a question about one instrument. |
 | POST | `/agent/specialists` | analyze | Run the agents used for a market analysis and return each result. |
+
+## AI council
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/council` | read | The four AI identities with their real models, the desks of local agents, and what one session may cost. |
+| POST | `/council/sessions` | analyze | Start a session. It runs in the background; read it by its id to follow the eight steps. |
+| GET | `/council/sessions` | read | Your past council sessions. |
+| GET | `/council/sessions/{session_id}` | read | One session: its steps, the members' claims, disagreements, checks, summary, and any proposed paper order. |
+| POST | `/council/sessions/{session_id}/cancel` | analyze | Stop your running session. Calls to a model that have begun are still paid for. |
+| GET | `/ai/status` | read | Which language models are set up, what they cost, and what was spent today. |
+| GET | `/ai/usage` | read | Calls, failures, tokens, cost, and speed of the language models. ``everyone`` is for administrators. |
 
 ## Intelligence
 

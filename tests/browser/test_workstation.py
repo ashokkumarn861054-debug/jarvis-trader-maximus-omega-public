@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -17,6 +18,8 @@ import uvicorn
 
 from core.contracts.market import OrderBookSnapshot
 from core.contracts.vocabulary import Timeframe
+from services.ai_gateway.contracts import AIProviderError, AIRequest, AITask
+from tests.support.ai import FakeProvider, says
 from tests.support.broker import KEY
 from tests.support.server import SHARE, Server, make_server
 
@@ -32,6 +35,25 @@ def _browser_problem() -> str | None:
         return "Node.js is not installed"
     probe = subprocess.run([node, "-e", "require('playwright')"], capture_output=True, timeout=60, check=False)
     return None if probe.returncode == 0 else "the 'playwright' package for Node.js is not installed"
+
+
+def _auditor(request: AIRequest) -> str:
+    """A pretend member of the council: one claim that its evidence supports, and one with a made-up number."""
+    if request.task is not AITask.ANALYZE:
+        raise AIProviderError("server", "This pretend member only sits in the council.")
+    trend = re.search(r"E\d+", request.prompt)
+    assert trend is not None
+    claim = {
+        "direction": "none",
+        "certainty": "medium",
+        "kind": "reading",
+        "evidence": [trend.group()],
+        "rationale": "R.",
+    }
+    return json.dumps({
+        "claims": [{"text": "The result describes the past.", **claim}, {"text": "It rises 4711 points.", **claim}],
+        "missing": ["The newest quarterly result"], "would_change_my_mind": "A close below the average.",
+    })  # fmt: skip
 
 
 def _controls(server: Server) -> None:
@@ -55,7 +77,9 @@ def _controls(server: Server) -> None:
 
 @pytest.fixture
 def address(tmp_path: Path) -> Iterator[str]:
-    server = make_server(tmp_path, with_broker=True, live_trading_enabled=True)
+    empty = [FakeProvider(name, says(""), configured=False) for name in ("openai", "gemini", "perplexity")]
+    ai = [FakeProvider("anthropic", says(_auditor)), *empty]
+    server = make_server(tmp_path, with_broker=True, live_trading_enabled=True, ai=ai)
     assert server.broker is not None
     server.broker.prices[KEY] = (999.9, 1000.1)
     _controls(server)
@@ -103,4 +127,4 @@ def test_the_workstation_works_in_a_browser(address: str, tmp_path: Path) -> Non
     steps = json.loads(done.stdout.strip().splitlines()[-1])
     failed = [f"{s['name']}: {s.get('detail')}" for s in steps if not s["ok"]]
     assert not failed, "\n".join(failed)
-    assert len(steps) >= 45
+    assert len(steps) >= 47

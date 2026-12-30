@@ -1,16 +1,19 @@
-"""OpenAI, Gemini, and Ollama, through their documented HTTP interfaces."""
+"""OpenAI, Gemini, Perplexity, and Ollama, through their documented HTTP interfaces."""
 
 from __future__ import annotations
 
 import base64
 import copy
+import math
+import re
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from pydantic import BaseModel
 
-from services.ai_gateway.contracts import AIImage, AIProviderError, AIRequest, ModelSpec, RawReply
+from services.ai_gateway.contracts import AIImage, AIProviderError, AIRequest, AISource, AITask, ModelSpec, RawReply
 
 #: Rules that strict schemas do not accept. The gateway checks them itself after the answer arrives.
 _UNSUPPORTED = frozenset(
@@ -198,6 +201,93 @@ class GeminiProvider(_HttpProvider):
         return RawReply(
             text, str(data.get("modelVersion") or model.id), used_in, used_out,
             _count(usage.get("cachedContentTokenCount")),
+        )  # fmt: skip
+
+
+_INVISIBLE = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]+")
+
+
+def _words(value: Any, limit: int) -> str:
+    """Somebody else's text as one plain line, without characters that hide or reorder it."""
+    return " ".join(_INVISIBLE.sub(" ", str(value or "")).split())[:limit]
+
+
+class PerplexityProvider(_HttpProvider):
+    """The Agent API: https://docs.perplexity.ai/api-reference/agent-post
+
+    It searches the web and answers from what it found. The pages come from the search result itself and never from the
+    answer's text, because a model can write an address that does not exist.
+    """
+
+    id = "perplexity"
+    title = "Perplexity"
+    key_variable = "APEX_PERPLEXITY_API_KEY"
+
+    def __init__(self, api_key: str | None, timeout: float, client: httpx.Client | None = None) -> None:
+        super().__init__("https://api.perplexity.ai/v1", timeout, client)
+        self._key = api_key
+
+    def configured(self) -> bool:
+        return bool(self._key)
+
+    @staticmethod
+    def _sources(output: list[Any]) -> tuple[AISource, ...]:
+        found: dict[int, AISource] = {}
+        for item in output:
+            for row in (item.get("results") or []) if item.get("type") == "search_results" else []:
+                address = str(row.get("url") or "")
+                parts = urlsplit(address)
+                number = row.get("id")
+                if not isinstance(number, int) or parts.scheme not in ("http", "https") or not parts.hostname:
+                    continue
+                found.setdefault(
+                    number,
+                    AISource(
+                        number, _words(row.get("title"), 200) or parts.hostname, address[:600],
+                        _words(row.get("snippet"), 1_200), _words(row.get("date"), 40) or None,
+                    ),
+                )  # fmt: skip
+        return tuple(found[n] for n in sorted(found))
+
+    def complete(self, request: AIRequest, model: ModelSpec, effort: str) -> RawReply:
+        body: dict[str, Any] = {
+            "model": model.id,
+            "instructions": request.system,
+            "input": request.prompt,
+            "max_output_tokens": request.max_output_tokens,
+            # Hides the answer from later calls. Perplexity's own terms say what it still keeps.
+            "store": False,
+        }
+        if request.task is AITask.RESEARCH:
+            search: dict[str, Any] = {"type": "web_search", "max_results": 8}
+            if request.recency:
+                search["filters"] = {"search_recency_filter": request.recency}
+            body["tools"] = [search]
+            body["max_steps"] = 4
+        if request.schema is not None:
+            body["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": request.schema.__name__, "schema": strict_schema(request.schema)},
+            }
+        data = self._post("/agent", body, {"Authorization": f"Bearer {self._key}"})
+        usage = data.get("usage") or {}
+        used_in, used_out = _count(usage.get("input_tokens")), _count(usage.get("output_tokens"))
+        cached = _count((usage.get("input_tokens_details") or {}).get("cache_read_input_tokens"))
+        billed = (usage.get("cost") or {}).get("total_cost")
+        output = [item for item in data.get("output") or [] if isinstance(item, dict)]
+        text = "".join(
+            str(part.get("text", ""))
+            for item in output if item.get("type") == "message"
+            for part in item.get("content") or [] if part.get("type") == "output_text"
+        )  # fmt: skip
+        if data.get("status") != "completed" or not text.strip():
+            kind = "cut_off" if data.get("status") == "incomplete" else "invalid_answer"
+            raise AIProviderError(
+                kind, "Perplexity's answer is not complete.", input_tokens=used_in, output_tokens=used_out
+            )
+        return RawReply(
+            text, str(data.get("model") or model.id), used_in, used_out, cached, self._sources(output),
+            float(billed) if isinstance(billed, int | float) and math.isfinite(billed) and billed >= 0 else None,
         )  # fmt: skip
 
 

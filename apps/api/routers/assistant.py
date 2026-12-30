@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -14,6 +15,7 @@ from core.exceptions import NotFoundError
 from infrastructure.database.models import AgentRunRecord, AnalysisRecord
 from services.accounts.permissions import ANALYZE, READ, Principal
 from services.agents.framework import AGENTS, DIVISIONS, AgentRequest
+from services.agents.history import recent
 from services.agents.planner import agents_for
 from services.agents.platform import Caller, PlatformData
 from services.agents.runner import get_spec
@@ -79,6 +81,18 @@ def list_agents(request: Request, caller: Reader) -> dict[str, Any]:
         "count": len(AGENTS),
         "divisions": [{"id": k, "title": v} for k, v in DIVISIONS.items()],
         "agents": [spec.as_dict() for spec in AGENTS.values()],
+    }
+
+
+@router.get("/agents/status")
+def agents_status(request: Request, caller: Reader, days: Annotated[int, Query(ge=1, le=90)] = 7) -> dict[str, Any]:
+    """How the agents did for you lately, which ones rest after repeated failures, and how busy the workers are."""
+    container = get_container(request)
+    return {
+        "days": days,
+        "agents": recent(container.db, caller.user_id, container.clock() - timedelta(days=days)),
+        "resting": sorted(container.agent_runner.resting(caller.user_id)),
+        "load": container.agent_runner.load(),
     }
 
 
@@ -191,12 +205,6 @@ def answer(session_id: str, request: Request, caller: Reader) -> dict[str, Any]:
         if row is None or row.user_id != caller.user_id:
             raise NotFoundError("There is no answer with that id.")
         return {**row.report_json, "created_at": row.created_at.isoformat()}
-
-
-@router.get("/ai/status")
-def ai_status(request: Request, caller: Reader) -> dict[str, Any]:
-    """Which language models are set up, what they cost, and what was spent today."""
-    return get_container(request).ai.status()
 
 
 # Kept so that programs written for the previous release still work.

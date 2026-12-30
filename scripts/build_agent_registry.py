@@ -1,7 +1,10 @@
 """Write the machine-readable agent registry and the agent guide from the code and a test run.
 
     pytest tests/agents --junitxml=agents.xml
-    python scripts/build_agent_registry.py agents.xml
+    python scripts/build_agent_registry.py agents.xml [--same-results]
+
+When the code of an agent changed, its version in ``services/agents/manifest.py`` has to go up, because stored results
+name the version that calculated them. ``--same-results`` says that a change cannot alter any result.
 
 An agent is ``verified`` only when its own behaviour test, its contract test, and its no-data test all passed in
 that run. Anything else is ``implemented_unverified``. Outputs: ``agents_registry.json`` and ``docs/AGENTS.md``.
@@ -21,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from services.agents.framework import DIVISIONS, AgentSpec  # noqa: E402
+from services.agents.manifest import FIRST_VERSION, PAUSE_AFTER, PAUSE_SECONDS  # noqa: E402
 from services.agents.registry import by_division  # noqa: E402
 
 
@@ -94,6 +98,17 @@ def build(junit: Path) -> dict[str, Any]:
     }
 
 
+def unversioned_changes(before: dict[str, Any], now: dict[str, Any]) -> list[str]:
+    """Agents whose code differs from the last registry although their version is the same."""
+    known = {a["id"]: a for a in before.get("agents", []) if "code" in a}
+    return [
+        a["id"] for a in now["agents"]
+        if a["id"] in known and a["code"] != known[a["id"]]["code"] and a["version"] == known[a["id"]]["version"]
+    ]  # fmt: skip
+
+
+_KINDS = {"deterministic": "fixed rules", "statistical": "statistics", "machine_learning": "machine learning"}
+
 #: The guide says what an agent reads in words a person would use.
 _NEEDS = {
     "bars": "price history",
@@ -119,28 +134,50 @@ def guide(registry: dict[str, Any]) -> str:
         f"{registry['total']} agents are registered; {registry['verified']} have passing behaviour, contract, and "
         "no-data tests. " + registry["note"],
         "",
-        "Every agent declares what data it needs, how long it may run, and its limits. An agent that lacks data "
-        "says so instead of answering. The full record, with inputs, outputs, and test names, is in "
-        "[`agents_registry.json`](../agents_registry.json).",
+        "The full record of each agent, with inputs, outputs, limits, and test names, is in "
+        '[`agents_registry.json`](../agents_registry.json). The page "Agents" shows the same and runs them.',
+        "",
+        "## Rules for all of them",
+        "",
+        "- An agent reads only the kinds of data it declared. Asking for anything else ends the run as denied.",
+        "- None has a way to an order, a limit, a permission, or a secret, and none asks a language model.",
+        "- One that lacks data says what is missing. Nothing is put in its place.",
+        "- Quick and heavy agents wait in separate queues, and a person's direct request goes before background work.",
+        "- Each has a time limit. A run can be stopped, and what was stopped is reported as stopped.",
+        f"- After {PAUSE_AFTER} crashes or timeouts in a row an agent rests for {PAUSE_SECONDS / 60:.0f} minutes for "
+        "that person. The others go on.",
+        "- It is not repeated after a failure, because the same input gives the same result.",
+        "- Every run is stored with who asked, the instrument, the result, the prices used, the duration, and the "
+        "version and code that calculated it.",
+        "- The kind says how it works: fixed rules, statistics (its result has an uncertainty), or machine learning "
+        "(judged on bars it did not see).",
     ]
     for letter, title in registry["divisions"].items():
         members = [a for a in registry["agents"] if a["division"] == letter]
         lines += ["", f"## {letter}. {title}", ""]
-        lines += ["| # | Agent | What it does | Needs | Limits |", "|---|---|---|---|---|"]
+        lines += ["| # | Agent | Kind | What it does | Needs | Limits |", "|---|---|---|---|---|---|"]
         for agent in members:
             needs = ", ".join(_NEEDS[n] for n in agent["data_needed"]) or "only your input"
             limits = " ".join(agent["limitations"])
-            row = (agent["number"], f"`{agent['id']}`", agent["purpose"], needs, limits)
+            name = f"`{agent['id']}`" + (f" {agent['version']}" if agent["version"] != FIRST_VERSION else "")
+            row = (agent["number"], name, _KINDS[agent["kind"]], agent["purpose"], needs, limits)
             lines.append("| " + " | ".join(str(v).replace("|", "\\|") for v in row) + " |")
     return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str]) -> int:
+    same, argv = "--same-results" in argv, [a for a in argv if a != "--same-results"]
     if len(argv) != 1:
         print(__doc__, file=sys.stderr)
         return 2
-    registry = build(Path(argv[0]))
-    (ROOT / "agents_registry.json").write_text(json.dumps(registry, indent=1) + "\n", encoding="utf-8", newline="\n")
+    registry, target = build(Path(argv[0])), ROOT / "agents_registry.json"
+    if not same and target.is_file():
+        changed = unversioned_changes(json.loads(target.read_text(encoding="utf-8")), registry)
+        if changed:
+            print(f"The code of {', '.join(changed)} changed. Give each a higher version in "
+                  "services/agents/manifest.py, or pass --same-results.", file=sys.stderr)  # fmt: skip
+            return 1
+    target.write_text(json.dumps(registry, indent=1) + "\n", encoding="utf-8", newline="\n")
     (ROOT / "docs").mkdir(exist_ok=True)
     (ROOT / "docs" / "AGENTS.md").write_text(guide(registry), encoding="utf-8", newline="\n")
     print(f"{registry['verified']} of {registry['total']} agents verified")

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
@@ -22,7 +22,9 @@ from services.accounts.service import AccountService
 from services.agents.platform import AgentPlatform
 from services.agents.runner import AgentRunner
 from services.agents.supervisor import Supervisor
+from services.ai_gateway.contracts import AIProvider
 from services.ai_gateway.gateway import AIGateway
+from services.council.council import Council
 from services.execution.gateway.assembly import assemble
 from services.execution.gateway.switches import KillSwitches
 from services.execution.paper import PaperTradingEngine
@@ -59,6 +61,7 @@ class AppContainer:
         market_data: MarketDataService | Callable[[DatabaseManager], MarketDataService] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         broker_client: httpx.Client | None = None,
+        ai_providers: Mapping[str, AIProvider] | None = None,
     ) -> None:
         self.settings = settings
         self.clock = clock
@@ -119,7 +122,7 @@ class AppContainer:
         self._audit: AuditVerification | None = None
         self._audit_checked = 0.0
         self._heavy = threading.BoundedSemaphore(max(2, (os.cpu_count() or 2) - 1))
-        self.ai = AIGateway(settings, self.db, clock=clock)
+        self.ai = AIGateway(settings, self.db, providers=ai_providers, clock=clock)
         self.agent_platform = AgentPlatform(
             settings=settings, db=self.db, market_data=self.market_data, paper=self.paper, lab=self.lab,
             monitoring=self.monitoring, notifications=self.notifications, accounts=self.accounts, leases=self.leases,
@@ -128,6 +131,10 @@ class AppContainer:
         )  # fmt: skip
         self.agent_runner = AgentRunner()
         self.supervisor = Supervisor(self.agent_runner, self.ai)
+        self.council = Council(
+            self.agent_platform, self.agent_runner, self.supervisor, self.ai,
+            session_budget_usd=settings.council_max_cost_usd, clock=clock,
+        )  # fmt: skip
 
     def _score_forecasts(self) -> str:
         found = self.forecasts.score_due()
@@ -171,6 +178,7 @@ class AppContainer:
 
     def stop(self) -> None:
         self.worker.stop()
+        self.council.close()
         self.agent_runner.close()
         self.brokers.accounts.close()
         self.ai.close()

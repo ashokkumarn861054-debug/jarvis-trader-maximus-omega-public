@@ -26,6 +26,16 @@ from services.agents.planner import TASKS, agents_for, classify, horizon, side_i
 from services.agents.platform import Caller, PlatformData
 from services.agents.runner import AgentRunner
 from services.agents.tools import counted, number
+from services.agents.weighing import (
+    LEAN,
+    arguments_against,
+    contradictions,
+    price_sources,
+    proof_of,
+    proof_sentence,
+    real_data,
+    weigh,
+)
 from services.ai_gateway.contracts import AIRequest, AITask
 from services.ai_gateway.gateway import AIGateway
 from services.ai_gateway.verification import problems_in
@@ -44,10 +54,6 @@ _WHICH = (
     "Which instrument do you mean? Use its name or symbol, such as Bitcoin, Nifty, or RELIANCE.NS. For any other share "
     "on the NSE, add .NS to its symbol. You can also ask about your paper account or about the system."
 )
-
-#: Results that answer whether anything has predicted this instrument's next move better than chance. Most opinions
-#: only describe the past, so an answer always says what these tests found.
-_PROOF = {"technical_signal_validation": "useful", "time_series": "has_edge", "statistical_analysis": "has_memory"}
 
 
 class Plan(BaseModel):
@@ -132,12 +138,12 @@ class Supervisor:
                 by_id = {r.agent_id: r for r in more}
                 results = [by_id.get(r.agent_id, r) for r in results]
                 answer["stand_in_instrument"] = stand_in
-        view = _weigh(results)
-        proof = _proof(results)
-        real = _real_data(results, data.simulated)
+        view = weigh(results)
+        proof = proof_of(results)
+        real = real_data(results, data.simulated)
         proposal = None
         if kind.id == "trade_idea" and chosen is not None:
-            proposal = self._propose(data, chosen, view, results, real)
+            proposal = self.propose(data, chosen, view, results, real)
             proposal["proven"] = bool(proof["supported"])
         answer.update(
             status="ok",
@@ -145,13 +151,13 @@ class Supervisor:
             summary=dict(Counter(r.status.value for r in results)),
             view=view,
             proof=proof,
-            contradictions=_contradictions(results),
+            contradictions=contradictions(results),
             missing=[
                 {"agent": r.title, "why": r.summary}
                 for r in results
                 if r.status in (AgentStatus.NO_DATA, AgentStatus.NEEDS_INPUT, AgentStatus.DENIED)
             ],
-            data={"real": real, "sources": _sources(results)},
+            data={"real": real, "sources": price_sources(results)},
             proposal=proposal,
         )
         rules_text = _rules_answer(kind.id, chosen, results, view, proof, proposal, real)
@@ -165,7 +171,7 @@ class Supervisor:
             rules_text += (
                 f"\nThis answer is only about {chosen}. Ask about {', '.join(answer['also_named'])} separately."
             )
-        answer.update(answer=rules_text, answer_by="rules", against=_against(results, view))
+        answer.update(answer=rules_text, answer_by="rules", against=arguments_against(results, view))
         self._write(question, answer, results, data.caller)
         self._keep(data, answer, view)
         return answer
@@ -222,7 +228,7 @@ class Supervisor:
 
     # Proposal ----------------------------------------------------------------------------------------------
 
-    def _propose(
+    def propose(
         self, data: PlatformData, symbol: str, view: dict[str, Any], results: list[AgentResult], real: bool | None
     ) -> dict[str, Any]:
         def no(reason: str) -> dict[str, Any]:
@@ -240,15 +246,15 @@ class Supervisor:
         side = "buy" if view["label"] == "leans_up" else "sell"
         sign = 1 if side == "buy" else -1
         # A position against the view is closed first. A new order the other way would only stand beside it.
-        against = sum(
+        opposed = sum(
             abs(h.quantity) for h in data.account.holdings() if h.symbol == item.symbol and h.quantity * sign < 0
         )
-        if against > 0:
+        if opposed > 0:
             return {
                 "action": "consider_closing",
                 "instrument": item.symbol,
-                "held": against,
-                "reason": f"You {'have sold short' if sign > 0 else 'hold'} {_size(item, against)}. If you agree with "
+                "held": opposed,
+                "reason": f"You {'have sold short' if sign > 0 else 'hold'} {_size(item, opposed)}. If you agree with "
                 "this view, you can close all or part of it on the trading page. Nothing has been closed.",
             }
         if side == "sell" and not item.short_selling_allowed:
@@ -397,98 +403,6 @@ def _range_sentence(symbol: str, frame: Timeframe, ahead: int, results: list[Age
     )
 
 
-def _weigh(results: list[AgentResult]) -> dict[str, Any]:
-    """Weighs the opinions by their confidence. Agreement matters as much as strength."""
-    views = [
-        (float(r.stance), float(r.confidence or 0.0), r)
-        for r in results
-        if r.status is AgentStatus.OK and r.stance is not None and (r.confidence or 0.0) > 0.05
-    ]
-    total = sum(c for _, c, _ in views)
-    if not views or total <= 0:
-        return {"label": "no_view", "score": None, "confidence": 0.0, "agreement": None, "views": 0}
-    score = sum(s * c for s, c, _ in views) / total
-    direction = 1 if score >= 0 else -1
-    agreement = sum(c for s, c, _ in views if s * direction > 0.05) / total
-    strength = sum(c for _, c, _ in views) / len(views)
-    confidence = min(0.7, strength * agreement * min(1.0, len(views) / 5))
-    if abs(score) < 0.15 or agreement < 0.6:
-        label = "mixed"
-    else:
-        label = "leans_up" if score > 0 else "leans_down"
-    return {
-        "label": label, "score": round(score, 3), "confidence": round(confidence, 3), "agreement": round(agreement, 3),
-        "views": len(views),
-    }  # fmt: skip
-
-
-def _proof(results: list[AgentResult]) -> dict[str, list[str]]:
-    """The tests of whether anything predicts the next move, and the ones that found support for it."""
-    tested, supported = [], []
-    for r in results:
-        if r.status is not AgentStatus.OK:
-            continue
-        if r.agent_id in _PROOF:
-            found = bool(r.data.get(_PROOF[r.agent_id]))
-        elif r.data.get("evidence") in ("some", "weak", "none"):
-            found = r.data["evidence"] == "some"
-        else:
-            continue
-        tested.append(r.title)
-        if found:
-            supported.append(r.title)
-    return {"tested": tested, "supported": supported}
-
-
-def _proof_sentence(proof: dict[str, list[str]]) -> str:
-    count, found = len(proof["tested"]), proof["supported"]
-    if not count:
-        return " Nothing was tested that could predict the next move, so this is not a forecast."
-    if not found:
-        none = "the one test found nothing" if count == 1 else f"none of the {count} tests found anything"
-        return f" This describes the past and is not a forecast: {none} that predicts the next move better than chance."
-    names = ", ".join(found)
-    return f" {len(found)} of {counted(count, 'test')} found some support for predicting the next move: {names}."
-
-
-def _contradictions(results: list[AgentResult]) -> list[str]:
-    strong = [r for r in results if r.stance is not None and (r.confidence or 0) >= 0.25]
-    up = [r.title for r in strong if (r.stance or 0) >= 0.4]
-    down = [r.title for r in strong if (r.stance or 0) <= -0.4]
-    if up and down:
-        return [f"{', '.join(up[:3])} point up while {', '.join(down[:3])} point down."]
-    return []
-
-
-def _against(results: list[AgentResult], view: dict[str, Any]) -> list[str]:
-    direction = 1 if (view["score"] or 0) >= 0 else -1
-    opposed = sorted(
-        (r for r in results if r.stance is not None and r.stance * direction < -0.1),
-        key=lambda r: -(r.confidence or 0),
-    )
-    return [f"{r.title}: {r.summary}" for r in opposed[:3]]
-
-
-def _real_data(results: list[AgentResult], simulated: bool) -> bool | None:
-    """Whether every price behind the answer was real. ``None`` when no price was used at all."""
-    if simulated:
-        return False
-    flags = [r.is_real_data for r in results if r.is_real_data is not None]
-    return all(flags) if flags else None
-
-
-def _sources(results: list[AgentResult]) -> list[dict[str, Any]]:
-    found: dict[tuple[str, str], dict[str, Any]] = {}
-    for r in results:
-        for s in r.sources:
-            key = (str(s.get("symbol")), str(s.get("source")))
-            found.setdefault(key, {k: s.get(k) for k in ("symbol", "source", "data_class", "last_bar", "price_time")})
-    return list(found.values())[:30]
-
-
-_LEAN = {"leans_up": "leans up", "leans_down": "leans down", "mixed": "is mixed", "no_view": "gives no direction"}
-
-
 def _rules_answer(
     kind: str, symbol: str | None, results: list[AgentResult], view: dict[str, Any], proof: dict[str, list[str]],
     proposal: dict[str, Any] | None, real: bool | None,
@@ -508,9 +422,9 @@ def _rules_answer(
     if real is False:
         lines.append("Warning: these results rest on simulated prices and say nothing about any real market.")
     if kind in ("market_analysis", "trade_idea") and symbol is not None:
-        lines.append(f"{symbol}: the evidence {_LEAN[view['label']]}" + (
+        lines.append(f"{symbol}: the evidence {LEAN[view['label']]}" + (
             f", with {int(view['agreement'] * 100 + 0.5)}% of the weighted opinions agreeing."
-            if view["agreement"] is not None else ".") + _proof_sentence(proof))  # fmt: skip
+            if view["agreement"] is not None else ".") + proof_sentence(proof))  # fmt: skip
         ranked = sorted(
             (r for r in done if r.stance is not None), key=lambda r: -abs(r.stance or 0) * (r.confidence or 0)
         )
@@ -519,7 +433,7 @@ def _rules_answer(
         if regime is not None and regime not in ranked[:4]:
             lines.append(f"- {regime.title}: {regime.summary}")
     elif kind == "price_range":
-        lines.append(f"It does not say which way.{_proof_sentence(proof)}")
+        lines.append(f"It does not say which way.{proof_sentence(proof)}")
         lines += [f"- {r.title}: {r.summary}" for r in done[:6]]
     else:
         idle = Counter(r.summary for r in results if r.status is AgentStatus.NOT_APPLICABLE).most_common(1)

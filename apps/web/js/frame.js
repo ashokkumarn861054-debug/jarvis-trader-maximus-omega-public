@@ -12,7 +12,7 @@ export const PAGES = [
     ["dashboard", "Mission control", "dashboard home overview account"], ["markets", "Markets", "watchlist instruments heat map quotes"], ["charts", "Charts", "workspace candles indicators drawing"],
     ["trade", "Paper trading", "orders positions buy sell fills journal"], ["brokers", "Brokers", "account real money live practice sandbox connect permission upstox zerodha alpaca oanda order"], ["portfolio", "Portfolio", "holdings allocation performance exposure"], ["risk", "Risk center", "limits drawdown stress value at risk"]]],
   ["Intelligence", [
-    ["assistant", "Ask JARVIS", "assistant question chat ai"], ["agents", "Agents", "specialists run agent"], ["lab", "Strategy lab", "back-test backtest compare price range forecast"],
+    ["assistant", "Ask JARVIS", "assistant question chat ai"], ["council", "AI council", "jarvis ultron optimus prime bumblebee chatgpt claude gemini perplexity models debate"], ["agents", "Agents", "specialists run agent"], ["lab", "Strategy lab", "back-test backtest compare price range forecast"],
     ["news", "News and events", "calendar headlines"], ["screenshot", "Screenshot", "image picture chart reader"]]],
   ["Manage", [
     ["alerts", "Alerts", "notifications conditions"], ["system", "System health", "sources providers audit jobs data import"], ["settings", "Settings", "password keys theme people claude app"]]],

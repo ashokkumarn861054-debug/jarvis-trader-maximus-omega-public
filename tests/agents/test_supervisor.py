@@ -15,16 +15,8 @@ from core.exceptions import InvalidRequestError, ProviderUnavailableError
 from services.agents.framework import AGENTS, AgentResult, AgentStatus
 from services.agents.planner import classify, horizon
 from services.agents.platform import Caller
-from services.agents.supervisor import (
-    Commentary,
-    Plan,
-    Supervisor,
-    _contradictions,
-    _proof,
-    _proof_sentence,
-    _range_sentence,
-    _weigh,
-)
+from services.agents.supervisor import Commentary, Plan, Supervisor, _range_sentence
+from services.agents.weighing import contradictions, proof_of, proof_sentence, weigh
 from services.markets.instruments import get_instrument
 from tests.support.server import SHARE, Server, running_server
 
@@ -85,27 +77,27 @@ def ask(server: Server, question: str, model: Model | None = None, **options: An
 
 def test_opinions_are_weighed_by_confidence_and_need_agreement() -> None:
     up = [result("trend", 0.8, 0.8), result("momentum", 0.6, 0.6)]
-    assert _weigh(up)["label"] == "leans_up"
+    assert weigh(up)["label"] == "leans_up"
     split = [result("trend", 0.8, 0.5), result("momentum", -0.8, 0.5)]
-    assert _weigh(split)["label"] == "mixed"
-    assert _weigh([result("volatility", None, 0.0)])["label"] == "no_view"
-    assert _contradictions(split) == ["Trend point up while Momentum point down."]
+    assert weigh(split)["label"] == "mixed"
+    assert weigh([result("volatility", None, 0.0)])["label"] == "no_view"
+    assert contradictions(split) == ["Trend point up while Momentum point down."]
 
 
 def test_an_answer_says_whether_any_signal_was_ever_proven() -> None:
     """Trend and momentum describe the past. On prices made by chance they point somewhere just as firmly."""
     opinions = [result("trend", 0.8, 0.8), result("momentum", 0.6, 0.6)]
-    assert "Nothing was tested" in _proof_sentence(_proof(opinions))
+    assert "Nothing was tested" in proof_sentence(proof_of(opinions))
     signal = replace(result("technical_signal_validation", 0.0, 0.0), data={"useful": False})
     strategy = replace(result("breakout_strategy", None, 0.0), data={"evidence": "weak"})
     failed = replace(result("time_series", None, 0.0), data={"has_edge": True}, status=AgentStatus.FAILED)
-    proof = _proof([*opinions, signal, strategy, failed])
+    proof = proof_of([*opinions, signal, strategy, failed])
     assert proof == {"tested": [signal.title, strategy.title], "supported": []}
-    assert "is not a forecast: none of the 2 tests found anything" in _proof_sentence(proof)
+    assert "is not a forecast: none of the 2 tests found anything" in proof_sentence(proof)
     strategy = replace(strategy, data={"evidence": "some"})
-    proof = _proof([*opinions, signal, strategy])
+    proof = proof_of([*opinions, signal, strategy])
     assert proof["supported"] == [strategy.title]
-    assert f"1 of 2 tests found some support for predicting the next move: {strategy.title}." in _proof_sentence(proof)
+    assert f"1 of 2 tests found some support for predicting the next move: {strategy.title}." in proof_sentence(proof)
 
 
 def test_an_execution_question_plans_the_order_it_names(server: Server) -> None:
@@ -142,7 +134,7 @@ def test_what_is_held_can_be_closed_but_never_sold_short(server: Server) -> None
 
     def propose(user: str) -> dict[str, Any]:
         data = server.container.agent_platform.session(Caller(user, "trader", ALL_SCOPES))
-        return server.container.supervisor._propose(data, SHARE, down, [], True)
+        return server.container.supervisor.propose(data, SHARE, down, [], True)
 
     held = propose(holder.user_id)
     assert (held["action"], held["instrument"], held["held"]) == ("consider_closing", SHARE, 40)

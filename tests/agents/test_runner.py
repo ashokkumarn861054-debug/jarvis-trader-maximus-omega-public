@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -88,6 +89,78 @@ def test_slow_broken_and_dishonest_agents_do_not_spoil_the_others(server: Server
     with server.container.db.read_session() as db:
         stored = db.execute(select(AgentRunRecord).where(AgentRunRecord.user_id == data.caller.user_id)).scalars().all()
     assert sorted(r.agent_id for r in stored) == sorted(status)
+
+
+def failing(temporary: Division, name: str = "t_crash") -> None:
+    @temporary.agent(name, "Crash", purpose="Breaks.", method="Breaks", needs=(), outputs={"a": "a"},
+                     limits=("Test.",))  # fmt: skip
+    def crash(ctx, params):  # type: ignore[no-untyped-def]
+        raise ZeroDivisionError
+
+
+def test_an_agent_that_keeps_failing_rests_for_the_person_it_failed(server: Server, temporary: Division) -> None:
+    failing(temporary)
+    runner, data = server.container.agent_runner, session(server)
+    work = request(data.caller.user_id)
+    assert [runner.run("t_crash", work, data).status for _ in range(4)] == [*["failed"] * 3, "paused"]
+    assert runner.resting(data.caller.user_id) == {"t_crash"}
+    # Nobody else is affected, and neither are the other agents.
+    other = server.container.agent_platform.session(Caller(server.person("bob").user_id, "trader", ALL_SCOPES))
+    assert runner.run("t_crash", request(other.caller.user_id), other).status is AgentStatus.FAILED
+    assert runner.run("trend", work, data).status is AgentStatus.OK
+
+
+def test_an_agent_that_works_again_is_forgiven(server: Server, temporary: Division) -> None:
+    broken = [True, True, False, True, True]
+
+    @temporary.agent("t_moody", "Moody", purpose="Breaks at times.", method="Breaks", needs=(), outputs={"a": "a"},
+                     limits=("Test.",))  # fmt: skip
+    def moody(ctx, params):  # type: ignore[no-untyped-def]
+        if broken.pop(0):
+            raise ZeroDivisionError
+        return AgentOutput("fine", {"a": 1})
+
+    runner, data = server.container.agent_runner, session(server)
+    seen = [runner.run("t_moody", request(data.caller.user_id), data).status for _ in range(5)]
+    assert seen == ["failed", "failed", "ok", "failed", "failed"]
+    assert runner.resting(data.caller.user_id) == set()
+
+
+def test_work_that_the_person_stops_ends_at_once(server: Server, temporary: Division) -> None:
+    @temporary.agent("t_slow", "Slow", purpose="Sleeps.", method="Sleeps", needs=(), outputs={"a": "a"},
+                     limits=("Test.",))  # fmt: skip
+    def slow(ctx, params):  # type: ignore[no-untyped-def]
+        for _ in range(200):
+            time.sleep(0.05)
+            ctx.check()
+        return AgentOutput("late", {"a": 1})
+
+    data, cancel = session(server), threading.Event()
+    threading.Timer(0.3, cancel.set).start()
+    started = time.monotonic()
+    result = server.container.agent_runner.run_many(["t_slow"], request(data.caller.user_id), data, cancel=cancel)[0]
+    assert result.status is AgentStatus.STOPPED and time.monotonic() - started < 3
+    assert server.container.agent_runner.resting(data.caller.user_id) == set(), "being stopped is not a fault"
+
+
+def test_a_result_says_which_calculation_made_it(server: Server) -> None:
+    data = session(server)
+    result = server.container.agent_runner.run("trend", request(data.caller.user_id), data)
+    version, code = result.version.split("+")
+    assert version == AGENTS["trend"].as_dict()["version"] and code == AGENTS["trend"].as_dict()["code"]
+
+
+def test_the_status_page_counts_runs_and_faults(server: Server, temporary: Division) -> None:
+    failing(temporary)
+    alice = server.person()
+    for agent in ("trend", "trend", "t_crash"):
+        assert alice.post(f"/agents/{agent}/run", {"instrument": SHARE}).status_code == 200
+    seen = alice.get("/agents/status").json()
+    trend, crash = seen["agents"]["trend"], seen["agents"]["t_crash"]
+    assert (trend["runs"], trend["answered"], trend["broke"]) == (2, 2, 0) and trend["usual_ms"] > 0
+    assert (crash["runs"], crash["answered"], crash["broke"], crash["usual_ms"]) == (1, 0, 1, None)
+    assert set(seen["load"]) == {"quick", "heavy"} and seen["resting"] == []
+    assert server.person("bob").get("/agents/status").json()["agents"] == {}
 
 
 def test_a_run_says_which_prices_it_used(server: Server) -> None:
