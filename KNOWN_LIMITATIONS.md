@@ -48,6 +48,8 @@ What this application does not do, does only roughly, or has not been checked. R
 - Free data plans are limited, and most are for personal use only. NSE's terms do not allow automated collection, so
   its files can only be imported by hand. Upstox data is for private use: with it switched on, registration closes
   after the first account.
+- From midnight until about 4 AM in India, Upstox may answer with the close of the day before. A newer close is used if
+  this program has already stored it; otherwise the price is marked "Cached" with its date.
 - Indian exchange holidays are loaded for 2026 and 2027 only, so gaps in the prices of earlier years are not looked
   for. Holidays for London, Tokyo, Hong Kong, Frankfurt, foreign exchange, and futures are not loaded.
 - There is no option price history, so option strategies cannot be back-tested.

@@ -66,31 +66,31 @@ GitHub repeats the checks on every push, on Linux with Python 3.11 and on Window
 
 ## Outside services that answered
 
-`python scripts/check_sources.py`, 2026-12-30 13:26 UTC. It only reads.
+`python scripts/check_sources.py`, 2026-12-30 20:06 UTC. It only reads.
 
 | Kind | Source | Answer | Time |
 |---|---|---|---|
-| prices | Upstox market data | RELIANCE.NS: 1,220.7 INR at 2026-12-30 10:11 UTC (historical); 60 daily bars up to 2026-12-30, quality 99 of 100 | 1002 ms |
-| prices | Upstox market data | TCS.NS: 2,432.4 INR at 2026-12-30 10:11 UTC (historical); 60 daily bars up to 2026-12-30, quality 99 of 100 | 873 ms |
-| prices | Binance public market data | BTCUSDT: 48,561.1 USDT at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 996 ms |
-| prices | Binance public market data | ETHUSDT: 1,574.01 USDT at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 319 ms |
-| prices | Kraken public market data | BTCUSD: 48,511.4 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 1029 ms |
-| prices | Kraken public market data | ETHUSD: 1,572.53 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 2000 ms |
-| prices | Coinbase Exchange public market data | BTCUSD: 48,507.7 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 294 ms |
-| prices | Coinbase Exchange public market data | ETHUSD: 1,572.42 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 31 ms |
-| prices | European Central Bank (via Frankfurter) | EURUSD: 1.0662 USD at 2026-12-29 22:00 UTC (historical); 60 daily bars up to 2026-12-29, quality 83 of 100 | 464 ms |
-| prices | European Central Bank (via Frankfurter) | USDINR: 93.57 INR at 2026-12-29 22:00 UTC (historical); 60 daily bars up to 2026-12-29, quality 83 of 100 | 208 ms |
-| agreement | BTCUSD on Kraken and Coinbase | 0.008% apart |  |
-| agreement | ETHUSD on Kraken and Coinbase | 0.007% apart |  |
+| prices | Upstox market data | RELIANCE.NS: 1,220.7 INR at 2026-12-30 10:10 UTC (historical); 60 daily bars up to 2026-12-30, quality 99 of 100 | 694 ms |
+| prices | Upstox market data | TCS.NS: 2,432.4 INR at 2026-12-30 10:10 UTC (historical); 60 daily bars up to 2026-12-30, quality 99 of 100 | 607 ms |
+| prices | Binance public market data | BTCUSDT: 48,412.6 USDT at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 1022 ms |
+| prices | Binance public market data | ETHUSDT: 1,561 USDT at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 328 ms |
+| prices | Kraken public market data | BTCUSD: 48,357.9 USD at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 1044 ms |
+| prices | Kraken public market data | ETHUSD: 1,559.21 USD at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 1992 ms |
+| prices | Coinbase Exchange public market data | BTCUSD: 48,353 USD at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 314 ms |
+| prices | Coinbase Exchange public market data | ETHUSD: 1,559.06 USD at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100 | 37 ms |
+| prices | European Central Bank (via Frankfurter) | EURUSD: 1.0662 USD at 2026-12-29 22:00 UTC (historical); 60 daily bars up to 2026-12-29, quality 83 of 100 | 340 ms |
+| prices | European Central Bank (via Frankfurter) | USDINR: 93.57 INR at 2026-12-29 22:00 UTC (historical); 60 daily bars up to 2026-12-29, quality 83 of 100 | 62 ms |
+| agreement | BTCUSD on Kraken and Coinbase | 0.010% apart |  |
+| agreement | ETHUSD on Kraken and Coinbase | 0.010% apart |  |
 | live stream | Binance public market data | BTCUSDT: 5 prices in 6 seconds |  |
-| news | RBI press releases | 10 headlines | 349 ms |
-| news | RBI notifications | 10 headlines | 1134 ms |
-| news | SEBI: releases, circulars, and orders | 17 headlines | 1093 ms |
-| news | US Federal Reserve: releases | 11 headlines | 292 ms |
-| news | US Federal Reserve: speeches | 5 headlines | 369 ms |
-| news | US economic figures | 6 headlines | 516 ms |
-| news | European Central Bank | 15 headlines | 786 ms |
-| news | Bank of England | 16 headlines | 317 ms |
+| news | RBI press releases | 10 headlines | 417 ms |
+| news | RBI notifications | 10 headlines | 2703 ms |
+| news | SEBI: releases, circulars, and orders | 15 headlines | 1160 ms |
+| news | US Federal Reserve: releases | 12 headlines | 323 ms |
+| news | US Federal Reserve: speeches | 5 headlines | 123 ms |
+| news | US economic figures | 6 headlines | 635 ms |
+| news | European Central Bank | 15 headlines | 747 ms |
+| news | Bank of England | 16 headlines | 435 ms |
 
 ## Outside services that could not be used
 

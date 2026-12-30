@@ -1,6 +1,6 @@
 {
  "level": "L3 live, reading only",
- "checked_at": "2026-12-30T13:26:23+00:00",
+ "checked_at": "2026-12-30T20:06:41+00:00",
  "version": "5.0.0",
  "python": "3.11.18",
  "platform": "linux",
@@ -9,57 +9,57 @@
    "kind": "prices",
    "source": "Upstox market data",
    "state": "answered",
-   "found": "RELIANCE.NS: 1,220.7 INR at 2026-12-30 10:11 UTC (historical); 60 daily bars up to 2026-12-30, quality 99 of 100",
-   "milliseconds": 1002
+   "found": "RELIANCE.NS: 1,220.7 INR at 2026-12-30 10:10 UTC (historical); 60 daily bars up to 2026-12-30, quality 99 of 100",
+   "milliseconds": 694
   },
   {
    "kind": "prices",
    "source": "Upstox market data",
    "state": "answered",
-   "found": "TCS.NS: 2,432.4 INR at 2026-12-30 10:11 UTC (historical); 60 daily bars up to 2026-12-30, quality 99 of 100",
-   "milliseconds": 873
+   "found": "TCS.NS: 2,432.4 INR at 2026-12-30 10:10 UTC (historical); 60 daily bars up to 2026-12-30, quality 99 of 100",
+   "milliseconds": 607
   },
   {
    "kind": "prices",
    "source": "Binance public market data",
    "state": "answered",
-   "found": "BTCUSDT: 48,561.1 USDT at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
-   "milliseconds": 996
+   "found": "BTCUSDT: 48,412.6 USDT at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
+   "milliseconds": 1022
   },
   {
    "kind": "prices",
    "source": "Binance public market data",
    "state": "answered",
-   "found": "ETHUSDT: 1,574.01 USDT at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
-   "milliseconds": 319
+   "found": "ETHUSDT: 1,561 USDT at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
+   "milliseconds": 328
   },
   {
    "kind": "prices",
    "source": "Kraken public market data",
    "state": "answered",
-   "found": "BTCUSD: 48,511.4 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
-   "milliseconds": 1029
+   "found": "BTCUSD: 48,357.9 USD at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
+   "milliseconds": 1044
   },
   {
    "kind": "prices",
    "source": "Kraken public market data",
    "state": "answered",
-   "found": "ETHUSD: 1,572.53 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
-   "milliseconds": 2000
+   "found": "ETHUSD: 1,559.21 USD at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
+   "milliseconds": 1992
   },
   {
    "kind": "prices",
    "source": "Coinbase Exchange public market data",
    "state": "answered",
-   "found": "BTCUSD: 48,507.7 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
-   "milliseconds": 294
+   "found": "BTCUSD: 48,353 USD at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
+   "milliseconds": 314
   },
   {
    "kind": "prices",
    "source": "Coinbase Exchange public market data",
    "state": "answered",
-   "found": "ETHUSD: 1,572.42 USD at 2026-12-30 13:26 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
-   "milliseconds": 31
+   "found": "ETHUSD: 1,559.06 USD at 2026-12-30 20:06 UTC (live); 60 daily bars up to 2026-12-29, quality 100 of 100",
+   "milliseconds": 37
   },
   {
    "kind": "prices",
@@ -80,27 +80,27 @@
    "source": "European Central Bank (via Frankfurter)",
    "state": "answered",
    "found": "EURUSD: 1.0662 USD at 2026-12-29 22:00 UTC (historical); 60 daily bars up to 2026-12-29, quality 83 of 100",
-   "milliseconds": 464
+   "milliseconds": 340
   },
   {
    "kind": "prices",
    "source": "European Central Bank (via Frankfurter)",
    "state": "answered",
    "found": "USDINR: 93.57 INR at 2026-12-29 22:00 UTC (historical); 60 daily bars up to 2026-12-29, quality 83 of 100",
-   "milliseconds": 208
+   "milliseconds": 62
   },
   {
    "kind": "agreement",
    "source": "BTCUSD on Kraken and Coinbase",
    "state": "answered",
-   "found": "0.008% apart",
+   "found": "0.010% apart",
    "milliseconds": null
   },
   {
    "kind": "agreement",
    "source": "ETHUSD on Kraken and Coinbase",
    "state": "answered",
-   "found": "0.007% apart",
+   "found": "0.010% apart",
    "milliseconds": null
   },
   {
@@ -115,56 +115,56 @@
    "source": "RBI press releases",
    "state": "answered",
    "found": "10 headlines",
-   "milliseconds": 349
+   "milliseconds": 417
   },
   {
    "kind": "news",
    "source": "RBI notifications",
    "state": "answered",
    "found": "10 headlines",
-   "milliseconds": 1134
+   "milliseconds": 2703
   },
   {
    "kind": "news",
    "source": "SEBI: releases, circulars, and orders",
    "state": "answered",
-   "found": "17 headlines",
-   "milliseconds": 1093
+   "found": "15 headlines",
+   "milliseconds": 1160
   },
   {
    "kind": "news",
    "source": "US Federal Reserve: releases",
    "state": "answered",
-   "found": "11 headlines",
-   "milliseconds": 292
+   "found": "12 headlines",
+   "milliseconds": 323
   },
   {
    "kind": "news",
    "source": "US Federal Reserve: speeches",
    "state": "answered",
    "found": "5 headlines",
-   "milliseconds": 369
+   "milliseconds": 123
   },
   {
    "kind": "news",
    "source": "US economic figures",
    "state": "answered",
    "found": "6 headlines",
-   "milliseconds": 516
+   "milliseconds": 635
   },
   {
    "kind": "news",
    "source": "European Central Bank",
    "state": "answered",
    "found": "15 headlines",
-   "milliseconds": 786
+   "milliseconds": 747
   },
   {
    "kind": "news",
    "source": "Bank of England",
    "state": "answered",
    "found": "16 headlines",
-   "milliseconds": 317
+   "milliseconds": 435
   }
  ]
 }
