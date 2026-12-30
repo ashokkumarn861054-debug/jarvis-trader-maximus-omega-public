@@ -9,7 +9,10 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
+from core.contracts.vocabulary import DataClass, Timeframe
 from services.ocr.extractor import text_reader
+from tests.support.chartpicture import draw
+from tests.support.series import random_walk
 from tests.support.server import SHARE, Person, Server, running_server
 
 needs_text_reader = pytest.mark.skipif(text_reader() is None, reason="Tesseract is not installed")
@@ -97,6 +100,37 @@ def test_a_small_file_that_declares_a_huge_picture_is_refused(server: Server) ->
     assert len(buffer.getvalue()) < 100_000
     answer = upload(server.person(), "/screenshots/analyze", buffer.getvalue())
     assert answer.status_code == 400 and "pixels" in answer.json()["detail"]
+
+
+def drawn_chart(server: Server) -> bytes:
+    """A picture of the newest hundred bars that the server's price source has."""
+    closes = random_walk(400, volatility=0.016, seed=6, start=1_300.0).tolist()
+    server.provider.set_closes(SHARE, Timeframe.D1, closes)
+    server.container.market_data.clear_cache()
+    bars = server.container.market_data.get_candles(SHARE, Timeframe.D1, 400, allow_simulated=True)
+    return draw(bars.tail(110).slice(0, 100)).png()
+
+
+def test_a_picture_is_compared_with_real_prices_and_the_report_is_kept(server: Server) -> None:
+    person = server.person()
+    picture = drawn_chart(server)
+    report = upload(person, "/screenshots/analyze", picture, instrument_override=SHARE).json()
+    market = report["reading"]["market"]
+    # These bars have no wicks, so one that opens and closes at the same price is only a stroke and may be missed.
+    assert market["state"] == "agrees" and market["alike"] == market["compared"] >= 97
+    assert market["since"]["bars"] == 10 and market["source"] == "scripted"
+    assert (report["instrument_from"], report["timeframe_from"], report["timeframe"]) == ("you", "prices", "D1")
+    assert report["direction"] is None and report["reading"]["question"] is None
+    assert person.get("/screenshots").json()[0]["reading"] == report["reading"]
+
+
+def test_a_picture_is_never_compared_with_simulated_prices(tmp_path: Path) -> None:
+    with running_server(tmp_path, data_class=DataClass.SIMULATED) as server:
+        picture = drawn_chart(server)
+        report = upload(server.person(), "/screenshots/analyze", picture, instrument_override=SHARE).json()
+        assert report["reading"]["market"]["state"] == "not_compared"
+        assert "likeness" not in report["reading"]["market"]
+        assert report["reading"]["shows"]["candles"] >= 97  # What the picture shows does not depend on prices.
 
 
 @needs_text_reader

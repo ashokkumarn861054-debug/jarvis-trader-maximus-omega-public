@@ -23,6 +23,7 @@ from services.ai_gateway.contracts import AIProviderError, AIRequest, AITask
 from tests.data.test_news_sources import Publishers
 from tests.support.ai import FakeProvider, says
 from tests.support.broker import KEY
+from tests.support.series import random_walk
 from tests.support.server import SHARE, Server, make_server
 
 #: More instruments with prices, so that several can be shown beside each other: the newest close and the volume.
@@ -97,7 +98,11 @@ def address(tmp_path: Path) -> Iterator[str]:
         server.provider.set_price(symbol, price * 0.9999, price * 1.0001)
         closes = [price * (0.95 + 0.05 * i / 399) for i in range(400)]
         server.provider.set_closes(symbol, Timeframe.D1, closes, volume=volume)
-    for symbol, middle in ((SHARE, 1000.0), ("TCS.NS", 3500.0)):
+    # Prices with a shape of their own, so that a picture of their chart can be found among them.
+    walk = random_walk(400, volatility=0.015, seed=4, start=1500.0)
+    server.provider.set_price("HDFCBANK.NS", walk[-1] * 0.9999, walk[-1] * 1.0001)
+    server.provider.set_closes("HDFCBANK.NS", Timeframe.D1, walk.tolist(), volume=700_000.0)
+    for symbol, middle in ((SHARE, 1000.0), ("TCS.NS", 3500.0), ("HDFCBANK.NS", float(walk[-1]))):
         server.provider.books[symbol] = OrderBookSnapshot(
             symbol=symbol,
             bids=tuple((middle - 0.1 - i * 0.05, 100.0 + 40 * i) for i in range(10)),

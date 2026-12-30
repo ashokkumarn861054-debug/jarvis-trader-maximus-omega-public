@@ -111,7 +111,7 @@ class AppContainer:
         pipeline = VisionPipeline(
             settings.storage_dir, settings.encryption_key, settings.max_upload_bytes, settings.max_image_pixels
         )
-        self.screenshots = ScreenshotService(self.db, settings.storage_dir, pipeline, clock)
+        self.screenshots = ScreenshotService(self.db, settings.storage_dir, pipeline, clock, self.market_data)
         self.lab = StrategyLab(self.db, self.market_data, clock=clock, trials=self.trials)
         self.price_files = PriceFiles(self.db, self.market_data, clock)
         self.price_stream = PriceStream(self.market_data)

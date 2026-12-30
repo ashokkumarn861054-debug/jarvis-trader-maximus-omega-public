@@ -126,6 +126,7 @@ const KINDS = {
   calculated: ["calculated", "Calculated"],
   model: ["model", "Model output"],
   hypothesis: ["model", "Hypothesis"],
+  picture: ["calculated", "Read from the picture"],
   forecast: ["forecast", "Forecast"],
   account: ["account", "Your account"],
   risk: ["warn", "Risk warning"],

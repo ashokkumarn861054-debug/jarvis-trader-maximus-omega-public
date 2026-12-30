@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import logging
 import os
 import re
 import shutil
 import subprocess  # nosec B404
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -19,15 +22,24 @@ from services.markets.names import instrument_in
 
 log = logging.getLogger(__name__)
 
+
+def _size(words: str, *, exact: bool = False) -> re.Pattern[str]:
+    # "H 1,231.90" is the high of a candle and not an hourly chart.
+    return re.compile(rf"\b(?:{words})\b(?![.,]\d)", re.NOFLAG if exact else re.IGNORECASE)
+
+
 TIMEFRAME_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"\b(1m|M1|1\s*min)\b", re.IGNORECASE), "M1"),
-    (re.compile(r"\b(5m|M5|5\s*min)\b", re.IGNORECASE), "M5"),
-    (re.compile(r"\b(15m|M15|15\s*min)\b", re.IGNORECASE), "M15"),
-    (re.compile(r"\b(30m|M30|30\s*min)\b", re.IGNORECASE), "M30"),
-    (re.compile(r"\b(1h|H1|60m|1\s*hour)\b", re.IGNORECASE), "H1"),
-    (re.compile(r"\b(4h|H4|4\s*hour)\b", re.IGNORECASE), "H4"),
-    (re.compile(r"\b(1D|D1|Daily)\b", re.IGNORECASE), "D1"),
-    (re.compile(r"\b(1W|W1|Weekly)\b", re.IGNORECASE), "W1"),
+    (_size(r"1m|M1|1\s*min"), "M1"),
+    (_size(r"5m|M5|5\s*min"), "M5"),
+    (_size(r"15m|M15|15\s*min"), "M15"),
+    (_size(r"30m|M30|30\s*min"), "M30"),
+    (_size(r"1h|H1|60m|1\s*hour"), "H1"),
+    (_size(r"4h|H4|4\s*hour"), "H4"),
+    (_size(r"1D|D1|Daily|1\s*day"), "D1"),
+    (_size(r"1W|W1|Weekly|1\s*week"), "W1"),
+    # A button of this program's own charts.
+    (_size(r"Day", exact=True), "D1"),
+    (_size(r"Week", exact=True), "W1"),
 )
 
 BROKERS: tuple[str, ...] = (
@@ -81,6 +93,11 @@ _VENUE = re.compile(r"\b(?:NASDAQ(?![\s-]*100)|NSE|BSE)\b", re.IGNORECASE)
 _PRICE = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{2,3})+|\d{1,7})\.(\d{1,5})(?![\d,]|\.\d)")
 
 
+def as_printed(text: str) -> str:
+    """Repair a digit that text readers take for a letter: NIFTYSO is NIFTY50."""
+    return re.sub(r"\b(NIFTY\s?)(?:S0|SO|5O)\b", r"\g<1>50", text)
+
+
 def price_labels(text: str) -> list[float]:
     """The prices written in a piece of text, smallest first, at most twenty."""
     values = {float(f"{whole.replace(',', '')}.{rest}") for whole, rest in _PRICE.findall(text)}
@@ -99,7 +116,7 @@ def text_reader() -> str | None:
     return next((str(place) for place in places if place.is_file()), None)
 
 
-def _read(program: str, picture: np.ndarray) -> str:
+def _read(program: str, picture: np.ndarray, *how: str) -> str:
     """The text in a prepared picture, which goes through a pipe and is never written to the disk."""
     made, png = cv2.imencode(".png", picture)
     if not made:
@@ -109,7 +126,7 @@ def _read(program: str, picture: np.ndarray) -> str:
     environment = {**os.environ, "OMP_THREAD_LIMIT": "1"}
     # Fixed arguments, no shell, and a program found in its usual place.
     done = subprocess.run(  # noqa: S603  # nosec B603
-        [program, "stdin", "stdout", "--psm", "6"],
+        [program, "stdin", "stdout", "--psm", *(how or ("6",))],
         input=png.tobytes(),
         capture_output=True,
         timeout=20,
@@ -118,6 +135,49 @@ def _read(program: str, picture: np.ndarray) -> str:
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),  # No black window flashes up on Windows.
     )
     return done.stdout.decode("utf-8", errors="replace")
+
+
+@dataclass(frozen=True)
+class Word:
+    """A word and where it stands, in pixels of the picture it was read from."""
+
+    text: str
+    left: float
+    top: float
+    width: float
+    height: float
+    #: How sure the text reader is, from 0 to 1.
+    confidence: float
+
+    @property
+    def middle(self) -> float:
+        return self.top + self.height / 2
+
+
+def words_in(bgr: np.ndarray, area: tuple[int, int, int, int], enlarge: float) -> list[Word]:
+    """The words inside an area (left, top, right, bottom) with their places. Empty without the text reader."""
+    program = text_reader()
+    left, top, right, bottom = area
+    part = bgr[max(0, top) : bottom, max(0, left) : right]
+    if program is None or min(part.shape[:2]) < 8:
+        return []
+    gray = cv2.cvtColor(part, cv2.COLOR_BGR2GRAY)
+    if float(gray.mean()) < 110.0:
+        gray = cv2.bitwise_not(gray)
+    gray = cv2.resize(gray, None, fx=enlarge, fy=enlarge, interpolation=cv2.INTER_CUBIC)
+    try:
+        table = _read(program, gray, "11", "tsv")
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        log.warning("ocr_failed", extra={"error": type(exc).__name__})
+        return []
+    words = []
+    for row in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE):
+        text = (row.get("text") or "").strip()
+        if not text:
+            continue
+        x, y, width, height = (float(row[name]) / enlarge for name in ("left", "top", "width", "height"))
+        words.append(Word(text, max(0, left) + x, max(0, top) + y, width, height, float(row["conf"]) / 100))
+    return words
 
 
 class ChartOCRExtractor:
@@ -153,6 +213,7 @@ class ChartOCRExtractor:
                 log.warning("ocr_failed", extra={"error": type(exc).__name__})
                 status = "failed"
 
+        header_text, full_text = as_printed(header_text), as_printed(full_text)
         raw_combined = "\n".join(part.strip() for part in (header_text, full_text) if part.strip())
         sanitized, inj_detected, inj_patterns = sanitize_untrusted_text(raw_combined)
 

@@ -577,7 +577,31 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await entry().locator("summary .chip", { hasText: "Off" }).waitFor();
   });
 
-  await step("a chart picture is read and gives no buy or sell view", async () => {
+  await step("a picture of a chart is found in the real prices, and what was read is drawn over it", async () => {
+    await go("#/markets/HDFCBANK.NS");
+    await page.waitForFunction(() => /EMA 20/.test(document.querySelector(".legend-box")?.innerText || ""));
+    const picture = await page.locator(".pricechart").first().screenshot();
+    await go("#/screenshot");
+    await page.getByLabel("Chart picture").setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: picture });
+    await page.getByText("chart.png", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Read picture" }).click();
+    const verdict = page.locator(".verdict");
+    await verdict.waitFor({ timeout: 60000 });
+    check(/found in the real daily prices of HDFCBANK\.NS/.test(await verdict.innerText()), await verdict.innerText());
+    for (const [title, label] of [["What real prices say", "Market data"], ["What the picture shows", "Read from the picture"], ["What it may mean", "Hypothesis"]]) {
+      check(await card(title).locator("header .chip", { hasText: label }).count() === 1, `"${title}" does not say what kind of statement it is`);
+      check(!/\b(buy|sell)\b/i.test(await card(title).innerText()), `a direction was given: ${await card(title).innerText()}`);
+    }
+    check(await page.locator(".shot-marks line.alike").count() > 60, "the candles that were read are not drawn");
+    await page.locator(".shot").hover({ position: { x: 300, y: 120 } });
+    check(/Real close [\d,]+\.\d+/.test(await page.locator(".shot-tip").innerText()), "pointing at a candle does not tell its real close");
+    await page.screenshot({ path: `${shots}/picture-read.png` });
+    await page.getByRole("button", { name: "Whole picture" }).click();
+    await page.locator(".check", { hasText: "Show what was read" }).locator("input").uncheck();
+    check(!(await page.locator(".shot-marks").isVisible()), "the drawing cannot be hidden");
+  });
+
+  await step("made-up bars are not found, and a drawing is not saved", async () => {
     await go("#/screenshot");
     const picture = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
@@ -595,13 +619,15 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
       }
       return canvas.toDataURL("image/png").split(",")[1];
     });
-    await page.locator("input[type=file]").setInputFiles({ name: "chart.png", mimeType: "image/png", buffer: Buffer.from(picture, "base64") });
+    await page.getByLabel("Chart picture").setInputFiles({ name: "other.png", mimeType: "image/png", buffer: Buffer.from(picture, "base64") });
     await page.getByRole("button", { name: "Read picture" }).click();
-    await card("What the picture shows").getByRole("link", { name: "Analyse RELIANCE.NS with market data" }).waitFor({ timeout: 60000 });
-    const shown = await card("What the picture shows").innerText();
-    check(!/\bbuy\b|\bsell\b/i.test(shown.replace("no buy or sell view", "")), `a direction was given: ${shown.slice(0, 300)}`);
-    await page.getByRole("button", { name: "Draw what was found" }).click();
+    const verdict = page.locator(".verdict");
+    await verdict.getByRole("link", { name: "Analyse RELIANCE.NS" }).waitFor({ timeout: 60000 });
+    check(/not found in real prices|not compared/i.test(await verdict.innerText()), `made-up bars were found: ${await verdict.innerText()}`);
+    const kept = await page.locator("section.card tbody tr").count();
+    await page.getByRole("button", { name: "Only draw, without saving" }).click();
     await page.locator("img[alt^='The chart']").waitFor();
+    check(await page.locator("section.card tbody tr").count() === kept, "the drawing was saved");
   });
 
   // A real account at a pretend broker --------------------------------------------------------------------------
