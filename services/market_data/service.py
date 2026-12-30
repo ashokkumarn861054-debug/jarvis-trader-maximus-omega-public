@@ -31,7 +31,7 @@ from core.exceptions import (
     NoMarketDataError,
     StaleMarketDataError,
 )
-from core.observability import METRICS, get_logger
+from core.observability import METRICS, TRACE, get_logger
 from infrastructure.database.models import InstrumentMasterRecord
 from infrastructure.database.session import DatabaseManager
 from services.market_data import storage
@@ -241,14 +241,23 @@ class MarketDataService:
             )
             return None
         state.calls += 1
+        started = time.perf_counter()
+
+        def note(outcome: str, *, is_problem: bool = False, detail: str | None = None) -> None:
+            took = (time.perf_counter() - started) * 1000.0
+            TRACE.add("source", provider.id, outcome, is_problem=is_problem, duration_ms=took, detail=detail)
+
         try:
             with METRICS.timer("market_data_call_ms", provider=provider.id):
                 result = action()
         except ProviderError as exc:
-            state.last_error = exc.message
-            state.last_failure = self._clock()
-            state.failures += 1
-            if exc.provider_fault or exc.retry_after is not None:
+            # "It has no such instrument" is an answer. A problem is what the source or the connection did wrong.
+            wrong = exc.provider_fault or exc.retry_after is not None
+            note("failed" if wrong else "no answer", is_problem=wrong, detail=exc.message)
+            if wrong:
+                state.last_error = exc.message
+                state.last_failure = self._clock()
+                state.failures += 1
                 state.breaker.record_failure(exc.retry_after)
             else:
                 state.breaker.release()
@@ -258,6 +267,7 @@ class MarketDataService:
         except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
             # The source changed its format. Treat it as an outage and say so, without echoing the payload.
             message = f"{provider.title}: the response was not in the expected format ({type(exc).__name__})."
+            note("failed", is_problem=True, detail=message)
             state.last_error = message
             state.last_failure = self._clock()
             state.failures += 1
@@ -269,6 +279,7 @@ class MarketDataService:
         state.breaker.record_success()
         state.last_success = self._clock()
         METRICS.increment("market_data_success_total", provider=provider.id)
+        note("ok")
         return result
 
     def _candidates(self, instrument: Instrument, feature: Feature, *, simulated: bool) -> list[_ProviderState]:
@@ -360,9 +371,8 @@ class MarketDataService:
             if best is not None:
                 return best
             if stored is not None:
-                return replace(
-                    stored, notes=(*stored.notes, "No source could supply newer bars, so these may be out of date.")
-                )
+                note = "No source could supply newer bars, so these may be out of date."
+                return replace(stored, notes=(*stored.notes, note), outdated=self._is_behind(stored, instrument))
         if allow_simulated or simulated_only:
             for state in self._candidates(instrument, Feature.CANDLES, simulated=True):
                 series = self._from_provider(state, instrument, tf, count, end, attempts)

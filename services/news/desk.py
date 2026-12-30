@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from core.configuration.settings import APP_VERSION
 from core.exceptions import ConflictError, NotFoundError
-from core.observability import get_logger
+from core.observability import TRACE, get_logger
 from infrastructure.database.models import NewsSourceRecord, NewsStoryRecord, UserRecord
 from infrastructure.database.session import DatabaseManager
 from services.news.compare import Gist, compare, gist, plain_key
@@ -316,6 +316,7 @@ class NewsDesk:
                 state.read_at, state.failures, state.etag, state.modified = now, 0, etag, modified
             else:
                 state.failures += 1
+        TRACE.add("news", source.key, "failed" if error else "ok", is_problem=error is not None, detail=error)
         return {"key": source.key, "added": added, "refused": refused, "error": error}
 
     def _fetch(

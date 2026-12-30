@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Callable
-from contextlib import suppress
+from collections import Counter
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from contextlib import aclosing, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -41,6 +42,7 @@ def quote_event(quote: MarketQuote) -> dict[str, Any]:
         "timestamp": quote.timestamp.isoformat(),
         "source": quote.provider,
         "data_class": quote.data_class.value,
+        "state": quote.state.value,
         "spread_is_estimated": quote.spread_is_estimated,
         "session_open": quote.session_open,
         "price_kind": quote.price_kind.value,
@@ -101,6 +103,7 @@ class PriceStream:
         poll_seconds: float = 5.0,
         heartbeat_seconds: float = 15.0,
         max_symbols: int = 100,
+        max_per_person: int = 24,
         use_websocket: bool = True,
         connect: Callable[..., Any] = websocket_connect,
         stream_url: str = f"wss://{BinanceProvider.STREAM_HOST}/ws",
@@ -109,6 +112,8 @@ class PriceStream:
         self._poll_seconds = poll_seconds
         self._heartbeat_seconds = heartbeat_seconds
         self._max_symbols = max_symbols
+        self._max_per_person = max_per_person
+        self._open: Counter[str] = Counter()
         self._use_websocket = use_websocket
         self._connect = connect
         self._stream_url = stream_url
@@ -118,8 +123,23 @@ class PriceStream:
     def active_symbols(self) -> list[str]:
         return sorted(self._channels)
 
-    async def subscribe(self, symbol: str) -> AsyncIterator[dict[str, Any]]:
-        """Yield events for a symbol until the caller stops listening."""
+    async def subscribe(self, symbol: str, person: str = "") -> AsyncIterator[dict[str, Any]]:
+        """Yield events for a symbol until the caller stops listening. One person cannot take every place."""
+        if self._open[person] >= self._max_per_person:
+            raise RateLimitExceededError(
+                f"You have {self._max_per_person} live prices open. Close a page or a chart first."
+            )
+        self._open[person] += 1
+        try:
+            async with aclosing(self._listen(symbol)) as events:
+                async for event in events:
+                    yield event
+        finally:
+            self._open[person] -= 1
+            if self._open[person] <= 0:
+                del self._open[person]
+
+    async def _listen(self, symbol: str) -> AsyncGenerator[dict[str, Any]]:
         instrument = await asyncio.to_thread(self._market_data.resolve, symbol)
         channel = self._channels.get(instrument.symbol)
         if channel is None:

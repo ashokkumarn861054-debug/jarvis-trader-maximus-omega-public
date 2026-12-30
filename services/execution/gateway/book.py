@@ -19,7 +19,7 @@ from core.contracts.broker import BrokerFill, BrokerOrder
 from core.contracts.schemas import OrderSide
 from core.exceptions import NotFoundError
 from core.money import plain
-from core.observability import METRICS
+from core.observability import METRICS, TRACE
 from infrastructure.database.models import BrokerFillRecord, OrderEventRecord, OrderIntentRecord
 from infrastructure.database.session import DatabaseManager
 from services.execution.gateway.states import FINAL, OPEN, UNRESOLVED, OrderState, Step, follow, require_step
@@ -132,6 +132,7 @@ class OrderBook:
             },
         )  # fmt: skip
         METRICS.increment("broker_orders_total", mode=order.mode, state=state.value)
+        TRACE.add("order", order.id, state.value, is_problem=state is OrderState.UNCERTAIN, detail=reason)
         if state in _WORTH_TELLING:
             severity, title = _WORTH_TELLING[state]
             notify(db, order.user_id, severity, "order", title, f"{describe(order)}. {reason}".strip())

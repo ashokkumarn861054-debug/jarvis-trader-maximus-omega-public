@@ -93,6 +93,14 @@ class TextFormatter(logging.Formatter):
         super().__init__("%(asctime)s %(levelname)-7s %(name)s: %(message)s")
         self._secrets = tuple(s for s in secrets if s)
 
+    def format(self, record: logging.LogRecord) -> str:
+        facts = [f"{k}={v}" for k, v in record.__dict__.items() if k not in _RESERVED]
+        reference = request_id_var.get()
+        if reference:
+            facts.append(f"reference={reference}")
+        first, *rest = super().format(record).split("\n")
+        return "\n".join([f"{first} {' '.join(facts)}".rstrip(), *rest])
+
     def formatException(self, ei: Any) -> str:
         return redact(super().formatException(ei), self._secrets)
 

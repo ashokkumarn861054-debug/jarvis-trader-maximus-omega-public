@@ -14,7 +14,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from core.exceptions import RateLimitExceededError
-from core.observability import METRICS, get_logger, request_id_var
+from core.observability import METRICS, TRACE, get_logger, referenced, request_id_var
 from core.security.guards import SlidingWindowRateLimiter
 
 log = get_logger("http")
@@ -125,7 +125,8 @@ class RequestContextMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
-            await self.app(scope, receive, send)
+            with referenced():
+                await self.app(scope, receive, send)
             return
         started = time.perf_counter()
         headers = Headers(scope=scope)
@@ -202,13 +203,17 @@ class RequestContextMiddleware:
             await refuse(
                 500,
                 "INTERNAL_ERROR",
-                f"Something went wrong. Reference {request_id} finds it in the server's logs.",
+                f"Something went wrong. An administrator finds it on the System page under the reference {request_id}.",
             )
         finally:
             elapsed = (time.perf_counter() - started) * 1000.0
             route = _route_label(scope)
             METRICS.observe_ms("http_request_duration_ms", elapsed, method=scope["method"], route=route)
             METRICS.increment("http_requests_total", method=scope["method"], route=route, status=str(status))
+            if path.startswith("/api/"):
+                TRACE.add(
+                    "request", f"{scope['method']} {route}", str(status), is_problem=status >= 500, duration_ms=elapsed
+                )
             log.info(
                 "request",
                 extra={"method": scope["method"], "route": route, "status": status, "duration_ms": round(elapsed, 1)},

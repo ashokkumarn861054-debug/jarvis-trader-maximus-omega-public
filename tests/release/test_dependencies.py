@@ -17,7 +17,7 @@ def _name(requirement: str) -> str:
 
 def _pinned(file: str) -> dict[str, str]:
     lines = (ROOT / file).read_text(encoding="utf-8").splitlines()
-    pins = (line.split(";")[0].strip() for line in lines if re.match(r"[A-Za-z0-9]", line))
+    pins = (line.split(";")[0].strip(" \\") for line in lines if re.match(r"[A-Za-z0-9]", line))
     return {_name(pin): pin.split("==")[1] for pin in pins}
 
 
@@ -39,6 +39,16 @@ def test_the_tests_run_with_the_versions_that_people_install() -> None:
     assert {k: (v, tested.get(k)) for k, v in installed.items() if tested.get(k) != v} == {}
     companion = _pinned("requirements-companion.txt")
     assert {k: (v, tested.get(k)) for k, v in companion.items() if tested.get(k) != v} == {}
+
+
+def test_every_package_file_is_checked_against_a_known_checksum() -> None:
+    """With a checksum on every entry, pip refuses a file that is not the one these lists were made with."""
+    for file in ("requirements.txt", "requirements-companion.txt", "requirements-dev.txt"):
+        text = (ROOT / file).read_text(encoding="utf-8")
+        entries = re.split(r"\n(?=[A-Za-z0-9])", text)[1:]
+        assert len(entries) >= len(_pinned(file)) > 0
+        assert [e.split(" ")[0] for e in entries if not re.search(r"--hash=sha256:[0-9a-f]{64}", e)] == []
+        assert "://" not in text  # Every package comes from the index, none from an address of its own.
 
 
 def test_the_companion_runs_with_its_own_short_list() -> None:

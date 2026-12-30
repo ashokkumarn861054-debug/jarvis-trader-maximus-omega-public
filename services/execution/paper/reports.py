@@ -192,6 +192,7 @@ class PaperReports:
                     sector=view.sector,
                     market=view.market.value,
                     price_is_stale=mark.quote.is_stale,
+                    price_state=mark.quote.state.value,
                     price_time=mark.quote.timestamp.isoformat(),
                     price_problem=mark.quote.stale_reason,
                     session_open=mark.quote.session_open,

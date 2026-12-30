@@ -14,9 +14,9 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
-from core.contracts.vocabulary import DataClass, PriceKind
+from core.contracts.vocabulary import DataClass, DataState, PriceKind
 
 
 class MarketClass(StrEnum):
@@ -92,6 +92,20 @@ class MarketQuote(BaseModel):
     @property
     def mid(self) -> float:
         return (self.bid + self.ask) / 2.0
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def state(self) -> DataState:
+        """The one word that stands beside this price."""
+        if self.data_class is DataClass.SIMULATED:
+            return DataState.SIMULATED
+        if self.doubt is not None:
+            return DataState.UNCONFIRMED
+        if self.is_stale:
+            return DataState.CACHED
+        if self.session_open is False or self.data_class in (DataClass.END_OF_DAY, DataClass.HISTORICAL_FILE):
+            return DataState.HISTORICAL
+        return DataState.DELAYED if self.data_class is DataClass.DELAYED else DataState.LIVE
 
 
 class ImageQualityReport(BaseModel):

@@ -13,9 +13,10 @@ from pydantic import BaseModel, Field
 from apps.api.deps import Requires, get_container, identify_socket
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import ApexError, SecurityError
+from core.observability import carry
 from services.accounts.permissions import ADMIN, ANALYZE, READ, Principal
 from services.intelligence.technical import chart_lines, technical_snapshot
-from services.market_data.pulse import market_pulse
+from services.market_data.pulse import market_pulse, no_price
 from services.markets.categories import category_overview
 from services.markets.compliance import assess, effective_support
 from services.markets.instruments import MarketCategory, search_instruments
@@ -108,12 +109,12 @@ def quotes(request: Request, caller: Reader, symbols: Annotated[str, Query(max_l
         try:
             return market.get_quote(symbol).model_dump(mode="json")
         except ApexError as exc:
-            return {"instrument": symbol.upper(), "error": exc.code, "detail": exc.message}
+            return no_price(symbol, exc)
 
     if not wanted:
         return []
     with ThreadPoolExecutor(max_workers=min(8, len(wanted))) as pool:
-        return list(pool.map(one, wanted))
+        return list(pool.map(carry(one), wanted))
 
 
 @router.get("/markets/pulse")
@@ -313,7 +314,7 @@ async def stream_prices(websocket: WebSocket, symbol: str) -> None:
         return
     await websocket.accept()
     container = get_container(websocket)
-    events = container.price_stream.subscribe(symbol)
+    events = container.price_stream.subscribe(symbol, principal.user_id)
     try:
         async for event in events:
             await websocket.send_json(event)
@@ -322,7 +323,7 @@ async def stream_prices(websocket: WebSocket, symbol: str) -> None:
                 principal = await run_in_threadpool(identify_socket, websocket, READ)
     except SecurityError as exc:
         await websocket.send_json({"type": "error", "error": exc.code, "detail": exc.message})
-        await websocket.close(code=4401)
+        await websocket.close(code=4429 if exc.code == "RATE_LIMIT_EXCEEDED" else 4401)
     except ApexError as exc:
         await websocket.send_json({"type": "error", "error": exc.code, "detail": exc.message})
         await websocket.close(code=4400)

@@ -30,7 +30,7 @@ from core.exceptions import (
     BrokerSignInError,
     BrokerUncertainError,
 )
-from core.observability import METRICS, redact
+from core.observability import METRICS, TRACE, redact
 from services.market_data.providers.base import RateGate
 
 _MAX_BYTES = 8 * 1024 * 1024
@@ -115,22 +115,31 @@ class BrokerTransport:
         if parts.scheme != "https" or parts.hostname not in self._hosts or parts.username or parts.port:
             raise BrokerNotSentError(f"{self.name}: refused to call an unexpected address.")
         self._take_turn(is_order)
+        started = time.perf_counter()
+
+        def note(outcome: str, *, is_problem: bool) -> None:
+            # The address holds account and order numbers, so only the kind of call is kept.
+            METRICS.increment("broker_calls_total", broker=self.name, outcome=outcome)
+            took = (time.perf_counter() - started) * 1000.0
+            what = "order" if is_order else "question"
+            TRACE.add("broker", f"{self.name}: {what}", outcome, is_problem=is_problem, duration_ms=took)
+
         try:
             reply = self._client.request(
                 method, url, headers=dict(headers or {}), params=dict(params) if params else None, json=json_body,
                 data=dict(form) if form is not None else None,
             )  # fmt: skip
         except _NEVER_LEFT:
-            METRICS.increment("broker_calls_total", broker=self.name, outcome="not_reached")
+            note("not_reached", is_problem=True)
             raise BrokerNotSentError(f"{self.name} could not be reached. Nothing was sent.") from None
         except httpx.HTTPError as exc:
-            METRICS.increment("broker_calls_total", broker=self.name, outcome="no_answer")
+            note("no_answer", is_problem=True)
             if is_order:
                 raise BrokerUncertainError(
                     f"{self.name} did not answer ({type(exc).__name__}). The order may or may not have arrived."
                 ) from None
             raise BrokerError(f"{self.name} did not answer in time.") from None
-        METRICS.increment("broker_calls_total", broker=self.name, outcome=str(reply.status_code))
+        note(str(reply.status_code), is_problem=reply.status_code >= 400)
         return self._decode(reply, is_order)
 
     def _decode(self, reply: httpx.Response, is_order: bool) -> Any:

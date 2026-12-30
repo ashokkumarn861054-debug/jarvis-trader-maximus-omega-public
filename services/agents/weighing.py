@@ -14,6 +14,8 @@ from services.agents.tools import counted
 
 #: Results that answer whether anything has predicted this instrument's next move better than chance. Most opinions
 #: only describe the past, so an answer always says what these tests found.
+#: What is kept about the origin of a price.
+_ORIGIN = ("symbol", "source", "data_class", "state", "last_bar", "price_time")
 _PROOF = {"technical_signal_validation": "useful", "time_series": "has_edge", "statistical_analysis": "has_memory"}
 
 
@@ -102,7 +104,7 @@ def price_sources(results: list[AgentResult]) -> list[dict[str, Any]]:
     for r in results:
         for s in r.sources:
             key = (str(s.get("symbol")), str(s.get("source")))
-            found.setdefault(key, {k: s.get(k) for k in ("symbol", "source", "data_class", "last_bar", "price_time")})
+            found.setdefault(key, {k: s.get(k) for k in _ORIGIN})
     return list(found.values())[:30]
 
 

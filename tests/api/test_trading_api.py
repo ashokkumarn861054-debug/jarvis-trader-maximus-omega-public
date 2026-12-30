@@ -237,6 +237,24 @@ def test_the_price_stream_keeps_sending(server: Server) -> None:
     server.container.market_data.clear_cache()
 
 
+def test_too_many_live_connections_of_one_person_are_refused_with_a_reason(server: Server) -> None:
+    person, other = server.person("streamer-many"), server.person("streamer-other")
+    server.container.price_stream._max_per_person = 1  # noqa: SLF001
+    address = f"/api/v1/ws/stream/{SHARE}"
+    try:
+        with server.client.websocket_connect(address, headers=person.headers) as first:
+            assert first.receive_json()["type"] == "quote"
+            with server.client.websocket_connect(address, headers=person.headers) as second:
+                assert second.receive_json()["error"] == "RATE_LIMIT_EXCEEDED"
+                with pytest.raises(WebSocketDisconnect) as closed:
+                    second.receive_json()
+                assert closed.value.code == 4429
+            with server.client.websocket_connect(address, headers=other.headers) as theirs:
+                assert theirs.receive_json()["type"] == "quote"
+    finally:
+        server.container.price_stream._max_per_person = 24  # noqa: SLF001
+
+
 def test_the_price_stream_explains_an_unknown_instrument(server: Server) -> None:
     person = server.person("streamer-unknown")
     with server.client.websocket_connect("/api/v1/ws/stream/NOT-REAL-XYZ", headers=person.headers) as socket:

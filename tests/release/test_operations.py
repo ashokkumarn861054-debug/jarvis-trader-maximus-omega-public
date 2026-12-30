@@ -9,11 +9,19 @@ import subprocess
 import sys
 import tarfile
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from alembic import command
 
+from core.exceptions import ConfigurationError
 from core.security.crypto import generate_ed25519_keypair, verify_ed25519
+from infrastructure.backup import DailyBackup, restore
+from infrastructure.database.migrate import _config, head_revision, upgrade_database
+from infrastructure.database.sqlite import migration_engine
+from scripts import backup as backup_tool
+from tests.support.server import test_settings
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -86,6 +94,66 @@ def test_backup_restores_the_database_and_pictures(tmp_path: Path) -> None:
     with closing(sqlite3.connect(data / "app.db")) as db:
         assert db.execute("SELECT email FROM users").fetchall() == [("a@example.test",)]
     assert (data / "uploads" / "one.png.enc").read_bytes() == b"sealed"
+
+
+def test_a_person_chooses_a_backup_from_a_list_and_what_it_replaces_is_kept(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = test_settings(tmp_path)
+    monkeypatch.setattr(backup_tool, "who_answers", lambda *_: "apex")
+    with pytest.raises(ConfigurationError, match="Close its window first"):
+        backup_tool.choose(settings, lambda _: pytest.fail("the server runs"))
+    monkeypatch.setattr(backup_tool, "who_answers", lambda *_: "nobody")
+    assert backup_tool.choose(settings, lambda _: "1") == 1  # There is none yet.
+    upgrade_database(settings.database_url)
+    file = Path(settings.database_url.removeprefix("sqlite:///"))
+
+    def write(name: str) -> None:
+        with closing(sqlite3.connect(file)) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS mark (name)")
+            db.execute("DELETE FROM mark")
+            db.execute("INSERT INTO mark VALUES (?)", (name,))
+
+    def read() -> str:
+        with closing(sqlite3.connect(file)) as db:
+            return str(db.execute("SELECT name FROM mark").fetchone()[0])
+
+    write("as it was")
+    daily = DailyBackup(settings, lambda: datetime.now(UTC))
+    daily.run()
+    write("after the mistake")
+    capsys.readouterr()
+    for replies in (["", ""], ["7", ""], ["1", "yes"]):
+        answers = iter(replies)
+        assert backup_tool.choose(settings, lambda _, answers=answers: next(answers)) == 0
+        assert "Nothing was changed." in capsys.readouterr().out and read() == "after the mistake"
+    answers = iter(["1", "YES"])
+    assert backup_tool.choose(settings, lambda _: next(answers)) == 0
+    assert "Restored: database" in capsys.readouterr().out and read() == "as it was"
+    (kept,) = daily.folder.glob("apex-replaced-*.tar.gz")
+    restore(settings, kept, replace=True)
+    assert read() == "after the mistake"
+    # A damaged database does not stand in the way of its own rescue.
+    file.write_bytes(b"not a database")
+    listed = sorted(daily.folder.glob("apex-*.tar.gz"), key=lambda f: f.stat().st_mtime, reverse=True)
+    number = [f.name.startswith("apex-daily") for f in listed].index(True) + 1
+    answers = iter([str(number), "YES"])
+    assert backup_tool.choose(settings, lambda _: next(answers)) == 0
+    assert "damaged, so no copy of it is kept" in capsys.readouterr().out and read() == "as it was"
+
+
+def test_the_migrate_command_copies_the_database_first(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    assert tool(tmp_path, "scripts.migrate").returncode == 0
+    assert not (data / "backups").exists()  # Nothing was there to copy.
+    engine = migration_engine(f"sqlite:///{data}/app.db")
+    with engine.begin() as connection:
+        command.downgrade(_config(connection), "0005_listings_and_quality")
+    engine.dispose()
+    done = tool(tmp_path, "scripts.migrate")
+    assert done.returncode == 0 and "was copied to" in done.stdout, done.stderr
+    assert [f.name for f in (data / "backups").iterdir()] == [f"apex-before-{head_revision()}.tar.gz"]
 
 
 @pytest.mark.parametrize("name", ["../escape", "etc/passwd"])

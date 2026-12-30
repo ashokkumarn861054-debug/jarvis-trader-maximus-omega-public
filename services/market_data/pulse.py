@@ -14,7 +14,9 @@ import numpy as np
 
 from core.contracts.market import CandleSeries, Timeframe
 from core.contracts.schemas import MarketQuote
+from core.contracts.vocabulary import DataState
 from core.exceptions import ApexError
+from core.observability import carry
 from services.market_data.service import MarketDataService, trading_day
 from services.markets.instruments import Instrument
 
@@ -64,12 +66,22 @@ def _reading(instrument: Instrument, quote: MarketQuote, series: CandleSeries | 
     return out
 
 
+def no_price(symbol: str, reason: ApexError) -> dict[str, Any]:
+    """The row of an instrument that has no price: the reason, and never a zero or an older number."""
+    return {
+        "instrument": symbol.upper(),
+        "state": DataState.UNAVAILABLE.value,
+        "error": reason.code,
+        "detail": reason.message,
+    }
+
+
 def _one(market: MarketDataService, symbol: str) -> dict[str, Any]:
     try:
         instrument = market.resolve(symbol)
         quote = market.get_quote(instrument.symbol)
     except ApexError as exc:
-        return {"instrument": symbol.upper(), "error": exc.code, "detail": exc.message}
+        return no_price(symbol, exc)
     # A practice price is compared with practice history, never with a real one.
     simulated = quote.data_class.value == "simulated"
     series: CandleSeries | None
@@ -99,4 +111,4 @@ def market_pulse(market: MarketDataService, symbols: Sequence[str]) -> list[dict
     if not wanted:
         return []
     with ThreadPoolExecutor(max_workers=min(8, len(wanted))) as pool:
-        return list(pool.map(lambda symbol: _one(market, symbol), wanted))
+        return list(pool.map(carry(lambda symbol: _one(market, symbol)), wanted))

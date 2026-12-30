@@ -178,6 +178,8 @@ class Settings:
     max_upload_bytes: int = 10 * 1024 * 1024
     max_image_pixels: int = 40_000_000
     data_retention_days: int = 90
+    #: How many of the backups that the server makes by itself each day are kept. 0 makes none.
+    backups_kept: int = 7
 
     # AI gateway (local-first; cloud providers are optional and off without a key)
     ai_primary_provider: str = "deterministic_local"
@@ -264,6 +266,8 @@ class Settings:
             raise ConfigurationError("market_data_stale_seconds must be positive.")
         if self.ai_daily_budget_usd < 0 or self.council_max_cost_usd < 0:
             raise ConfigurationError("ai_daily_budget_usd and council_max_cost_usd cannot be negative.")
+        if not 0 <= self.backups_kept <= 90:
+            raise ConfigurationError("backups_kept must be from 0 to 90.")
         if self.worker_interval_seconds < 1:
             raise ConfigurationError("worker_interval_seconds must be at least 1.")
         if not 100.0 <= self.paper_starting_balance <= 10_000_000_000.0:
@@ -385,6 +389,7 @@ class Settings:
             max_upload_bytes=get_int("APEX_MAX_UPLOAD_BYTES", 10 * 1024 * 1024),
             max_image_pixels=get_int("APEX_MAX_IMAGE_PIXELS", 40_000_000),
             data_retention_days=get_int("APEX_DATA_RETENTION_DAYS", 90),
+            backups_kept=get_int("APEX_BACKUPS_KEPT", 7),
             ai_primary_provider=get("APEX_AI_PRIMARY_PROVIDER") or "deterministic_local",
             openai_api_key=get("APEX_OPENAI_API_KEY") or None,
             anthropic_api_key=get("APEX_ANTHROPIC_API_KEY") or None,

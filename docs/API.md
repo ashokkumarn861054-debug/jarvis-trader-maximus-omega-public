@@ -22,6 +22,9 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | GET | `/ready` | public | For load balancers: 200 when requests can be served, 503 when they cannot. |
 | GET | `/metrics` | public | Prometheus metrics. Needs ``APEX_METRICS_TOKEN`` as a bearer token outside development. |
 | GET | `/system/status` | read | The state of each part of the application, for the system page. |
+| GET | `/system/attention` | admin | What needs attention now and what to do about it, the newest failures, and the state of this computer. |
+| POST | `/system/backup` | admin | Write today's backup now, into the server's own backup folder. It cannot be downloaded from here. |
+| GET | `/system/trace/{reference}` | admin | Every step that one request or background job caused, and its entries in the audit log. |
 | GET | `/providers` | read | Every outside service, with its real state. "Connected" means a call worked within the last hour. |
 | GET | `/providers/diagnostics` | read | Price sources and the paper broker in one list, each with its state. |
 | POST | `/providers/test` | analyze | Make one real call to every configured price source and report what happened. |

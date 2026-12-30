@@ -7,20 +7,16 @@ an order, or that writes anything at all.
 from __future__ import annotations
 
 import logging
-import os
-import shutil
 import threading
 import time
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import select
-from sqlalchemy.engine import make_url
 
 from core.configuration.envfile import environment
 from core.configuration.settings import Settings
@@ -38,6 +34,7 @@ from services.execution.paper import PaperTradingEngine
 from services.jobs.leases import JobLeases
 from services.market_data.service import MAX_BARS, MarketDataService
 from services.markets.instruments import MarketCategory, get_instrument
+from services.monitoring.machine import resources
 from services.monitoring.monitor import MonitoringService
 from services.monitoring.notifications import NotificationCenter
 from services.news.service import NewsService
@@ -349,30 +346,4 @@ def settings_view(settings: Settings) -> dict[str, Any]:
         "database_is_sqlite": settings.database_url.startswith("sqlite"),
         "ai_keys": sorted(name for name, value in keys.items() if value),
         "private_data_use": settings.upstox_private_use,
-    }
-
-
-def resources(settings: Settings) -> dict[str, Any]:
-    total = available = None
-    try:
-        fields = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
-        total = int(fields["MemTotal"].split()[0]) * 1024
-        available = int(fields["MemAvailable"].split()[0]) * 1024
-    except (OSError, KeyError, ValueError):
-        log.debug("memory_figures_unavailable")
-    folder = settings.storage_dir if settings.storage_dir.exists() else Path(".")
-    disk = shutil.disk_usage(folder)
-    size = None
-    if settings.database_url.startswith("sqlite:///"):
-        database = Path(make_url(settings.database_url).database or "")
-        size = database.stat().st_size if database.exists() else None
-    return {
-        "cpu_count": os.cpu_count() or 1,
-        "load_1m": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,
-        "memory_total_bytes": total,
-        "memory_available_bytes": available,
-        "disk_total_bytes": disk.total,
-        "disk_free_bytes": disk.free,
-        "database_bytes": size,
-        "threads": threading.active_count(),
     }

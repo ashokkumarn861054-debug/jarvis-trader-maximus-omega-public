@@ -3,7 +3,7 @@
 import { api, query, streamPrice } from "./api.js";
 import { icon } from "./icons.js";
 import { priceChart, TOOLS } from "./pricechart.js";
-import { dataClass, day, h, input, num, price, problem, put, select, sourceName, tabs, toast, when } from "./ui.js";
+import { day, h, input, num, price, problem, put, select, sourceName, state, tabs, toast, when } from "./ui.js";
 
 export const FRAMES = [["M1", "1m"], ["M5", "5m"], ["M15", "15m"], ["H1", "1h"], ["H4", "4h"], ["D1", "Day"], ["W1", "Week"]];
 const STYLES = [["candles", "Candles"], ["bars", "Bars"], ["heikin", "Heikin-Ashi"], ["line", "Line"], ["area", "Area"]];
@@ -108,7 +108,7 @@ export function chartPane(ctx, { symbol, settings = {}, height = 460, changed = 
       chart.setBars(candles, { timeframe: frame, keep: again });
       chart.setShapes(kept());
       dress();
-      put(foot, dataClass(info.data_class), `${num(info.bars, 0)} completed bars from ${sourceName(info.source)}, last one ${time(info.last_bar)}. Data quality ${info.quality.score} of 100.`,
+      put(foot, state(info.state), `${num(info.bars, 0)} completed bars from ${sourceName(info.source)}, last one ${time(info.last_bar)}. Data quality ${info.quality.score} of 100.`,
         info.quality.issues.length || info.notes.length ? h("details", null, h("summary", null, "Notes"), h("ul", { class: "plain" }, [...info.quality.issues, ...info.notes].map((n) => h("li", null, n)))) : null);
       onReading(technical);
       onSource(info);

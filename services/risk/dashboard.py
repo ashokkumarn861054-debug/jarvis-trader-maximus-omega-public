@@ -15,6 +15,7 @@ from core.contracts.market import CandleSeries, FloatArray
 from core.contracts.schemas import OrderSide
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import ApexError
+from core.observability import carry
 from services.execution.paper import PaperTradingEngine
 from services.market_data.service import MarketDataService
 from services.risk.analytics import Holding, concentration, correlation_risk, exit_time, exposure, stress, value_at_risk
@@ -64,7 +65,7 @@ class RiskDashboard:
 
         if symbols:
             with ThreadPoolExecutor(max_workers=min(6, len(symbols))) as pool:
-                list(pool.map(load, symbols))
+                list(pool.map(carry(load), symbols))
         return found, problems
 
     def report(self, user_id: str) -> dict[str, Any]:

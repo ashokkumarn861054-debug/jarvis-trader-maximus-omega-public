@@ -21,7 +21,7 @@ _MOSPI = "https://www.mospi.gov.in/release-calendar"
 #: Marks a date that every market watches, whatever its currency.
 WORLD = "WORLD"
 #: A series that ends within this time is reported, so that somebody looks up the next dates.
-ENDS_SOON = timedelta(days=45)
+ENDS_SOON = timedelta(days=30)
 
 
 @dataclass(frozen=True)

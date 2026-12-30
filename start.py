@@ -174,6 +174,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Set up and start APEX-QUANTUM.")
     parser.add_argument("--install-only", action="store_true", help="install, but do not start")
     parser.add_argument("--companion", action="store_true", help="set up and show the desktop companion instead")
+    parser.add_argument("--restore", action="store_true", help="go back to one of the backups instead of starting")
     args = parser.parse_args(argv)
     if sys.version_info < OLDEST:
         print("APEX-QUANTUM needs Python 3.11 or newer. Get it from https://www.python.org/downloads/")
@@ -188,6 +189,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.companion:
             return show_companion(interpreter(folder, windows=windows), Path.home(), windows=windows)
+        if args.restore:
+            return _run(str(interpreter(folder, windows=windows)), "-m", "scripts.backup", "choose")
         if not (ROOT / ".env").is_file():  # Somebody who made that file decides where things are.
             first_settings(own_folder(Path.home()) / ".env", input if sys.stdin.isatty() else None)
         print("Starting. The browser opens by itself. The first time, this can take a minute.", flush=True)

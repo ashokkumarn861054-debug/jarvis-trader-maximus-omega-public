@@ -227,7 +227,15 @@ def test_a_named_settings_file_must_exist_and_a_service_needs_none(
     assert environment({"APEX_PORT": "2"}) == {"APEX_PORT": "2"}
 
 
-@pytest.mark.parametrize("file", ["start.bat", "companion.bat"])
+def test_the_way_back_to_a_backup_starts_the_chooser_and_not_the_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran: list[tuple[str, ...]] = []
+    monkeypatch.setattr(start, "install", lambda *_, **__: True)
+    monkeypatch.setattr(start, "_run", lambda *command: ran.append(command) or 0)
+    assert start.main(["--restore"]) == 0
+    assert [command[1:] for command in ran] == [("-m", "scripts.backup", "choose")]
+
+
+@pytest.mark.parametrize("file", ["start.bat", "companion.bat", "restore-backup.bat"])
 def test_the_windows_files_have_windows_line_endings_and_the_repository_keeps_them(file: str) -> None:
     content = (start.ROOT / file).read_bytes()
     assert content.count(b"\n") == content.count(b"\r\n") > 10
@@ -267,6 +275,16 @@ def test_opening_it_twice_or_while_another_program_has_the_port_is_explained(
         else:
             assert code == 2 and "APEX_PORT" in said.err and len(opened) == 1
         assert launcher.who_answers("127.0.0.1", web.server_port) == "nobody"
+
+
+def test_a_live_connection_takes_only_small_messages(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    given: dict[str, object] = {}
+    monkeypatch.setattr(launcher.uvicorn, "run", lambda _, **options: given.update(options))
+    monkeypatch.setattr(launcher, "who_answers", lambda *_: "nobody")
+    monkeypatch.setenv("APEX_ENV", "test")
+    monkeypatch.setenv("APEX_DATA_DIR", str(tmp_path))
+    assert launcher.main([]) == 0
+    assert given["ws_max_size"] == 4096 and given["ws_max_queue"] == 4 and given["proxy_headers"] is False
 
 
 def test_the_browser_opens_only_when_the_application_answers(monkeypatch: pytest.MonkeyPatch) -> None:

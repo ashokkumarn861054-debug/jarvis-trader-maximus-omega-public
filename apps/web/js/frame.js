@@ -4,7 +4,7 @@ import { brokerAccounts, MODES, releaseStop, stopNow, stopTitle } from "./broker
 import { spark } from "./charts.js";
 import { icon } from "./icons.js";
 import { palette } from "./palette.js";
-import { button, confirm, dialog, facts, h, num, price, put, toast } from "./ui.js";
+import { ago, button, confirm, dialog, facts, h, num, price, put, sourceName, STATES, toast } from "./ui.js";
 
 /** Groups of [id, title, words that the search also understands]. Only pages that exist are listed. */
 export const PAGES = [
@@ -202,10 +202,12 @@ export function frame(app, ctx) {
       for (const q of rows) {
         const change = q.change_pct;
         const kind = change > 0 ? "up" : change < 0 ? "down" : "";
-        const content = [h("b", null, q.instrument.replace(/\.(NS|BO)$/, "")), h("span", null, price(q.last)), change === null ? null : h("span", { class: kind }, `${change > 0 ? "▲" : change < 0 ? "▼" : ""} ${num(Math.abs(change), 2)}%`), q.spark.length > 1 ? spark(q.spark, { width: 54, height: 20, area: false }) : null];
+        const lamp = q.state === "live" ? "on" : q.state === "historical" ? "" : q.state === "simulated" ? "bad" : "warn";
+        const content = [h("i", { class: `lamp ${lamp}`, "aria-hidden": "true" }), h("b", null, q.instrument.replace(/\.(NS|BO)$/, "")), h("span", null, price(q.last)), change === null ? null : h("span", { class: kind }, `${change > 0 ? "▲" : change < 0 ? "▼" : ""} ${num(Math.abs(change), 2)}%`), q.spark.length > 1 ? spark(q.spark, { width: 54, height: 20, area: false }) : null];
         let cell = cells.get(q.instrument);
-        if (!cell) { cell = { node: h("a", { href: `#/markets/${encodeURIComponent(q.instrument)}`, title: q.name }), last: null }; cells.set(q.instrument, cell); tape.append(cell.node); }
+        if (!cell) { cell = { node: h("a", { href: `#/markets/${encodeURIComponent(q.instrument)}` }), last: null }; cells.set(q.instrument, cell); tape.append(cell.node); }
         put(cell.node, content);
+        cell.node.title = `${q.name || q.instrument}. ${STATES[q.state]?.[1] || q.state}: ${sourceName(q.provider)}, ${ago(q.timestamp)}`;
         if (cell.last !== null && cell.last !== q.last) { const flash = q.last > cell.last ? "flash-up" : "flash-down"; cell.node.classList.remove("flash-up", "flash-down"); void cell.node.offsetWidth; cell.node.classList.add(flash); }
         cell.last = q.last;
       }
@@ -218,8 +220,10 @@ export function frame(app, ctx) {
       const s = await api.get("/system/status");
       const lamp = (state) => h("i", { class: `lamp ${state}` });
       const working = s.market_data.connected_sources.length;
+      const urgent = ctx.can("admin") ? s.needs_action : 0;
+      const well = s.status === "ok" && !urgent;
       put(status,
-        h("a", { href: "#/system" }, lamp(s.status === "ok" ? "on" : "bad"), s.status === "ok" ? "System working" : "System needs attention"),
+        h("a", { href: "#/system" }, lamp(well ? "on" : "bad"), well ? "System working" : urgent > 1 ? `${urgent} things need attention` : "System needs attention"),
         h("a", { href: "#/system" }, lamp(working ? "on" : "warn"), working ? `${working} price source${working === 1 ? "" : "s"} working` : "No price source in use"),
         h("span", null, lamp(s.worker === "stopped" ? "bad" : "on"), s.worker === "stopped" ? "Background work stopped" : "Background work running"),
         h("span", null, lamp(s.audit_chain_valid === false ? "bad" : s.audit_chain_valid ? "on" : ""), s.audit_chain_valid === false ? "Audit log changed" : s.audit_chain_valid ? "Audit log sealed" : "Audit log not checked yet"),

@@ -10,6 +10,8 @@ from concurrent.futures import Future
 from enum import IntEnum
 from typing import Any, TypeVar
 
+from core.observability import carry
+
 T = TypeVar("T")
 
 
@@ -40,7 +42,7 @@ class PriorityPool:
         with self._lock:
             if self._closed:
                 raise RuntimeError("The pool is closed.")
-            self._tasks.put((priority, next(self._order), (future, work)))
+            self._tasks.put((priority, next(self._order), (future, carry(work))))
         return future
 
     def close(self) -> None:

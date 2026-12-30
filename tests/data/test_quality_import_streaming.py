@@ -395,6 +395,25 @@ class TestStreaming:
 
         asyncio.run(scenario())
 
+    def test_one_person_cannot_take_every_place(self) -> None:
+        async def scenario() -> None:
+            stream = PriceStream(MarketDataService(()), max_per_person=2, poll_seconds=60)
+            mine = [stream.subscribe("BTCUSD", "me"), stream.subscribe("ETHUSD", "me")]
+            for events in mine:
+                await events.__anext__()
+            with pytest.raises(RateLimitExceededError, match="Close a page"):
+                await stream.subscribe("BTCUSD", "me").__anext__()
+            other = stream.subscribe("BTCUSD", "you")
+            await other.__anext__()
+            await mine[0].aclose()
+            again = stream.subscribe("BTCUSD", "me")
+            await again.__anext__()
+            for events in (other, again, mine[1]):
+                await events.aclose()
+            assert stream.active_symbols == [] and not stream._open
+
+        asyncio.run(scenario())
+
     def test_real_websocket_connection_reconnects(self) -> None:
         """Runs a local WebSocket server that speaks Binance's documented ticker format and drops the line once."""
 

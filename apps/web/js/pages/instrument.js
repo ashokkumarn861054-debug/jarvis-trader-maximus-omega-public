@@ -2,7 +2,7 @@ import { api } from "../api.js";
 import { chartPane } from "../chartpane.js";
 import { change, pulse, year } from "../quotes.js";
 import { ticket } from "../ticket.js";
-import { ago, amount, button, card, chip, dataClass, day as dateOf, facts, freshness, h, load, notice, num, pageHead, pct, price, put, sourceName, stat, stats, table, toast, when, words } from "../ui.js";
+import { ago, amount, button, card, chip, day as dateOf, facts, freshness, h, legend, load, notice, num, pageHead, pct, price, put, sourceName, stat, state, stats, table, toast, when, words } from "../ui.js";
 import { supportChip } from "./markets.js";
 
 /** A reference rate or a middle price is not something anybody traded at, so it is named. */
@@ -94,7 +94,7 @@ export async function page(root, [symbol], ctx) {
     const { quality } = data;
     return h("div", { class: "stack" },
       facts([
-        ["Source", h("span", { class: "row" }, sourceName(data.source), dataClass(data.data_class))],
+        ["Source", h("span", { class: "row" }, sourceName(data.source), state(data.state))],
         data.source_symbol ? ["Its name there", h("code", { class: "small" }, data.source_symbol)] : null,
         ["The price is", PRICE_KINDS[data.price_kind] || words(data.price_kind)],
         ["In", `${data.currency || info.quote_currency}, days by the clock of ${words((data.timezone || info.calendar.timezone).split("/").pop())}`],
@@ -102,7 +102,7 @@ export async function page(root, [symbol], ctx) {
         ["stocks", "etfs"].includes(info.market) ? ["Older prices", data.adjusted ? "Adjusted for splits and bonus issues, not for dividends" : "The source does not say if they are adjusted for splits"] : null,
         ["Quality", h("span", { class: "row" }, chip({ good: "Good", usable: "Usable", poor: "Poor" }[quality.grade], { good: "good", usable: "warn", poor: "bad" }[quality.grade]), h("span", { class: "small" }, `${quality.score} of 100`))]]),
       quality.issues.length ? h("ul", { class: "plain small" }, quality.issues.map((x) => h("li", null, x))) : null,
-      h("details", { class: "small" }, h("summary", null, "What was done to them"), h("ol", null, data.steps.map((x) => h("li", null, x)))));
+      h("details", { class: "small" }, h("summary", null, "What was done to them"), h("ol", null, data.steps.map((x) => h("li", null, x)))), legend());
   }
 
   function reading(t) {
@@ -126,7 +126,8 @@ export async function page(root, [symbol], ctx) {
     last = q.last;
     return [h("div", { class: "row", style: { alignItems: "baseline", gap: "4px 14px" } },
       h("span", { class: `readout ${move > 0 ? "flash-up" : move < 0 ? "flash-down" : ""}` }, price(q.last), " ", h("small", null, q.currency || info.quote_currency)),
-      freshness(q), h("span", { class: "small muted" }, `Bid ${price(q.bid)}, ask ${price(q.ask)}${q.spread_is_estimated ? " (estimated spread)" : ""}. ${sourceName(q.provider || q.source)}, ${ago(q.timestamp)}.`)),
+      freshness(q), h("span", { class: "small muted" }, `Bid ${price(q.bid)}, ask ${price(q.ask)}. ${sourceName(q.provider || q.source)}, ${ago(q.timestamp)}.`),
+      q.spread_is_estimated ? state("estimated", { more: "spread", why: "The source gives one price only. Bid and ask are that price with a typical distance between them." }) : null),
     q.stale_reason ? h("p", { class: "small muted" }, q.stale_reason) : null];
   };
   const showDay = async () => {

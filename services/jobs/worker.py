@@ -12,7 +12,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from core.exceptions import ApexError
-from core.observability import METRICS, get_logger
+from core.observability import METRICS, TRACE, get_logger, referenced
 from services.jobs.leases import JobLeases
 
 log = get_logger(__name__)
@@ -61,15 +61,8 @@ class BackgroundWorker:
                 log.warning("job_lease_failed", extra={"job": job.name, "error": type(exc).__name__})
                 METRICS.increment("job_runs_total", job=job.name, outcome="lease_failed")
                 continue
-            ok, detail = True, ""
-            with METRICS.timer("job_duration_ms", job=job.name):
-                try:
-                    detail = job.run()
-                except ApexError as exc:
-                    ok, detail = False, exc.message
-                except Exception as exc:
-                    ok, detail = False, type(exc).__name__
-                    log.exception("job_failed", extra={"job": job.name})
+            with referenced():
+                ok, detail = self._run(job)
             METRICS.increment("job_runs_total", job=job.name, outcome="ok" if ok else "failed")
             results[job.name] = detail
             try:
@@ -77,6 +70,21 @@ class BackgroundWorker:
             except Exception as exc:  # The lease runs out by itself.
                 log.warning("job_release_failed", extra={"job": job.name, "error": type(exc).__name__})
         return results
+
+    @staticmethod
+    def _run(job: Job) -> tuple[bool, str]:
+        ok, detail, started = True, "", time.perf_counter()
+        with METRICS.timer("job_duration_ms", job=job.name):
+            try:
+                detail = job.run()
+            except ApexError as exc:
+                ok, detail = False, exc.message
+            except Exception as exc:
+                ok, detail = False, type(exc).__name__
+                log.exception("job_failed", extra={"job": job.name})
+        took = (time.perf_counter() - started) * 1000.0
+        TRACE.add("job", job.name, "ok" if ok else "failed", is_problem=not ok, duration_ms=took, detail=detail)
+        return ok, detail
 
     def _loop(self) -> None:
         while not self._stop.is_set():

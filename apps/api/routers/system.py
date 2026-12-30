@@ -4,19 +4,22 @@ from __future__ import annotations
 
 import hmac
 import importlib.metadata
+import sqlite3
 from dataclasses import asdict
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import select
 
 from apps.api.deps import Requires, get_container
-from core.exceptions import PermissionDeniedError
-from core.observability import METRICS
+from core.exceptions import ConfigurationError, ConflictError, PermissionDeniedError
+from core.observability import METRICS, TRACE
 from infrastructure.database.models import AuditLogRecord
 from services.accounts.permissions import ADMIN, ANALYZE, READ, Principal
 from services.brokers.catalog import broker_info
+from services.monitoring.attention import ACT
+from services.monitoring.machine import resources
 
 router = APIRouter(prefix="/api/v1", tags=["System"])
 
@@ -67,7 +70,55 @@ def system_status(request: Request, caller: Reader) -> dict[str, Any]:
         "jobs": container.leases.status(),
         "streams": container.price_stream.active_symbols,
         "requests": METRICS.summary("http_request_duration_ms")[:40],
+        "needs_action": sum(1 for f in container.attention.look() if f["level"] == ACT),
     }
+
+
+@router.get("/system/attention")
+def attention(request: Request, caller: Admin) -> dict[str, Any]:
+    """What needs attention now and what to do about it, the newest failures, and the state of this computer."""
+    container = get_container(request)
+    return {
+        "findings": container.attention.look(max_age_seconds=2.0),
+        "problems": TRACE.problems(limit=30),
+        "computer": resources(container.settings),
+        "agent_queues": container.agent_runner.load(),
+        "backups": container.backup.describe(),
+    }
+
+
+@router.post("/system/backup")
+def back_up(request: Request, caller: Admin) -> dict[str, Any]:
+    """Write today's backup now, into the server's own backup folder. It cannot be downloaded from here."""
+    container = get_container(request)
+    try:
+        file = container.backup.make()
+    except (ConfigurationError, OSError, sqlite3.Error) as exc:
+        reason = exc.message if isinstance(exc, ConfigurationError) else f"The reason given was: {exc}."
+        raise ConflictError(f"No backup was written. {reason}") from exc
+    with container.db.session() as db:
+        container.db.append_audit_event(db, "BACKUP_MADE", caller.user_id, {"file": file.name})
+    return {"file": file.name, "bytes": file.stat().st_size}
+
+
+@router.get("/system/trace/{reference}")
+def trace(
+    reference: Annotated[str, Path(pattern=r"^[A-Za-z0-9_.-]{8,64}$")], request: Request, caller: Admin
+) -> dict[str, Any]:
+    """Every step that one request or background job caused, and its entries in the audit log.
+
+    The steps are kept in memory until the server stops. The audit entries stay.
+    """
+    container = get_container(request)
+    with container.db.read_session() as db:
+        rows = db.execute(
+            select(AuditLogRecord)
+            .where(AuditLogRecord.payload_json["reference"].as_string() == reference)
+            .order_by(AuditLogRecord.id)
+            .limit(200)
+        ).scalars()
+        entries = [{"id": r.id, "event_type": r.event_type, "created_at": r.created_at.isoformat()} for r in rows]
+    return {"reference": reference, "steps": TRACE.of(reference), "audit": entries}
 
 
 @router.get("/providers")

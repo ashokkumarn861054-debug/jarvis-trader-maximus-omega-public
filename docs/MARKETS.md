@@ -18,6 +18,21 @@ Besides these, you can import your own CSV or NSE/BSE UDiFF files, which are use
 | [Alpha Vantage](https://www.alphavantage.co/documentation/) | an API key | end of day | D1 | Free keys are for personal, non-commercial use and return the latest 100 days. | Yes, 2026-12-28 and 30, with the vendor's public demo key: IBM bars and quote, and news |
 | [European Central Bank (via Frankfurter)](https://frankfurter.dev/) | nothing | end of day | D1 | Free, no key. Source: European Central Bank, for information only. Pairs without the euro are calculated from two of its rates. | Yes, 2026-12-29: daily rates for every listed pair |
 
+## The word beside a price
+
+The server decides it, and every page, agent, and API answer uses it.
+
+| State | Meaning |
+|---|---|
+| live | The newest price, while the market is open. |
+| delayed | The source holds its prices back for some minutes. |
+| historical | A finished bar, a day's close, or the last price before the market closed. |
+| cached | Kept from earlier, because no source has given a newer one. |
+| unconfirmed | A sudden jump. No order, alert, or paper fill uses it until it is confirmed. |
+| simulated | Made by this program for practice. It is not a market price. |
+| estimated | Worked out from other numbers, not observed. |
+| unavailable | No source could give it. The reason stands beside it. |
+
 ## Every share, fund, index, and future of NSE, BSE, and MCX
 
 With `APEX_UPSTOX_PRIVATE_USE_ACK=true` the server reads the three exchanges' lists once a day from [Upstox](https://upstox.com/developer/api-documentation/instruments). On 30 December 2026 they held 10,098 instruments: 6,980 shares, 1,176 shares of small companies, 707 funds, 55 trusts, 214 indexes, and 966 futures. Each keeps its ISIN, exchange code (MIC), series, lot, price step, currency, last day, trading calendar, and its name at the source. The Markets page shows when the lists were read and can read them again.

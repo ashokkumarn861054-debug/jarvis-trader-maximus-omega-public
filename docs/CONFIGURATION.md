@@ -49,6 +49,7 @@ are set, and then the new name wins.
 | `APEX_MAX_UPLOAD_BYTES` | 10 MB | Largest upload (at most 25 MB). |
 | `APEX_MAX_IMAGE_PIXELS` | 40,000,000 | Largest picture, in pixels. |
 | `APEX_DATA_RETENTION_DAYS` | `90` | Screenshots, agent runs, AI usage rows, and read notifications are deleted after this many days. |
+| `APEX_BACKUPS_KEPT` | `7` | The server writes a backup of a database file every day into `backups` in the data folder and keeps this many. `0` makes none. It does not apply to PostgreSQL. |
 
 ## Database and storage
 

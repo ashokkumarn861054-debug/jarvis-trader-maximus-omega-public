@@ -23,7 +23,7 @@ from core.exceptions import (
     ProviderUnavailableError,
     StaleMarketDataError,
 )
-from core.observability.metrics import METRICS
+from core.observability import METRICS, TRACE
 from infrastructure.database.models import AgentRunRecord
 from services.agents.framework import (
     AgentCancelled,
@@ -174,6 +174,10 @@ class AgentRunner:
     ) -> AgentResult:
         METRICS.increment("agent_runs_total", agent=spec.id, status=status.value)
         METRICS.observe_ms("agent_duration_ms", duration_ms, division=spec.division)
+        broke = status in (AgentStatus.FAILED, AgentStatus.TIMEOUT)
+        TRACE.add(
+            "agent", spec.id, status.value, is_problem=broke, duration_ms=duration_ms, detail=summary if broke else None
+        )
         return AgentResult(
             spec.id, spec.title, spec.division, status, summary, duration_ms, spec.evidence.value,
             version=spec.exact_version, **fields,  # type: ignore[arg-type]

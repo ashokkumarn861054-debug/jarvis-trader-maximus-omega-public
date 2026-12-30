@@ -28,7 +28,7 @@ from sqlalchemy import select
 
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import ApexError, ConflictError, InvalidRequestError, NotFoundError, ProviderUnavailableError
-from core.observability import METRICS, get_logger
+from core.observability import METRICS, carry, get_logger
 from infrastructure.database.models import AnalysisRecord
 from services.agents.framework import AgentRequest, AgentResult, AgentStatus
 from services.agents.platform import AgentPlatform, Caller, PlatformData
@@ -244,7 +244,7 @@ class Council:
                     break
                 self._sessions.pop(oldest)
         self._store(session)
-        self._pool.submit(self._hold, session, self._platform.session(caller, simulated=simulated))
+        self._pool.submit(carry(self._hold), session, self._platform.session(caller, simulated=simulated))
         return session.as_dict()
 
     def session(self, user_id: str, session_id: str) -> dict[str, Any]:
@@ -376,7 +376,8 @@ class Council:
         def ask() -> str:
             seats = [i for i in IDENTITIES if i.id in session.members]
             session.answers[:] = [*(Answer(i.id, "asking", i.does) for i in seats), *self._desk_answers(evidence)]
-            asked = {self._members.submit(self._ask, session, data, i, evidence): n for n, i in enumerate(seats)}
+            ask = carry(self._ask)
+            asked = {self._members.submit(ask, session, data, i, evidence): n for n, i in enumerate(seats)}
             waiting = set(asked)
             while waiting:
                 done, waiting = wait(waiting, timeout=0.2, return_when=FIRST_COMPLETED)

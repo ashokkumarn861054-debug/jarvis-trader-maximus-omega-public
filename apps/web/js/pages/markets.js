@@ -1,7 +1,7 @@
 import { api, query } from "../api.js";
 import { heatmap } from "../charts.js";
 import { change, moves, pulse, quoteTable } from "../quotes.js";
-import { button, card, chip, h, input, load, num, pageHead, put, select, sourceName, table, tabs, toast, when, words } from "../ui.js";
+import { button, card, chip, h, input, legend, load, num, pageHead, put, select, sourceName, table, tabs, toast, when, words } from "../ui.js";
 
 const SUPPORT = {
   live_verified: ["good", "Live"], paper_trading: ["good", "Paper trading"], data_only: ["fact", "Prices only"],
@@ -32,7 +32,7 @@ export async function page(root, _params, ctx) {
     h("div", { class: "grid" },
       card("Market map", { wide: "w8 hud", kind: "fact", actions: tabs(groups, group, (id) => { group = id; showMap(); }), note: "A larger tile moved more. Each change is measured from the last daily close." }, map),
       card("Leaders", { wide: "w4", kind: "fact" }, leaders),
-      card("Watchlist", { kind: "fact", actions: button("Refresh", () => quotes(), "small") }, watch),
+      card("Watchlist", { kind: "fact", actions: button("Refresh", () => quotes(), "small") }, watch, legend()),
       card("Instruments", { wide: "w7" }, h("div", { class: "row" }, h("div", { style: { flex: "2 1 200px" } }, search), h("div", { style: { flex: "1 1 160px" } }, category)), list, book),
       card("What each market supports", { wide: "w5" }, overview)));
 

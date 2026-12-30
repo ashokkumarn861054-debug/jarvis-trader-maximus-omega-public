@@ -16,6 +16,7 @@ from core.configuration.settings import Settings
 from core.exceptions import ConfigurationError, RateLimitExceededError
 from core.observability import METRICS, get_logger
 from core.security.guards import SlidingWindowRateLimiter
+from infrastructure.backup import DailyBackup
 from infrastructure.database.migrate import current_revision, head_revision, upgrade_database
 from infrastructure.database.session import AuditVerification, DatabaseManager
 from services.accounts.service import AccountService
@@ -36,8 +37,10 @@ from services.market_data.files import PriceFiles
 from services.market_data.service import MarketDataService
 from services.market_data.streaming import PriceStream
 from services.markets.listings import ListingBook
+from services.monitoring.attention import Attention, Parts
 from services.monitoring.monitor import MonitoringService
 from services.monitoring.notifications import NotificationCenter
+from services.news.calendar import coverage
 from services.news.company import CompanyNews
 from services.news.desk import NewsDesk
 from services.news.service import NewsService
@@ -104,6 +107,7 @@ class AppContainer:
         self.news_desk = NewsDesk(self.db, clock, allowed=settings.news_sources, client=news_client)
         self.company_news = CompanyNews(self.db, clock, self.brokers.accounts, self.market_data)
         self.news = NewsService(self.db, clock, self.news_desk, self.company_news)
+        self.backup = DailyBackup(settings, clock)
         pipeline = VisionPipeline(
             settings.storage_dir, settings.encryption_key, settings.max_upload_bytes, settings.max_image_pixels
         )
@@ -129,6 +133,8 @@ class AppContainer:
                     Job("paper_trials", 3_600.0, 1_800.0, self.trials.follow_all),
                     Job("instrument_list", 3_600.0, 600.0, self.listings.refresh_if_due),
                     Job("news_sources", 300.0, 600.0, self.news_desk.refresh_if_due),
+                    Job("daily_backup", 86_400.0, 1_800.0, self.backup.run),
+                    Job("attention", 120.0, 120.0, lambda: self.attention.tell()),
                 ),
             ),
         )
@@ -148,6 +154,20 @@ class AppContainer:
         self.council = Council(
             self.agent_platform, self.agent_runner, self.supervisor, self.ai,
             session_budget_usd=settings.council_max_cost_usd, clock=clock,
+        )  # fmt: skip
+
+        self.attention = Attention(
+            self.db, settings, clock, self.leases, self.backup,
+            Parts(
+                worker=lambda: str(self._worker_state()),
+                audit_valid=lambda: self._audit.valid if self._audit is not None else None,
+                rhythm={j.name: j.every_seconds for j in self.worker.jobs},
+                sources=self.market_data.provider_status,
+                ai=self.ai.status,
+                agent_queues=self.agent_runner.load,
+                news=self.news_desk.states,
+                calendar=coverage,
+            ),
         )  # fmt: skip
 
     def _score_forecasts(self) -> str:
@@ -173,6 +193,7 @@ class AppContainer:
     def prepare_database(self) -> None:
         """Upgrade the schema, or refuse to start on an old one when upgrades are run separately."""
         if self.settings.auto_create_schema:
+            self._copy_before_upgrade()
             result = upgrade_database(self.settings.database_url)
             log.info("database_ready", extra={"action": result.action, "revision": result.to_revision})
             return
@@ -182,6 +203,15 @@ class AppContainer:
                 f"The database schema is {current or 'missing'} and this version needs {head}. "
                 "Run: python -m scripts.migrate"
             )
+
+    def _copy_before_upgrade(self) -> None:
+        """A newer version may change the tables. The way back is a copy from just before."""
+        if not self.backup.has_data:
+            return
+        before, after = current_revision(self.settings.database_url), head_revision()
+        if before != after:
+            made = self.backup.before(after)
+            log.info("database_copied_before_upgrade", extra={"file": made.name})
 
     def start(self) -> None:
         self.settings.storage_dir.mkdir(parents=True, exist_ok=True)
@@ -236,6 +266,12 @@ class AppContainer:
         finally:
             self._heavy.release()
 
+    def _worker_state(self) -> str:
+        tick = self.worker.seconds_since_tick()
+        if not self.settings.worker_enabled:
+            return "separate"
+        return "running" if self.worker.running and tick is not None and tick < 600 else "stopped"
+
     def health(self) -> dict[str, Any]:
         """Cheap facts only: nothing here gets slower as the database grows."""
         try:
@@ -243,14 +279,7 @@ class AppContainer:
         except Exception as exc:
             log.warning("database_unavailable", extra={"error": type(exc).__name__})
             database = "unavailable"
-        audit = self._audit
-        tick = self.worker.seconds_since_tick()
-        if not self.settings.worker_enabled:
-            worker = "separate"
-        elif self.worker.running and tick is not None and tick < 600:
-            worker = "running"
-        else:
-            worker = "stopped"
+        audit, worker = self._audit, self._worker_state()
         healthy = database == "ok" and (audit is None or audit.valid) and worker != "stopped"
         return {
             "status": "ok" if healthy else "degraded",

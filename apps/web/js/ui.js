@@ -141,24 +141,34 @@ export function evidence(kind) {
 }
 export const chip = (text, kind = "plain") => h("span", { class: `chip ${kind}` }, text);
 
-const FRESH = {
-  live: ["good", "Live"],
-  delayed: ["warn", "Delayed"],
-  end_of_day: ["fact", "End of day"],
-  historical_file: ["fact", "From a file"],
-  simulated: ["bad", "Simulated, not real"],
+/** The state of a number in one word. The server decides it; the meanings are those of core/contracts/vocabulary.py. */
+export const STATES = {
+  live: ["good", "Live", "The newest price, while the market is open."],
+  delayed: ["warn", "Delayed", "The source holds its prices back for some minutes."],
+  historical: ["fact", "Historical", "A finished bar, a day's close, or the last price before the market closed."],
+  cached: ["warn", "Cached", "Kept from earlier, because no source has given a newer one."],
+  unconfirmed: ["warn", "Unconfirmed", "A sudden jump. No order, alert, or paper fill uses it until it is confirmed."],
+  simulated: ["bad", "Simulated, not real", "Made by this program for practice. It is not a market price."],
+  estimated: ["calculated", "Estimated", "Worked out from other numbers, not observed."],
+  unavailable: ["off", "Unavailable", "No source could give it. The reason stands beside it."],
 };
-export function dataClass(name) {
-  const [kind, text] = FRESH[name] || ["plain", words(name || "unknown source")];
-  return chip(text, kind);
+/** ``more`` is the reason in a few words, shown after the state. ``why`` is a whole sentence for the pointer. */
+export function state(name, { more = "", why = "" } = {}) {
+  const [kind, text, meaning] = STATES[name] || ["plain", words(name || "unknown source"), ""];
+  return h("span", { class: `chip ${kind}`, title: why || meaning }, h("span", null, text, more ? h("span", { class: "wide-only" }, ` · ${more}`) : null));
 }
-/** How fresh a price is. A price from before the market closed is real, but it is not live any more. */
+/** How current a price is. A price from before the market closed is real, but it is not live any more. */
 export function freshness(quote) {
-  if (quote.data_class === "simulated") return dataClass("simulated");
-  if (quote.session_open === false) return h("span", { class: "chip fact", title: "The market is closed. This is the last price before it closed." }, h("span", { class: "wide-only" }, "Market closed"), h("span", { class: "narrow-only" }, "Closed"));
-  if (quote.is_stale) return chip("Old price", "warn");
-  return dataClass(quote.data_class);
+  if (quote.state === "historical" && quote.session_open === false) return state("historical", { more: "market closed", why: "The market is closed. This is the last price before it closed." });
+  return state(quote.state, { why: quote.stale_reason ? `The price is not used for orders: ${quote.stale_reason}.` : "" });
 }
+/** What kind of price an order was filled with, as it was at that moment. */
+const FILLED = { live: ["good", "Live"], delayed: ["warn", "Delayed"], end_of_day: ["fact", "Historical · end of day"], historical_file: ["fact", "Historical · from a file"], simulated: ["bad", "Simulated, not real"] };
+export const dataClass = (name) => chip(...(FILLED[name] ? [FILLED[name][1], FILLED[name][0]] : [words(name || "unknown source")]));
+
+/** What each word means, for the foot of a page with prices. */
+export const legend = () => h("details", { class: "small legend" }, h("summary", null, "What the words beside a price mean"),
+  h("dl", { class: "facts" }, Object.keys(STATES).map((name) => [h("dt", null, state(name)), h("dd", null, STATES[name][2])])));
 
 /** Why some rows of a price table are empty: each reason once, with the instruments it concerns. */
 export function missingPrices(quotes) {

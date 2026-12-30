@@ -1,7 +1,7 @@
 // The way of a saved strategy from a draft to "ready", and the paper trial that decides it.
 import { api } from "./api.js";
 import { lineChart } from "./charts.js";
-import { button, card, chip, confirm, dataClass, day, h, notice, num, pct, price, signed, sourceName, stat, stats, table, toast, when, words } from "./ui.js";
+import { button, card, chip, confirm, dataClass, day, h, notice, num, pct, price, signed, sourceName, stat, state, stats, table, toast, when, words } from "./ui.js";
 
 const WAY = [["draft", "Saved"], ["tested", "Tested"], ["paper", "Paper trial"], ["ready", "Ready"]];
 const STATUS = { running: ["", "Running"], passed: ["good", "Passed"], failed: ["bad", "Failed"], withdrawn: ["bad", "Withdrawn"], stopped: ["plain", "Stopped"] };
@@ -70,5 +70,5 @@ export function trialCard(trial, { again, changed }) {
       { title: "In", cell: (t) => time(t.entry_time) }, { title: "Out", cell: (t) => time(t.exit_time) }, { title: "Side", cell: (t) => words(t.side) },
       { title: "Prices", right: true, cell: (t) => `${price(t.entry_price)} → ${price(t.exit_price)}` }, { title: "Result", right: true, cell: (t) => signed(t.net_profit, (v) => num(v, 0)) }, { title: "Why it ended", cell: (t) => words(t.reason) },
     ], trial.finished_trades.slice().reverse())) : null,
-    trial.data ? h("div", { class: "small muted row" }, dataClass(trial.data.data_class), `Prices from ${sourceName(trial.data.source)} until ${time(trial.data.last_bar)}. Last look ${when(trial.checked_at)}.`) : null));
+    trial.data ? h("div", { class: "small muted row" }, trial.data.state ? state(trial.data.state) : dataClass(trial.data.data_class), `Prices from ${sourceName(trial.data.source)} until ${time(trial.data.last_bar)}. Last look ${when(trial.checked_at)}.`) : null));
 }

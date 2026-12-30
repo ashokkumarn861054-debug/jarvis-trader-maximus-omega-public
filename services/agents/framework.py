@@ -25,6 +25,7 @@ from core.contracts.market import CandleSeries, OrderBookSnapshot, TradePrint
 from core.contracts.schemas import MarketQuote
 from core.contracts.vocabulary import EvidenceLabel, Timeframe
 from core.exceptions import ApexError, InsufficientDataError, InvalidRequestError, PermissionDeniedError
+from core.observability import carry
 from services.agents.manifest import declaration, fingerprint, version_of
 from services.agents.tools import counted, has_range, number
 from services.markets.instruments import Instrument, MarketCategory, SupportState, all_instruments, get_instrument
@@ -374,8 +375,8 @@ class AgentContext:
     def _seen(self, series: CandleSeries) -> CandleSeries:
         entry = {
             "symbol": series.symbol, "timeframe": series.timeframe.value, "source": series.source,
-            "data_class": series.data_class.value, "bars": len(series), "last_bar": clean(series.end),
-            "is_real": series.is_real,
+            "data_class": series.data_class.value, "state": series.state.value, "bars": len(series),
+            "last_bar": clean(series.end), "is_real": series.is_real,
         }  # fmt: skip
         if entry not in self.sources:
             self.sources.append(entry)
@@ -438,7 +439,7 @@ class AgentContext:
         indian = all(get_instrument(s).category is MarketCategory.INDIAN_EQUITIES for s in wanted)
         pool = ThreadPoolExecutor(max_workers=6 if indian else 1, thread_name_prefix="prices")
         try:
-            for symbol, series in zip(wanted, pool.map(load, wanted), strict=True):
+            for symbol, series in zip(wanted, pool.map(carry(load), wanted), strict=True):
                 self.check()
                 if isinstance(series, ApexError):
                     self.missing[symbol] = series.message
@@ -462,7 +463,8 @@ class AgentContext:
         self.sources.append(
             {
                 "symbol": quote.instrument, "source": quote.provider, "data_class": quote.data_class.value,
-                "price_time": quote.timestamp.isoformat(), "is_real": quote.data_class.is_real,
+                "state": quote.state.value, "price_time": quote.timestamp.isoformat(),
+                "is_real": quote.data_class.is_real,
             }
         )  # fmt: skip
         if quote.is_stale and quote.stale_reason:
@@ -475,7 +477,7 @@ class AgentContext:
         books = self._data.order_books(self.instrument.symbol, samples)
         self.sources.append(
             {
-                "symbol": books[-1].symbol, "source": books[-1].source, "data_class": "live",
+                "symbol": books[-1].symbol, "source": books[-1].source, "data_class": "live", "state": "live",
                 "price_time": books[-1].retrieved_at.isoformat(), "is_real": True,
             }
         )  # fmt: skip
@@ -488,7 +490,7 @@ class AgentContext:
             raise InsufficientDataError("The source sent no trades.")
         self.sources.append(
             {
-                "symbol": self.instrument.symbol, "source": "trades", "data_class": "live",
+                "symbol": self.instrument.symbol, "source": "trades", "data_class": "live", "state": "live",
                 "price_time": prints[-1].timestamp.isoformat(), "is_real": True,
             }
         )  # fmt: skip

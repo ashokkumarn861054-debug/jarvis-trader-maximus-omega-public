@@ -2,6 +2,7 @@
 
 python -m scripts.backup create [--to FOLDER] [--include-keys]
 python -m scripts.backup restore ARCHIVE [--replace]
+python -m scripts.backup choose        shows the backups that the server made by itself and restores one
 
 Stop the application before restoring. The pictures are encrypted with ``keys/storage.key`` (or
 ``APEX_ENCRYPTION_KEY_B64``): without that key a restored picture cannot be read. A backup made with
@@ -11,102 +12,62 @@ Stop the application before restoring. The pictures are encrypted with ``keys/st
 from __future__ import annotations
 
 import argparse
-import os
-import shutil
 import sqlite3
 import subprocess  # nosec B404
 import sys
 import tarfile
-import tempfile
-from collections.abc import Sequence
-from contextlib import closing
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy.engine import URL, make_url
-
 from core.configuration.envfile import environment
-from core.configuration.settings import Settings, normalize_database_url
+from core.configuration.settings import Settings
 from core.exceptions import ApexError, ConfigurationError
+from infrastructure.backup import DailyBackup, create, restore
+from infrastructure.running import who_answers
+
+_KINDS = {"daily": "daily", "before": "before an upgrade", "replaced": "what an earlier restore replaced"}
 
 
-def _sqlite_path(url: URL) -> Path:
-    if not url.database or url.database == ":memory:":
-        raise ConfigurationError("The database is in memory, so there is nothing to back up.")
-    return Path(url.database)
+def _stop_if_running(settings: Settings) -> None:
+    """A database that is replaced under a running server loses what the server still writes."""
+    if who_answers("127.0.0.1", settings.port) == "apex":
+        raise ConfigurationError("APEX-QUANTUM is running. Close its window first, then start this again.")
 
 
-def _postgres(url: URL, program: str, *args: str) -> None:
-    if shutil.which(program) is None:
-        raise ConfigurationError(f"{program} is not installed. Install the PostgreSQL client tools.")
-    env = {**os.environ, "PGPASSWORD": url.password or ""}
-    where = ["--host", url.host or "localhost", "--port", str(url.port or 5432), "--username", url.username or "apex"]
-    # Fixed program, no shell.
-    subprocess.run([program, *where, "--dbname", url.database or "apex", *args], env=env, check=True)  # noqa: S603  # nosec B603
-
-
-def create(settings: Settings, folder: Path, include_keys: bool) -> Path:
-    url = make_url(normalize_database_url(settings.database_url))
-    folder.mkdir(parents=True, exist_ok=True)
-    target = folder / f"apex-backup-{datetime.now(UTC):%Y%m%d-%H%M%S}.tar.gz"
-    with tempfile.TemporaryDirectory() as work:
-        stage = Path(work)
-        if url.get_backend_name() == "sqlite":
-            saved = stage / "database.sqlite"
-            with closing(sqlite3.connect(_sqlite_path(url))) as source, closing(sqlite3.connect(saved)) as out:
-                source.backup(out)  # consistent even while the application writes
-        else:
-            _postgres(url, "pg_dump", "--no-owner", "--clean", "--if-exists", "--file", str(stage / "database.sql"))
-        old = os.umask(0o077)
+def choose(settings: Settings, ask: Callable[[str], str]) -> int:
+    """For a person at the computer: list the backups, ask which one, and keep a copy of what it replaces."""
+    _stop_if_running(settings)
+    daily = DailyBackup(settings, lambda: datetime.now(UTC))
+    found = sorted(daily.folder.glob("apex-*.tar.gz"), key=lambda f: f.stat().st_mtime, reverse=True)
+    if not found:
+        print(f"There is no backup yet in {daily.folder}")
+        return 1
+    print("Backups, the newest first:\n")
+    for number, file in enumerate(found, start=1):
+        made = datetime.fromtimestamp(file.stat().st_mtime)
+        kind = next((words for part, words in _KINDS.items() if part in file.name), "made by hand")
+        print(f"  {number}.  {made:%d %B %Y, %H:%M}   {kind}, {file.stat().st_size / 1e6:.1f} MB")
+    try:
+        reply = ask("\nWhich number? Press Enter to change nothing. ").strip()
+        if not reply.isdigit() or not 1 <= int(reply) <= len(found):
+            print("Nothing was changed.")
+            return 0
+        if ask("Everything after that moment is replaced. A copy of it is kept. Type YES to go on. ").strip() != "YES":
+            print("Nothing was changed.")
+            return 0
+    except EOFError:
+        print("Nothing was changed.")
+        return 0
+    chosen = found[int(reply) - 1]
+    if daily.has_data:
         try:
-            with tarfile.open(target, "w:gz") as archive:
-                for name in ("database.sqlite", "database.sql"):
-                    if (stage / name).exists():
-                        archive.add(stage / name, arcname=name)
-                if settings.storage_dir.is_dir():
-                    archive.add(settings.storage_dir, arcname="uploads")
-                keys = settings.data_dir / "keys"
-                if include_keys and keys.is_dir():
-                    archive.add(keys, arcname="keys")
-        finally:
-            os.umask(old)
-    return target
-
-
-def restore(settings: Settings, archive_path: Path, replace: bool) -> list[str]:
-    url = make_url(normalize_database_url(settings.database_url))
-    done: list[str] = []
-    with tempfile.TemporaryDirectory() as work:
-        stage = Path(work)
-        with tarfile.open(archive_path, "r:gz") as archive:
-            for member in archive.getmembers():
-                path = Path(member.name)
-                top = path.parts[0] if path.parts else ""
-                if path.is_absolute() or ".." in path.parts or not (member.isfile() or member.isdir()):
-                    raise ConfigurationError(f"The archive holds an unsafe entry: {member.name}")
-                if top not in ("database.sqlite", "database.sql", "uploads", "keys"):
-                    raise ConfigurationError(f"This is not an APEX-QUANTUM backup: it holds {member.name}.")
-                archive.extract(member, stage, filter="data")
-        if url.get_backend_name() == "sqlite":
-            target = _sqlite_path(url)
-            if target.exists() and not replace:
-                raise ConfigurationError(f"{target} exists. Add --replace to overwrite it.")
-            if not (stage / "database.sqlite").exists():
-                raise ConfigurationError("The archive has no SQLite database.")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            # SQLite's own copy, so that a write-ahead log next to the old file cannot be mixed into the new one.
-            with closing(sqlite3.connect(stage / "database.sqlite")) as source, closing(sqlite3.connect(target)) as out:
-                source.backup(out)
-        else:
-            if not replace:
-                raise ConfigurationError("Restoring PostgreSQL replaces its tables. Add --replace to go ahead.")
-            _postgres(url, "psql", "--set", "ON_ERROR_STOP=1", "--file", str(stage / "database.sql"))
-        done.append("database")
-        for name, destination in (("uploads", settings.storage_dir), ("keys", settings.data_dir / "keys")):
-            if (stage / name).is_dir():
-                shutil.copytree(stage / name, destination, dirs_exist_ok=True)
-                done.append(name)
-    return done
+            name = f"apex-replaced-{datetime.now(UTC):%Y%m%d-%H%M%S}"
+            print(f"The present data is kept in {create(settings, daily.folder, False, name=name).name}")
+        except ConfigurationError:
+            print("The present data is damaged, so no copy of it is kept.")
+    print(f"Restored: {', '.join(restore(settings, chosen, replace=True))}. Start APEX-QUANTUM again.")
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -118,14 +79,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     back = commands.add_parser("restore")
     back.add_argument("archive", type=Path)
     back.add_argument("--replace", action="store_true")
+    commands.add_parser("choose")
     args = parser.parse_args(argv)
     try:
         settings = Settings.from_env(environment())
+        if args.command == "choose":
+            return choose(settings, input)
         if args.command == "create":
             print(f"Backup written to {create(settings, args.to, args.include_keys)}")
         else:
+            _stop_if_running(settings)
             print(f"Restored: {', '.join(restore(settings, args.archive, args.replace))}.")
-    except (ApexError, OSError, subprocess.CalledProcessError, tarfile.TarError) as exc:
+    except (ApexError, OSError, sqlite3.Error, subprocess.CalledProcessError, tarfile.TarError) as exc:
         print(f"Not done: {getattr(exc, 'message', exc)}", file=sys.stderr)
         return 1
     return 0

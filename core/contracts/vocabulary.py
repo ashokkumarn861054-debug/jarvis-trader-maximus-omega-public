@@ -22,6 +22,32 @@ class DataClass(StrEnum):
         return self is not DataClass.SIMULATED
 
 
+class DataState(StrEnum):
+    """What a reader has to know about a number before using it. One of these words stands beside every price."""
+
+    LIVE = "live"
+    DELAYED = "delayed"
+    HISTORICAL = "historical"
+    CACHED = "cached"
+    UNCONFIRMED = "unconfirmed"
+    SIMULATED = "simulated"
+    ESTIMATED = "estimated"
+    UNAVAILABLE = "unavailable"
+
+
+#: What each state means, in the words of the interface (``STATES`` in ``apps/web/js/ui.js``).
+STATE_MEANINGS: dict[DataState, str] = {
+    DataState.LIVE: "The newest price, while the market is open.",
+    DataState.DELAYED: "The source holds its prices back for some minutes.",
+    DataState.HISTORICAL: "A finished bar, a day's close, or the last price before the market closed.",
+    DataState.CACHED: "Kept from earlier, because no source has given a newer one.",
+    DataState.UNCONFIRMED: "A sudden jump. No order, alert, or paper fill uses it until it is confirmed.",
+    DataState.SIMULATED: "Made by this program for practice. It is not a market price.",
+    DataState.ESTIMATED: "Worked out from other numbers, not observed.",
+    DataState.UNAVAILABLE: "No source could give it. The reason stands beside it.",
+}
+
+
 class PriceKind(StrEnum):
     """What a price is a price of. A reference rate or a middle price is not something anybody traded at."""
 

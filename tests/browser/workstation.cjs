@@ -746,6 +746,11 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await settled();
     await page.locator("a.account .chip", { hasText: "Stop is on" }).waitFor();
     await page.screenshot({ path: `${shots}/brokers-stopped.png`, fullPage: true });
+    // The same stop stands on the System page, with what to do about it.
+    await go("#/system");
+    const attention = card("Needs attention").locator("li", { hasText: "An emergency stop is on" });
+    check(/What to do: .*Brokers page/.test(await attention.innerText()), "the System page does not say what to do about the stop");
+    await go("#/brokers");
     await card("Emergency stops").getByRole("button", { name: "Turn off" }).click();
     await prove();
     await box().getByRole("button", { name: "Turn the stop off" }).click();
@@ -756,6 +761,21 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await page.locator(".top .mode.warn").waitFor();
   });
 
+  await step("the System page follows a reference to its steps, and writes a backup", async () => {
+    await go("#/system");
+    check(await card("This computer").locator('[role="meter"]').count() >= 2, "the state of the computer is missing");
+    await card("Audit log").locator("tbody button").first().click();
+    const steps = card("Follow a reference");
+    await steps.locator("tbody tr", { hasText: "Request" }).waitFor();
+    check(/Audit entries: /.test(await steps.innerText()), "the reference does not lead to its audit entries");
+    await steps.getByLabel("Reference").fill("nothing-has-this-one");
+    await steps.getByRole("button", { name: "Show the steps" }).click();
+    await steps.getByText("No step is known under this reference").waitFor();
+    await card("This computer").getByRole("button", { name: "Back up now" }).click();
+    await page.locator("#toasts", { hasText: "was written" }).waitFor();
+    await card("This computer").getByText("just now").waitFor();
+    await page.screenshot({ path: `${shots}/system.png`, fullPage: true });
+  });
   await step("a looser risk limit asks for proof and keeps its history", async () => {
     await go("#/risk");
     const limits = card("Your limits");

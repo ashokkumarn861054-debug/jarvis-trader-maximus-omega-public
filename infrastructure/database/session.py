@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from core.configuration.settings import normalize_database_url
+from core.observability import TRACE, request_id_var
 from infrastructure.database.models import AuditLogRecord, Base
 from infrastructure.database.sqlite import switch_to_wal
 
@@ -189,6 +190,10 @@ class DatabaseManager:
             or GENESIS_HASH
         )
         created_at = datetime.now(UTC)
+        # The reference leads from this entry to the request or job that caused it, and to its lines in the log.
+        reference = request_id_var.get()
+        if reference:
+            payload = {**payload, "reference": reference}
         # Round-trip through JSON so the hash covers exactly what the database will return.
         stored_payload = json.loads(json.dumps(payload, default=str))
         entry_hash = hashlib.sha256(
@@ -207,6 +212,7 @@ class DatabaseManager:
         )
         db.add(record)
         db.flush()
+        TRACE.add("audit", event_type)
         return record
 
     def _sign(self, entry_hash: str) -> str | None:

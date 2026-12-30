@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 
 from core.configuration.settings import Settings
-from core.observability import METRICS, get_logger
+from core.observability import METRICS, TRACE, get_logger
 from infrastructure.database.models import AIUsageRecord
 from infrastructure.database.session import DatabaseManager
 from services.ai_gateway.anthropic_provider import AnthropicProvider
@@ -239,6 +239,7 @@ class AIGateway:
             )
         started = self._monotonic()
         status, used_in, used_out, cost = "ok", 0, 0, 0.0
+        why: str | None = None
         try:
             raw = self._ask(provider, request, model, effort)
             used_in, used_out = raw.input_tokens, raw.output_tokens
@@ -262,7 +263,7 @@ class AIGateway:
                 latency_ms=(self._monotonic() - started) * 1000.0, sources=raw.sources,
             )  # fmt: skip
         except AIProviderError as exc:
-            status = exc.kind
+            status, why = exc.kind, exc.message
             used_in, used_out = max(used_in, exc.input_tokens), max(used_out, exc.output_tokens)
             exc.cost_usd = cost = max(cost, model.cost(used_in, used_out))
             self._last_error[model.provider] = exc.message
@@ -274,6 +275,10 @@ class AIGateway:
             raise
         finally:
             elapsed = (self._monotonic() - started) * 1000.0
+            TRACE.add(
+                "model", f"{model.id} for {request.task.value}", status, is_problem=status != "ok",
+                duration_ms=elapsed, detail=why,
+            )  # fmt: skip
             self._record(request, model, status, used_in, used_out, cost, elapsed)
             if provider.paid:
                 self._release(worst)

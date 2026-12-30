@@ -1,7 +1,7 @@
 // Tables of prices with the day's change, a small path, and the place in the year. Used wherever instruments are listed.
 import { api, query } from "./api.js";
 import { spark } from "./charts.js";
-import { ago, freshness, h, missingPrices, num, price, sourceName, table } from "./ui.js";
+import { ago, freshness, h, missingPrices, num, price, sourceName, state, table } from "./ui.js";
 
 export const pulse = (symbols) => (symbols.length ? api.get(`/markets/pulse${query({ symbols: symbols.join(",") })}`) : Promise.resolve([]));
 
@@ -26,7 +26,7 @@ export function quoteTable(rows, { empty = "Nothing to show.", caption = "Prices
     { title: "Change", right: true, cell: (q) => change(q, { amount: true }) },
     { title: "30 days", minor: true, cell: (q) => (q.error ? "–" : spark(q.spark)) },
     ...(wide ? [{ title: "In the year", minor: true, cell: year }, { title: "Month", right: true, minor: true, cell: (q) => (q.returns_pct?.month === null || q.returns_pct?.month === undefined ? "–" : h("span", { class: `num ${q.returns_pct.month > 0 ? "up" : "down"}` }, `${q.returns_pct.month > 0 ? "+" : "−"}${num(Math.abs(q.returns_pct.month), 1)}%`)) }] : []),
-    { title: "Source", cell: (q) => (q.error ? "–" : [freshness(q), h("span", { class: "sub" }, `${sourceName(q.provider)}, ${ago(q.timestamp)}`)]) },
+    { title: "Source", cell: (q) => (q.error ? state("unavailable", { why: q.detail }) : [freshness(q), h("span", { class: "sub" }, `${sourceName(q.provider)}, ${ago(q.timestamp)}`)]) },
     ...extra,
   ], rows, { empty, caption, tall }), missingPrices(rows)];
 }

@@ -12,7 +12,7 @@ import numpy as np
 import numpy.typing as npt
 
 from core.contracts.schemas import OHLCVCandle
-from core.contracts.vocabulary import DataClass, EvidenceLabel, PriceKind, Timeframe
+from core.contracts.vocabulary import DataClass, DataState, EvidenceLabel, PriceKind, Timeframe
 from core.exceptions import InsufficientDataError
 
 __all__ = [
@@ -63,6 +63,8 @@ class CandleSeries:
     #: The instrument's name at the source, and everything that was done to the numbers since they left it.
     source_symbol: str | None = None
     steps: tuple[str, ...] = ()
+    #: Newer bars should exist, but no source gave them. These are the stored ones.
+    outdated: bool = False
 
     def __len__(self) -> int:
         return len(self.candles)
@@ -129,6 +131,13 @@ class CandleSeries:
             )
         return self
 
+    @property
+    def state(self) -> DataState:
+        """The one word that stands beside these bars. Finished bars are history, also those of a live source."""
+        if not self.is_real:
+            return DataState.SIMULATED
+        return DataState.CACHED if self.outdated else DataState.HISTORICAL
+
     def provenance(self) -> dict[str, Any]:
         """Compact description attached to every result computed from this series."""
         return {
@@ -136,6 +145,7 @@ class CandleSeries:
             "timeframe": self.timeframe.value,
             "source": self.source,
             "data_class": self.data_class.value,
+            "state": self.state.value,
             "is_real_market_data": self.is_real,
             "bars": len(self.candles),
             "first_bar": self.start.isoformat() if self.start else None,

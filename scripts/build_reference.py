@@ -19,6 +19,7 @@ from apps.api.deps import Requires  # noqa: E402
 from apps.api.main import ROUTERS  # noqa: E402
 from core.contracts.broker import Capability, Environment  # noqa: E402
 from core.contracts.schemas import MarketClass  # noqa: E402
+from core.contracts.vocabulary import STATE_MEANINGS  # noqa: E402
 from infrastructure.database.models import Base  # noqa: E402
 from services.brokers.catalog import BROKERS, CHECKED_ON  # noqa: E402
 from services.market_data.providers.crypto import BinanceProvider, CoinbaseProvider, KrakenProvider  # noqa: E402
@@ -268,6 +269,15 @@ def markets_page() -> str:
         )
         lines.append("| " + " | ".join(_cell(v) for v in source) + " |")
         provider.close()
+    lines += [
+        "",
+        "## The word beside a price",
+        "",
+        "The server decides it, and every page, agent, and API answer uses it.",
+        "",
+    ]
+    lines += ["| State | Meaning |", "|---|---|"]
+    lines += [f"| {state.value} | {meaning} |" for state, meaning in STATE_MEANINGS.items()]
     lines += _INSTRUMENT_LISTS
     lines += news_section()
     lines += [

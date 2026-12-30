@@ -3,16 +3,12 @@
 from __future__ import annotations
 
 import argparse
-import json
-import socket
 import sys
 import threading
 import time
 import urllib.error
-import urllib.request
 import webbrowser
 from collections.abc import Sequence
-from typing import Literal
 
 import uvicorn
 
@@ -20,23 +16,7 @@ from apps.api.main import create_app
 from core.configuration.envfile import environment, settings_file
 from core.configuration.settings import Settings
 from core.exceptions import ConfigurationError
-
-#: The addresses asked are this application's own, so a proxy has no part in it.
-_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-
-
-def who_answers(host: str, port: int) -> Literal["nobody", "apex", "another program"]:
-    """What already uses the port, so that opening the application twice does not end in an error."""
-    try:
-        socket.create_connection((host, port), timeout=1.0).close()
-    except OSError:
-        return "nobody"
-    try:
-        with _DIRECT.open(f"http://{host}:{port}/api/v1/ready", timeout=5.0) as answer:  # noqa: S310  # nosec B310
-            found = json.load(answer)
-    except (OSError, ValueError):
-        return "another program"
-    return "apex" if isinstance(found, dict) and {"ready", "version"} <= set(found) else "another program"
+from infrastructure.running import DIRECT, who_answers
 
 
 def open_when_ready(address: str, *, seconds: float = 300.0) -> bool:
@@ -44,7 +24,7 @@ def open_when_ready(address: str, *, seconds: float = 300.0) -> bool:
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         try:
-            with _DIRECT.open(f"{address}/api/v1/ready", timeout=2.0):  # noqa: S310  # nosec B310
+            with DIRECT.open(f"{address}/api/v1/ready", timeout=2.0):  # noqa: S310  # nosec B310
                 return webbrowser.open(address)
         except (urllib.error.URLError, OSError):
             time.sleep(0.3)
@@ -85,7 +65,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.open:
         threading.Thread(target=open_when_ready, args=(address,), daemon=True).start()
     # The proxy address is checked by the application itself, so uvicorn must not rewrite it first.
-    uvicorn.run(app, host=settings.host, port=settings.port, log_level="warning", proxy_headers=False)
+    # The pages never send anything over a live connection, so what arrives there may be small and few.
+    uvicorn.run(
+        app, host=settings.host, port=settings.port, log_level="warning", proxy_headers=False,
+        ws_max_size=4096, ws_max_queue=4,
+    )  # fmt: skip
     return 0
 
 
