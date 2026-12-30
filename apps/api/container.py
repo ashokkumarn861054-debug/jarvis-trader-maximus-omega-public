@@ -38,6 +38,8 @@ from services.market_data.streaming import PriceStream
 from services.markets.listings import ListingBook
 from services.monitoring.monitor import MonitoringService
 from services.monitoring.notifications import NotificationCenter
+from services.news.company import CompanyNews
+from services.news.desk import NewsDesk
 from services.news.service import NewsService
 from services.research.forecasts import ForecastBook
 from services.research.lab import StrategyLab
@@ -64,6 +66,7 @@ class AppContainer:
         market_data: MarketDataService | Callable[[DatabaseManager], MarketDataService] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         broker_client: httpx.Client | None = None,
+        news_client: httpx.Client | None = None,
         ai_providers: Mapping[str, AIProvider] | None = None,
     ) -> None:
         self.settings = settings
@@ -98,7 +101,9 @@ class AppContainer:
         self.risk_dashboard = RiskDashboard(self.market_data, self.paper)
         self.monitoring = MonitoringService(self.db, self.market_data, clock=clock)
         self.notifications = NotificationCenter(self.db)
-        self.news = NewsService(self.db, clock)
+        self.news_desk = NewsDesk(self.db, clock, allowed=settings.news_sources, client=news_client)
+        self.company_news = CompanyNews(self.db, clock, self.brokers.accounts, self.market_data)
+        self.news = NewsService(self.db, clock, self.news_desk, self.company_news)
         pipeline = VisionPipeline(
             settings.storage_dir, settings.encryption_key, settings.max_upload_bytes, settings.max_image_pixels
         )
@@ -123,6 +128,7 @@ class AppContainer:
                     Job("forecast_scores", 3_600.0, 900.0, self._score_forecasts),
                     Job("paper_trials", 3_600.0, 1_800.0, self.trials.follow_all),
                     Job("instrument_list", 3_600.0, 600.0, self.listings.refresh_if_due),
+                    Job("news_sources", 300.0, 600.0, self.news_desk.refresh_if_due),
                 ),
             ),
         )

@@ -13,7 +13,13 @@ What this application does not do, does only roughly, or has not been checked. R
   only with their public demo keys.
 - No AI model has been called for real. No key or local model was available, so the model adapters have been tested
   only against stand-ins. Everything works without a model.
-- No news source is connected. The news pages weigh only what you type in.
+- News comes from eight official feeds (central banks, SEBI, and the US Bureau of Economic Analysis). There is no feed
+  of a newspaper or a news agency, because those need a contract. News and dividends of Indian companies need your own
+  real Upstox account, and that part was written from Upstox's documentation and has never met a real account.
+- NSE and BSE notices and the labor statistics of the US are not read, because their sites do not allow a program to
+  collect them. The dates of the US figures are in the calendar.
+- The calendar of official dates was made by hand for 2027. The Reserve Bank has published its dates only up to 5
+  February 2027, and the day of the Union Budget is not official yet. The News page shows where each list ends.
 - Nothing has been deployed to a server on the internet, so nothing here has been proven to run around the clock.
 
 ## Money and paper trading

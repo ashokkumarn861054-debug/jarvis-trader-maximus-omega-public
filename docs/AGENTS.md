@@ -34,7 +34,7 @@ The full record of each agent, with inputs, outputs, limits, and test names, is 
 | 10 | `macro_economic_intelligence` | fixed rules | Compares two economies for a currency pair: interest rates, prices, growth, and debt. | price history | There is no free official feed for all figures, so you enter them with their dates. |
 | 11 | `sector_analysis` | fixed rules | Ranks the sectors of the share market and places this share within its own sector. | price history, history of several instruments | Many sectors hold only one or two of the listed shares, so a sector can mean a single company. |
 | 12 | `intermarket_relationships` | statistics | Finds which other markets move with this one, and whether a link has recently changed. | price history, history of several instruments | Markets close at different hours, which makes same-day links look weaker than they are. |
-| 13 | `news_and_events` | fixed rules | Weighs the news and events entered about this instrument and warns before a large one. | news you added | It sees only what was entered. No news source is connected. A word list misses irony and context, and cannot tell what the price already reflects. |
+| 13 | `news_and_events` 1.1.0 | fixed rules | Weighs official releases, reports, and dates about this instrument and warns before a large one. | news you added | It sees official releases, official dates, and what you entered. Company news needs your Upstox account or an Alpha Vantage key. A word list misses irony and context, and cannot tell what the price already reflects. |
 
 ## B. Technical analysis
 

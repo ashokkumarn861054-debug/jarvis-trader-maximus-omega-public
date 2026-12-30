@@ -237,7 +237,11 @@ Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. Prog
 | Method | Path | Permission | What it does |
 |---|---|---|---|
 | POST | `/news/ingest` | analyze | Add news items you collected yourself. |
-| GET | `/news` | read | Your current news items. |
+| GET | `/news` | read | News of the last week from every source in use and from you, with the events of the next two weeks. |
+| GET | `/news/sources` | read | The sources with their terms, when each was last read, and what is not covered. |
+| POST | `/news/sources/{key}` | admin | Switch an official source on or off for everyone. |
+| POST | `/news/sources/{key}/read` | admin | Read an official source now instead of at its next turn. |
+| GET | `/news/calendar` | read | Official dates that move prices, the earliest first. |
 | GET | `/news/{instrument}` | read | News that mentions one instrument. |
 | DELETE | `/news/{event_id}` | analyze | Delete one of your news items. |
 | POST | `/screenshots/analyze` | analyze | Read a chart screenshot. The image is stored encrypted. |

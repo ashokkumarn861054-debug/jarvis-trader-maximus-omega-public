@@ -58,6 +58,9 @@ class FakeUpstox:
     reading: str = ""
     signed_out: bool = False
     quote_age: float = 0.0
+    #: Reports for each symbol key, and the dates of the company, in the documented shapes.
+    news: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    company_dates: list[dict[str, Any]] = field(default_factory=list)
 
     # Requests ------------------------------------------------------------------------------------------------
 
@@ -180,6 +183,11 @@ class FakeUpstox:
             return {"final_margin": 1234.5}
         if path == "/v2/charges/brokerage":
             return {"charges": {"total": 21.4}}
+        if path == "/v2/news":
+            key = query["instrument_keys"]
+            return {key: self.news.get(key, [])}
+        if path.startswith("/v2/fundamentals/"):
+            return self.company_dates
         raise AssertionError(f"The pretend broker does not know {path}.")
 
     def _row(self, key: str, quantity: int, average: float) -> dict[str, Any]:

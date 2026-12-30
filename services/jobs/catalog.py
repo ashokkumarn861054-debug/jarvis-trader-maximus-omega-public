@@ -23,6 +23,7 @@ from services.accounts.service import remove_files
 from services.execution.paper import PaperTradingEngine
 from services.jobs.worker import Job
 from services.monitoring.monitor import MonitoringService
+from services.news.desk import remove_old
 
 log = get_logger(__name__)
 
@@ -54,6 +55,7 @@ def purge_expired(db: DatabaseManager, storage_dir: Path, days: int, now: dateti
         session.execute(delete(AgentRunRecord).where(AgentRunRecord.created_at < cutoff))
         session.execute(delete(AIUsageRecord).where(AIUsageRecord.created_at < cutoff))
         session.execute(delete(NewsEventRecord).where(NewsEventRecord.event_time < cutoff))
+        remove_old(session, now)
         session.execute(
             delete(NotificationRecord).where(
                 NotificationRecord.created_at < cutoff, NotificationRecord.is_read.is_(True)

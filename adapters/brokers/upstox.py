@@ -35,6 +35,7 @@ from core.contracts.broker import (
     OrderEstimate,
     OrderTicket,
 )
+from core.contracts.news import CompanyDate, MediaReport
 from core.contracts.schemas import OrderSide, OrderType
 from core.exceptions import BrokerCannotError, BrokerError, BrokerRejectedError, BrokerSignInError, BrokerUncertainError
 from services.brokers.adapter import BrokerAdapter, whole
@@ -60,6 +61,8 @@ CAPABILITIES = SANDBOX_CAPABILITIES | {
     Capability.ORDER_BOOK,
     Capability.FIND_BY_REFERENCE,
     Capability.FILLS,
+    Capability.NEWS,
+    Capability.COMPANY_DATES,
 }
 
 #: The seventeen status words of the documentation's appendix.
@@ -340,6 +343,42 @@ class UpstoxAdapter(BrokerAdapter):
             )
             for row in rows(self._get("/v2/order/trades", {"order_id": broker_order_id}), "Upstox")
         ]
+
+    def news(self, instrument: Instrument) -> list[MediaReport]:
+        """The last seven days. Upstox added this service on 17 April 2026, and the company dates on 11 May 2026."""
+        self._need(Capability.NEWS)
+        key = self.symbol_for(instrument)
+        query = {"category": "instrument_keys", "instrument_keys": key, "page_size": 50}
+        data = mapping(self._get("/v2/news", query), "Upstox")
+        found = []
+        for row in rows(data.get(key) or [], "Upstox"):
+            try:
+                at = datetime.fromtimestamp(float(row["published_time"]) / 1000, UTC)
+            except (KeyError, TypeError, ValueError, OverflowError, OSError):
+                continue  # a report without a usable time cannot be placed
+            found.append(MediaReport(str(row.get("heading") or ""), str(row.get("article_link") or ""), at, self.title))
+        return found
+
+    def company_dates(self, instrument: Instrument) -> list[CompanyDate]:
+        self._need(Capability.COMPANY_DATES)
+        self.symbol_for(instrument)  # refuses anything but a listed share
+        found = []
+        for row in rows(self._get(f"/v2/fundamentals/{instrument.isin}/corporate-actions") or [], "Upstox"):
+            details = {
+                str(d.get("name")): str(d.get("value")) for d in row.get("event_details") or [] if isinstance(d, dict)
+            }
+            try:
+                day = datetime.strptime(str(row.get("expiry_date")), "%d %b %Y").date()
+            except ValueError:
+                continue
+            found.append(
+                CompanyDate(
+                    name=str(row.get("name") or "")[:40], day=day, amount=optional_decimal(row.get("amount")),
+                    ratio=str(row["ratio"])[:20] if row.get("ratio") else None,
+                    details=details.get("Details", "")[:300],
+                )
+            )  # fmt: skip
+        return found
 
     # Ordering -------------------------------------------------------------------------------------------
 

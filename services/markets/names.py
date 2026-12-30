@@ -162,11 +162,14 @@ def _in_lists(text: str) -> list[tuple[int, str]]:
     found = [(m.start(), f"{m.group()}.NS") for m in _CODE.finditer(text) if m.group() not in _NOT_SHARES]
     found = [(start, symbol) for start, symbol in found if symbol in listed()]
     names, words = _company_names(), list(_WORD.finditer(text.lower()))
+    taken: set[int] = set()
     for length in (5, 4, 3, 2):
         for i in range(len(words) - length + 1):
-            symbol = names.get(" ".join(w.group() for w in words[i : i + length]))
+            # "State Bank of India" is one company, although "Bank of India" is another.
+            symbol = None if i in taken else names.get(" ".join(w.group() for w in words[i : i + length]))
             if symbol is not None:
                 found.append((words[i].start(), symbol))
+                taken.update(range(i, i + length))
     return found
 
 

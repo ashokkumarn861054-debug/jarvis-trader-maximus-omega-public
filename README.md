@@ -43,7 +43,10 @@ RELIANCE and previews a paper order from the command line.
 - **Paper trading** in rupees or dollars with a ledger, charges, stops, a journal, and an emergency stop.
 - **Broker accounts**: Upstox, Zerodha, Alpaca, and OANDA practice, behind one order gateway with 50 checks. Tested
   with stand-ins only, because a real test needs your account.
-- **Alerts**, news you add yourself, chart screenshot reading, and a signed audit log.
+- **News and official dates**: headlines of eight official feeds (RBI, SEBI, the US Federal Reserve, the ECB, the Bank
+  of England, and the US Bureau of Economic Analysis) with source, time, and what is confirmed, and the 2027 calendar
+  of rate decisions, inflation, and growth figures.
+- **Alerts**, chart screenshot reading, and a signed audit log.
 - **Use it from Claude**: an MCP connection gives the Claude app the prices, agents, back-tests, and your paper
   account as tools, without an API key from Anthropic. It has no tool that places an order.
 - **AI council**: JARVIS (ChatGPT), ULTRON (Claude), OPTIMUS PRIME (Gemini), and BUMBLEBEE (Perplexity) answer the same

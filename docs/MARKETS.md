@@ -15,7 +15,7 @@ Besides these, you can import your own CSV or NSE/BSE UDiFF files, which are use
 | [Coinbase Exchange public market data](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) | nothing | live | M1, M5, M15, H1, D1 | Public endpoints, no key. Coinbase's market data terms apply. | Yes, 2026-12-29: every listed pair and bar length, quotes, order books, and trades |
 | [Upstox market data](https://upstox.com/developer/api-documentation/v3/get-historical-candle-data) | `APEX_UPSTOX_PRIVATE_USE_ACK=true` | live | M1, M3, M5, M15, M30, H1, H2, H4, D1, W1, MN1 | Private use only, with an Upstox account. Must not be shown to other people. | Yes, 2026-12-28 to 30: bars of one minute to a month, and quotes, of shares, indexes, funds, futures |
 | [Twelve Data](https://twelvedata.com/docs) | an API key | live | M1, M5, M15, M30, H1, H2, H4, H8, D1, W1, MN1 | Free keys are for personal or internal use: 8 calls a minute and 800 a day. | Yes, 2026-12-28, with the vendor's public demo key: AAPL and EUR/USD bars, AAPL quote |
-| [Alpha Vantage](https://www.alphavantage.co/documentation/) | an API key | end of day | D1 | Free keys are for personal, non-commercial use and return the latest 100 days. | Yes, 2026-12-28, with the vendor's public demo key: IBM bars and quote |
+| [Alpha Vantage](https://www.alphavantage.co/documentation/) | an API key | end of day | D1 | Free keys are for personal, non-commercial use and return the latest 100 days. | Yes, 2026-12-28 and 30, with the vendor's public demo key: IBM bars and quote, and news |
 | [European Central Bank (via Frankfurter)](https://frankfurter.dev/) | nothing | end of day | D1 | Free, no key. Source: European Central Bank, for information only. Pairs without the euro are calculated from two of its rates. | Yes, 2026-12-29: daily rates for every listed pair |
 
 ## Every share, fund, index, and future of NSE, BSE, and MCX
@@ -45,6 +45,61 @@ With `APEX_UPSTOX_PRIVATE_USE_ACK=true` the server reads the three exchanges' li
 The System page lists what was set aside. An administrator can say that a price was real, and the audit log keeps that decision. On 30 December 2026 the rules were tried on 136,694 real daily bars of shares, crypto pairs, and currencies, and set none aside.
 
 Each series says what its price is (last trade, close, reference rate, or indicative), its name at the source, the currency, the time zone, whether older prices are adjusted for splits, and every step from the source to the screen. Quality is a score from 0 to 100: good from 85, usable from 60, and poor below.
+
+## News and official dates
+
+The server reads these official feeds by itself, without a key. It keeps the headline, the address, the publisher, the time of publication, and the time of reading. Only a text in the public domain keeps its first sentences. `APEX_NEWS_SOURCES=false` switches all of them off, and an administrator can switch each one on the News page. All were read for real on 30 December 2026.
+
+| Source | Read every | What the publisher allows | Used while there is |
+|---|---|---|---|
+| [RBI press releases](https://rbi.org.in/pressreleases_rss.xml) | 30 minutes | May be reproduced accurately and without changes, with the RBI named as the source. ([terms](https://www.rbi.org.in/Scripts/Disclaimer.aspx), read on 2026-12-30) | any number of accounts |
+| [RBI notifications](https://rbi.org.in/notifications_rss.xml) | 60 minutes | May be reproduced accurately and without changes, with the RBI named as the source. ([terms](https://www.rbi.org.in/Scripts/Disclaimer.aspx), read on 2026-12-30) | any number of accounts |
+| [SEBI: releases, circulars, and orders](https://www.sebi.gov.in/sebirss.xml) | 60 minutes | The feed is offered for feed readers. Showing the material to others needs SEBI's permission by e-mail. ([terms](https://www.sebi.gov.in/website-policy.html), read on 2026-12-30) | one account |
+| [US Federal Reserve: releases](https://www.federalreserve.gov/feeds/press_all.xml) | 15 minutes | In the public domain. The publisher asks to be named as the source. ([terms](https://www.federalreserve.gov/disclaimer.htm), read on 2026-12-30) | any number of accounts |
+| [US Federal Reserve: speeches](https://www.federalreserve.gov/feeds/speeches_and_testimony.xml) | 60 minutes | In the public domain. The publisher asks to be named as the source. ([terms](https://www.federalreserve.gov/disclaimer.htm), read on 2026-12-30) | any number of accounts |
+| [US economic figures](https://apps.bea.gov/rss/rss.xml) | 30 minutes | In the public domain. The publisher asks to be named as the source. ([terms](https://www.bea.gov/help/faq/147), read on 2026-12-30) | any number of accounts |
+| [European Central Bank](https://www.ecb.europa.eu/rss/press.html) | 15 minutes | Free use of the information, when it appears accurately and the ECB is named as the source. ([terms](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html), read on 2026-12-30) | any number of accounts |
+| [Bank of England](https://www.bankofengland.co.uk/rss/news) | 60 minutes | Personal use, or use inside one organization that is not commercial. ([terms](https://www.bankofengland.co.uk/legal), read on 2026-12-30) | one account |
+
+Company news comes only through a person's own connection, is marked as a report, and is seen by nobody else:
+
+- **Upstox account** (real, signed in): news of the last seven days, dividends, bonus issues, splits, and rights issues of Indian companies. Written from Upstox's documentation and tested with pretend answers. No real account has been used.
+- **Alpha Vantage key**: news about US shares, coins, and currencies, with that service's own score of the tone. Its terms are personal, so it is used while there is one account. The shape of the answers was checked on 30 December 2026 with the vendor's public demo request.
+
+### How news is judged
+
+- An item is an **official release**, **official figures**, an **official rule**, an **official's own view** (a speech or an interview), a **media report**, or **entered by you**. Only the first three are treated as confirmed.
+- The same story from two publishers counts once and names both.
+- When two reports give different numbers or opposite directions, both are marked and neither counts in the tone. An official release stands against a report.
+- A report that repeats something older than three days is called old news and does not count.
+- A changed headline shows what it said before. A time in the future is replaced by the time of reading.
+- Everything read is foreign text. Markup, hidden characters, and phrases that try to instruct an AI model are removed, a link must lead to the publisher's own site, and a feed that defines a document type or an entity is refused. Models get headlines as quotations and are told that they are data.
+
+### Official dates
+
+The calendar was made from the publishers' own pages on 2026-12-30. No date is guessed.
+
+| Date for | Publisher | Known until | Impact |
+|---|---|---|---|
+| [RBI interest rate decision](https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=62422) | Reserve Bank of India | 2027-02-05 | high |
+| [India: consumer prices (CPI)](https://www.mospi.gov.in/release-calendar) | Ministry of Statistics, India | 2027-03-12 | high |
+| [India: economic growth (GDP)](https://www.mospi.gov.in/release-calendar) | Ministry of Statistics, India | 2027-02-26 | high |
+| [India: industrial production](https://www.mospi.gov.in/release-calendar) | Ministry of Statistics, India | 2027-03-29 | medium |
+| [US interest rate decision (Federal Reserve)](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) | Federal Reserve Board | 2027-11-17 | high |
+| [US consumer prices (CPI)](https://www.bls.gov/schedule/news_release/cpi.htm) | US Bureau of Labor Statistics | 2027-12-10 | high |
+| [US jobs report](https://www.bls.gov/schedule/news_release/empsit.htm) | US Bureau of Labor Statistics | 2027-12-03 | high |
+| [US economic growth, income, and spending](https://www.bea.gov/news/schedule) | US Bureau of Economic Analysis | 2027-12-22 | high |
+| [US foreign trade](https://www.bea.gov/news/schedule) | US Bureau of Economic Analysis | 2027-12-07 | medium |
+| [Euro area interest rate decision (ECB)](https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html) | European Central Bank | 2027-12-16 | high |
+| [UK interest rate decision (Bank of England)](https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates) | Bank of England | 2027-12-16 | high |
+| [Japan interest rate decision (Bank of Japan)](https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm) | Bank of Japan | 2027-12-17 | high |
+
+Not covered:
+
+- **NSE and BSE announcements, results, and board meetings.** The exchanges do not allow automatic collection from their websites. Enter an important date by hand.
+- **News agencies such as Reuters, Bloomberg, and PTI.** They need a paid license. Company news comes from your own Upstox account or Alpha Vantage key.
+- **Social media.** No source was found that permits it for free, so no social sentiment is shown.
+- **Union Budget of India.** The government had not announced the day. By custom it is 1 February. Enter it by hand once it is official.
 
 ## Market categories
 

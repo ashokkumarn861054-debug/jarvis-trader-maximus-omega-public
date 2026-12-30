@@ -93,6 +93,7 @@ def test_settings(folder: Path, **changes: Any) -> Settings:
         storage_dir=folder / "uploads",
         rate_limit_per_minute=100_000,
         worker_enabled=False,
+        news_sources=False,
         log_level="CRITICAL",
     )
     return replace(base, **changes)
@@ -109,10 +110,11 @@ def make_server(
     data_class: DataClass = DataClass.LIVE,
     with_broker: bool = False,
     ai: Sequence[FakeProvider] = (),
+    news: httpx.Client | None = None,
     **changes: Any,
 ) -> Server:
     """The application and its scripted prices, before it starts."""
-    settings = test_settings(folder, **changes)
+    settings = test_settings(folder, **({"news_sources": news is not None} | changes))
     clock = Clock(now)
     provider = ScriptedProvider(clock, data_class=data_class)
     provider.set_price(SHARE, 999.9, 1000.1)
@@ -126,6 +128,7 @@ def make_server(
         ),
         clock=clock,
         broker_client=broker.client() if broker else None,
+        news_client=news,
         ai_providers={p.id: p for p in ai} if ai else None,
     )
     return Server(TestClient(create_app(container=container)), container, clock, provider, broker)

@@ -151,7 +151,10 @@ def test_intermarket_relationships_finds_the_market_that_moves_with_it() -> None
 def test_news_and_events_warns_before_a_large_item_and_gives_a_tone() -> None:
     data = FakeData()
     data.news_summary = {
-        "news": [{"title": "Record profit"}, {"title": "Upgrade"}],
+        "news": [
+            {"title": "Record profit", "source": "a paper", "classification": "entered_by_you", "doubt": None},
+            {"title": "Policy statement", "source": "RBI", "classification": "official", "doubt": None},
+        ],
         "events": [{"title": "Quarterly results"}],
         "score": 0.8,
         "high_impact_soon": True,
@@ -161,5 +164,5 @@ def test_news_and_events_warns_before_a_large_item_and_gives_a_tone() -> None:
     assert 0 < out.confidence <= 0.35
     assert any("within a day" in w for w in out.warnings)
     assert out.data["events"] == ["Quarterly results"]
-    with pytest.raises(NoMarketDataError, match="No news"):
+    with pytest.raises(NoMarketDataError, match="No source in use has news"):
         run("news_and_events", FakeData())

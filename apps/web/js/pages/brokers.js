@@ -8,7 +8,7 @@ import { ago, amount, button, card, check, chip, clock, confirm, dialog, facts, 
 const cash = (account, value, digits = 2) => money(value, account.balances?.currency || account.currency || "INR", digits);
 const DOING = {
   profile: "account details", balances: "balances", positions: "positions", holdings: "holdings", quotes: "prices", preview: "cost preview", fees: "charges", place_orders: "place orders", modify_orders: "change orders", cancel_orders: "cancel orders",
-  order_status: "order status", order_book: "order book", find_by_reference: "find a lost order", fills: "fills", attached_stops: "stops attached to orders", short_sales: "short sales",
+  order_status: "order status", order_book: "order book", find_by_reference: "find a lost order", fills: "fills", attached_stops: "stops attached to orders", short_sales: "short sales", news: "company news", company_dates: "dividends and splits",
 };
 
 export function page(root, params, ctx) {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
@@ -13,16 +14,19 @@ from apps.api.routers.assistant import RunBody, _audit, _data, _request
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import ImageValidationError
 from infrastructure.database.models import AnalysisRecord
-from services.accounts.permissions import ANALYZE, READ, Principal
+from services.accounts.permissions import ADMIN, ANALYZE, READ, Principal
 from services.agents.framework import AgentRequest
 from services.agents.planner import agents_for
 from services.markets.instruments import get_instrument
+from services.news.calendar import UNDATED, coverage, official_events
 from services.news.service import NewsInput
+from services.news.sources import NOT_READ
 
 router = APIRouter(prefix="/api/v1", tags=["Intelligence"])
 
 Reader = Annotated[Principal, Depends(Requires(READ))]
 Analyst = Annotated[Principal, Depends(Requires(ANALYZE))]
+Administrator = Annotated[Principal, Depends(Requires(ADMIN))]
 
 
 class _Body(BaseModel):
@@ -31,6 +35,10 @@ class _Body(BaseModel):
 
 class NewsBody(_Body):
     items: list[NewsInput] = Field(min_length=1, max_length=50)
+
+
+class SourceBody(_Body):
+    is_on: bool
 
 
 class MarketBody(_Body):
@@ -53,8 +61,43 @@ def add_news(body: NewsBody, request: Request, caller: Analyst) -> dict[str, Any
 
 @router.get("/news")
 def list_news(request: Request, caller: Reader) -> list[dict[str, Any]]:
-    """Your current news items."""
+    """News of the last week from every source in use and from you, with the events of the next two weeks."""
     return [{**row, "time": row["time"].isoformat()} for row in get_container(request).news.current(caller.user_id)]
+
+
+@router.get("/news/sources")
+def news_sources(request: Request, caller: Reader) -> dict[str, Any]:
+    """The sources with their terms, when each was last read, and what is not covered."""
+    c = get_container(request)
+    return {
+        "official": c.news_desk.states(),
+        "own": c.company_news.connections(caller.user_id),
+        "not_read": [{"title": title, "reason": reason} for title, reason in NOT_READ],
+        "calendar": coverage(c.clock()),
+        "undated": [{"title": title, "reason": reason} for title, reason in UNDATED],
+    }
+
+
+@router.post("/news/sources/{key}")
+def switch_news_source(key: str, body: SourceBody, request: Request, caller: Administrator) -> dict[str, Any]:
+    """Switch an official source on or off for everyone."""
+    return get_container(request).news_desk.switch(key, body.is_on, caller.user_id)
+
+
+@router.post("/news/sources/{key}/read")
+def read_news_source(key: str, request: Request, caller: Administrator) -> dict[str, Any]:
+    """Read an official source now instead of at its next turn."""
+    return get_container(request).news_desk.refresh(key)
+
+
+@router.get("/news/calendar")
+def news_calendar(
+    request: Request, caller: Reader, days: Annotated[int, Query(ge=1, le=400)] = 60
+) -> list[dict[str, Any]]:
+    """Official dates that move prices, the earliest first."""
+    now = get_container(request).clock()
+    rows = official_events(now - timedelta(days=1), now + timedelta(days=days))
+    return [{**row, "time": row["time"].isoformat()} for row in rows]
 
 
 @router.get("/news/{instrument}")

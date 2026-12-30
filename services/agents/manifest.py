@@ -40,7 +40,10 @@ _LEARNING = frozenset({
 
 #: An agent whose calculation changed gets a higher number here. All others are at the first one.
 FIRST_VERSION = "1.0.0"
-VERSIONS: dict[str, str] = {}
+VERSIONS: dict[str, str] = {
+    # Official feeds and dates, quotations of headlines, and which items are in doubt.
+    "news_and_events": "1.1.0",
+}
 
 _NEVER = "It does not place, change, or cancel an order, and it cannot change a limit or a permission."
 _NON_GOALS = {

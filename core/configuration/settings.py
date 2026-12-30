@@ -206,6 +206,8 @@ class Settings:
     upstox_private_use: bool = False
     alpha_vantage_api_key: str | None = None
     twelve_data_api_key: str | None = None
+    #: Read the official news feeds of central banks, SEBI, and the US statistics office.
+    news_sources: bool = True
 
     # Background worker
     worker_enabled: bool = True
@@ -405,6 +407,7 @@ class Settings:
             upstox_private_use=get_bool("APEX_UPSTOX_PRIVATE_USE_ACK", False),
             alpha_vantage_api_key=get("APEX_ALPHA_VANTAGE_API_KEY") or None,
             twelve_data_api_key=get("APEX_TWELVE_DATA_API_KEY") or None,
+            news_sources=get_bool("APEX_NEWS_SOURCES", True),
             worker_enabled=get_bool("APEX_WORKER_ENABLED", True),
             worker_interval_seconds=get_float("APEX_WORKER_INTERVAL_SECONDS", 15.0),
             paper_starting_balance=get_float(

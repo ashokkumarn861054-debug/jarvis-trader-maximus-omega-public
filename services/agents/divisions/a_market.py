@@ -579,17 +579,21 @@ def intermarket_relationships(ctx: AgentContext, params: AgentParams) -> AgentOu
 @A.agent(
     "news_and_events",
     "News and events",
-    purpose="Weighs the news and events entered about this instrument and warns before a large one.",
+    purpose="Weighs official releases, reports, and dates about this instrument and warns before a large one.",
     method="Word-list tone, turned to the instrument's side of a pair, weighted by impact and age",
     needs=(Need.NEWS,),
     outputs={
         "score": "Tone of the last week's news from -1 to 1, or none",
         "news": "News items that concern the instrument",
+        "official": "How many of them an authority published itself",
+        "doubtful": "How many repeat old news or contradict another report, and do not count",
+        "headlines": "The newest headlines with their publishers, quoted as they are",
         "events": "Events from yesterday to two weeks ahead",
         "high_impact_soon": "Whether a high-impact item is within a day",
     },
     limits=(
-        "It sees only what was entered. No news source is connected.",
+        "It sees official releases, official dates, and what you entered. Company news needs your Upstox account or an "
+        "Alpha Vantage key.",
         "A word list misses irony and context, and cannot tell what the price already reflects.",
     ),
     evidence=EvidenceLabel.HYPOTHESIS,
@@ -598,18 +602,26 @@ def news_and_events(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     found = ctx.news()
     news, events = found["news"], found["events"]
     if not news and not events:
-        raise NoMarketDataError("No news or events are entered for this instrument.")
+        raise NoMarketDataError("No source in use has news or a date about this instrument.")
     if found["high_impact_soon"]:
         ctx.warn("A high-impact news item or event is within a day. Prices can jump past a stop.")
     score = found["score"]
     leaning = score is not None and abs(score) > 0.2
     tone = "no clear tone" if not leaning else "a good tone" if score > 0 else "a bad tone"
-    text = f"{len(news)} news item(s) in the last week with {tone}; {len(events)} event(s) within two weeks."
+    official = sum(1 for n in news if n["classification"] in ("official", "official_view"))
+    text = (
+        f"{len(news)} news item(s) in the last week with {tone}, {official} of them official; "
+        f"{len(events)} event(s) within two weeks."
+    )
     return AgentOutput(
         text,
         {
             "score": score,
             "news": len(news),
+            "official": official,
+            "doubtful": sum(1 for n in news if n["doubt"]),
+            # Foreign text. It was cleaned when it was read, and it is passed on as a quotation only.
+            "headlines": [f'{n["source"]}: "{n["title"][:160]}"' for n in news[:5]],
             "events": [e["title"] for e in events],
             "high_impact_soon": found["high_impact_soon"],
         },  # fmt: skip

@@ -632,6 +632,59 @@ class NewsEventRecord(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_utc_now)
 
 
+class NewsStoryRecord(Base):
+    """A headline or a company date from a source that was read, with where it came from and what is doubtful in it."""
+
+    __tablename__ = "news_stories"
+    __table_args__ = (
+        UniqueConstraint("digest", name="uq_news_stories_digest"),
+        Index("ix_news_stories_published", "published_at"),
+        Index("ix_news_stories_user", "user_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: Set when it came through one person's own account or key. Nobody else sees it.
+    user_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    kind: Mapped[str] = mapped_column(String(16), default="news", nullable=False)
+    publisher: Mapped[str] = mapped_column(String(120), nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    summary: Mapped[str | None] = mapped_column(String(600), nullable=True)
+    url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    nature: Mapped[str] = mapped_column(String(24), nullable=False)
+    confidence: Mapped[str] = mapped_column(String(24), nullable=False)
+    impact: Mapped[str] = mapped_column(String(16), nullable=False)
+    affects_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    #: From -1 to 1, or nothing when no word of the headline has a tone.
+    tone: Mapped[float | None] = mapped_column(Float, nullable=True)
+    published_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    time_known: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    retrieved_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    earlier_title: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    revised_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    same_as: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    conflict_with: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    doubt: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    digest: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class NewsSourceRecord(Base):
+    """Whether an official source is read, and how the last readings went."""
+
+    __tablename__ = "news_sources"
+
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    is_on: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    changed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    tried_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    failures: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    etag: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    modified: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+
 class JobLeaseRecord(Base):
     """Makes each background job run in one process at a time, however many are deployed."""
 

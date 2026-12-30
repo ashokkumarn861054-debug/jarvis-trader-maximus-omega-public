@@ -120,7 +120,7 @@ def test_without_a_key_the_desks_work_and_no_member_is_played_by_someone_else(op
     assert session["cost_usd"] == 0.0
     # Every result names its source and time, and what is missing is listed.
     assert all(e["sources"] and e["as_of"] for e in session["evidence"])
-    assert any("Market overview" in m or "No news" in m for m in session["missing"])
+    assert any("No source in use has news or a date" in m for m in session["missing"])
 
 
 def test_a_session_is_kept_and_belongs_to_one_person(open_server: Any) -> None:

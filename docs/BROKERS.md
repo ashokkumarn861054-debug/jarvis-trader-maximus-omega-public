@@ -27,12 +27,12 @@ What the adapters can do, by the names that the code uses:
 
 | Broker | System | Can do | Cannot do |
 |---|---|---|---|
-| Upstox | practice | cancel orders, modify orders, place orders | attached stops, balances, fees, fills, find by reference, holdings, order book, order status, positions, preview, profile, quotes, short sales |
-| Upstox | real | balances, cancel orders, fees, fills, find by reference, holdings, modify orders, order book, order status, place orders, positions, preview, profile, quotes | attached stops, short sales |
-| Zerodha | real | balances, cancel orders, fees, fills, find by reference, holdings, modify orders, order book, order status, place orders, positions, preview, profile | attached stops, quotes, short sales |
-| Alpaca | practice | attached stops, balances, cancel orders, fills, find by reference, holdings, modify orders, order book, order status, place orders, positions, profile, quotes | fees, preview, short sales |
-| Alpaca | real | attached stops, balances, cancel orders, fills, find by reference, holdings, modify orders, order book, order status, place orders, positions, profile, quotes | fees, preview, short sales |
-| OANDA | practice | attached stops, balances, cancel orders, fills, find by reference, modify orders, order book, order status, place orders, positions, profile, quotes, short sales | fees, holdings, preview |
+| Upstox | practice | cancel orders, modify orders, place orders | attached stops, balances, company dates, fees, fills, find by reference, holdings, news, order book, order status, positions, preview, profile, quotes, short sales |
+| Upstox | real | balances, cancel orders, company dates, fees, fills, find by reference, holdings, modify orders, news, order book, order status, place orders, positions, preview, profile, quotes | attached stops, short sales |
+| Zerodha | real | balances, cancel orders, fees, fills, find by reference, holdings, modify orders, order book, order status, place orders, positions, preview, profile | attached stops, company dates, news, quotes, short sales |
+| Alpaca | practice | attached stops, balances, cancel orders, fills, find by reference, holdings, modify orders, order book, order status, place orders, positions, profile, quotes | company dates, fees, news, preview, short sales |
+| Alpaca | real | attached stops, balances, cancel orders, fills, find by reference, holdings, modify orders, order book, order status, place orders, positions, profile, quotes | company dates, fees, news, preview, short sales |
+| OANDA | practice | attached stops, balances, cancel orders, fills, find by reference, modify orders, order book, order status, place orders, positions, profile, quotes, short sales | company dates, fees, holdings, news, preview |
 
 <a id="upstox"></a>
 ## Upstox

@@ -67,7 +67,8 @@ See [MARKETS.md](MARKETS.md) for what each source covers and its terms.
 |---|---|---|
 | `APEX_UPSTOX_PRIVATE_USE_ACK` | `false` | `true` confirms you hold an Upstox account and use its prices for yourself only. Indian shares and indices need it. Registration then closes after the first account. |
 | `APEX_TWELVE_DATA_API_KEY` | none | Twelve Data key. |
-| `APEX_ALPHA_VANTAGE_API_KEY` | none | Alpha Vantage key. |
+| `APEX_ALPHA_VANTAGE_API_KEY` | none | Alpha Vantage key. It also brings news about US shares, coins, and currencies, on an installation with one account. |
+| `APEX_NEWS_SOURCES` | `true` | Read the official news feeds of the RBI, SEBI, the US Federal Reserve, the US Bureau of Economic Analysis, the European Central Bank, and the Bank of England. `false` requests nothing. |
 | `APEX_MARKET_DATA_PROVIDERS` | `stored,upstox,binance,kraken,coinbase,twelve_data,alpha_vantage,ecb` | Sources, in the order they are tried. |
 | `APEX_MARKET_DATA_PROVIDER` | `auto` | One source to try first. `simulated` also switches made-up prices on. |
 | `APEX_MARKET_DATA_STALE_SECONDS` | `300` | How old a price may be before it is called stale. |

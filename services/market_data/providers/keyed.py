@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 
 from core.contracts.market import Timeframe
+from core.contracts.news import MediaReport
 from core.contracts.schemas import MarketClass, MarketQuote
 from core.contracts.vocabulary import DataClass, PriceKind
 from services.market_data.providers.base import (
@@ -23,6 +24,9 @@ from services.market_data.providers.base import (
     to_float,
 )
 from services.markets.instruments import Instrument
+
+#: A report counts for an instrument from this share of relevance on, as the news service measures it.
+_RELEVANT = 0.3
 
 
 def _day(raw: str) -> datetime:
@@ -226,6 +230,54 @@ class AlphaVantageProvider(MarketDataProvider):
             provider_fault=False,
             retry_after=3_600.0 if limited else None,
         )
+
+    @staticmethod
+    def news_name(instrument: Instrument) -> str | None:
+        """What the news service calls an instrument. It covers US shares, coins, and currencies."""
+        if instrument.market is MarketClass.CRYPTO:
+            return f"CRYPTO:{instrument.base_currency}" if instrument.base_currency else None
+        if instrument.market is MarketClass.FOREX:
+            return f"FOREX:{instrument.base_currency}" if instrument.base_currency else None
+        symbol = instrument.provider_symbols.get("alpha_vantage", "")
+        return symbol if symbol.isalpha() else None
+
+    def news(self, instrument: Instrument) -> list[MediaReport]:
+        """Reports that are mostly about an instrument, with the service's own score of their tone for it.
+
+        One reading takes one of the 25 requests that a free key has each day.
+        """
+        name = self.news_name(instrument)
+        if name is None:
+            return []
+        body = self.http.get(
+            f"https://{self.HOST}/query",
+            {"function": "NEWS_SENTIMENT", "tickers": name, "limit": 50, "apikey": self._api_key or ""},
+        )
+        feed = body.get("feed") if isinstance(body, dict) else None
+        if not isinstance(feed, list):
+            # The text of the answer can contain the key, so it is not repeated.
+            raise ProviderError(
+                "Alpha Vantage returned no news. The key's daily limit may be used up.", provider_fault=False
+            )
+        found = []
+        for row in feed:
+            about = next(
+                (t for t in row.get("ticker_sentiment") or [] if isinstance(t, dict) and t.get("ticker") == name), None
+            )
+            if about is None or not to_float(about.get("relevance_score")) >= _RELEVANT:
+                continue
+            try:
+                at = datetime.strptime(str(row.get("time_published")), "%Y%m%dT%H%M%S").replace(tzinfo=UTC)
+            except ValueError:
+                continue
+            score = to_float(about.get("ticker_sentiment_score"))
+            found.append(
+                MediaReport(
+                    str(row.get("title") or ""), str(row.get("url") or ""), at, str(row.get("source") or "Unnamed"),
+                    max(-1.0, min(1.0, score)) if score == score else None,
+                )
+            )  # fmt: skip
+        return found
 
     def fetch_candles(
         self, instrument: Instrument, timeframe: Timeframe, count: int, end: datetime | None = None

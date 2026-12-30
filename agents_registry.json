@@ -971,7 +971,7 @@
    "division": "A",
    "division_title": "Market intelligence",
    "title": "News and events",
-   "purpose": "Weighs the news and events entered about this instrument and warns before a large one.",
+   "purpose": "Weighs official releases, reports, and dates about this instrument and warns before a large one.",
    "method": "Word-list tone, turned to the instrument's side of a pair, weighted by impact and age",
    "data_needed": [
     "news"
@@ -987,16 +987,19 @@
    "outputs": {
     "score": "Tone of the last week's news from -1 to 1, or none",
     "news": "News items that concern the instrument",
+    "official": "How many of them an authority published itself",
+    "doubtful": "How many repeat old news or contradict another report, and do not count",
+    "headlines": "The newest headlines with their publishers, quoted as they are",
     "events": "Events from yesterday to two weeks ahead",
     "high_impact_soon": "Whether a high-impact item is within a day"
    },
    "limitations": [
-    "It sees only what was entered. No news source is connected.",
+    "It sees official releases, official dates, and what you entered. Company news needs your Upstox account or an Alpha Vantage key.",
     "A word list misses irony and context, and cannot tell what the price already reflects."
    ],
    "implementation": "services.agents.divisions.a_market:news_and_events",
-   "version": "1.0.0",
-   "code": "e90976d023f6",
+   "version": "1.1.0",
+   "code": "0c49b966c77b",
    "kind": "deterministic",
    "non_goals": [
     "It describes how markets moved. It does not say where they go next.",

@@ -547,13 +547,34 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
 
   await step("news can be entered and is weighed for its instrument", async () => {
     await go("#/news/RELIANCE.NS");
-    const form = card("Add");
+    await page.getByRole("button", { name: "Add news or a date" }).click();
+    const form = page.locator("dialog");
     await form.getByLabel("Headline or event").fill("Reliance reports record profit <img src=x onerror=alert(1)>");
     await form.getByLabel("Source").fill("a newspaper");
     await form.getByLabel("About").fill("RELIANCE");
-    await form.getByRole("button", { name: "Add" }).click();
+    await form.getByRole("button", { name: "Add", exact: true }).click();
     await card("For one instrument").getByText("Good").first().waitFor();
-    check((await card("Entered").innerText()).includes("<img src=x"), "the headline was not shown as text");
+    const latest = await card("Latest").innerText();
+    check(latest.includes("<img src=x"), "the headline was not shown as text");
+    check(latest.includes("Entered by you"), "a headline of the person is not marked as theirs");
+  });
+
+  await step("an official feed is read on request, marked as official, and can be switched off", async () => {
+    const entry = () => card("Sources").locator("details", { hasText: "US Federal Reserve: releases" }).first();
+    if (!await entry().evaluate((e) => e.open)) await entry().locator("summary").click();
+    await entry().getByRole("button", { name: "Read now" }).click();
+    const item = card("Latest").locator("li", { hasText: "Federal Reserve issues FOMC statement" }).first();
+    await item.waitFor();
+    const shown = await item.innerText();
+    check(shown.includes("Official release") && shown.includes("High impact"), `the release is not marked: ${shown}`);
+    check(!/ignore|onerror|<img/i.test(shown), `foreign markup or an instruction was kept: ${shown}`);
+    const leads = new URL(await item.getByRole("link").first().getAttribute("href"));
+    check(leads.protocol === "https:" && leads.hostname.endsWith("federalreserve.gov"), `the headline leads to ${leads}`);
+    // The test's clock stands in the middle of 2026, before the first date of the calendar. No date is made up for it.
+    await card("Official calendar").getByText("No official date in this time.").waitFor();
+    if (!await entry().evaluate((e) => e.open)) await entry().locator("summary").click();
+    await entry().getByRole("button", { name: "Switch off" }).click();
+    await entry().locator("summary .chip", { hasText: "Off" }).waitFor();
   });
 
   await step("a chart picture is read and gives no buy or sell view", async () => {

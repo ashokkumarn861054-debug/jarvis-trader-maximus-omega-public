@@ -25,6 +25,7 @@ from core.contracts.broker import (
     OrderEstimate,
     OrderTicket,
 )
+from core.contracts.news import CompanyDate, MediaReport
 from core.exceptions import BrokerCannotError, BrokerUncertainError
 from services.brokers.permits import Permit, PermitOffice
 from services.brokers.transport import BrokerTransport
@@ -122,6 +123,16 @@ class BrokerAdapter:
 
     def fills(self, broker_order_id: str) -> list[BrokerFill]:
         self._need(Capability.FILLS)
+        raise NotImplementedError
+
+    def news(self, instrument: Instrument) -> list[MediaReport]:
+        """Reports of the last days about an instrument, from the broker's own news service."""
+        self._need(Capability.NEWS)
+        raise NotImplementedError
+
+    def company_dates(self, instrument: Instrument) -> list[CompanyDate]:
+        """Dividends, bonus issues, splits, and rights issues of a company."""
+        self._need(Capability.COMPANY_DATES)
         raise NotImplementedError
 
     # Ordering -------------------------------------------------------------------------------------------

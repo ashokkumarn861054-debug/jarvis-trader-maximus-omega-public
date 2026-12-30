@@ -62,6 +62,8 @@ class Capability(StrEnum):
     FILLS = "fills"
     ATTACHED_STOPS = "attached_stops"
     SHORT_SALES = "short_sales"
+    NEWS = "news"
+    COMPANY_DATES = "company_dates"
 
 
 class BrokerOrderStatus(StrEnum):

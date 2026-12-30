@@ -778,6 +778,11 @@ class MarketDataService:
 
     # Status ---------------------------------------------------------------------------------------------
 
+    def source(self, name: str) -> MarketDataProvider | None:
+        """One of the sources in use, for what it offers beside prices. ``None`` when it is not set up."""
+        found = next((s.provider for s in self._states if s.provider.id == name), None)
+        return found if found is not None and found.configured() else None
+
     def provider_status(self) -> list[dict[str, Any]]:
         """State of each source. ``connected`` means a real call succeeded within the last hour."""
         now = self._clock()

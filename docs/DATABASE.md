@@ -485,6 +485,52 @@ News or a scheduled economic event, with who supplied it and whether it was veri
 | `event_time` | DATETIME | required |
 | `created_at` | DATETIME | required |
 
+## `news_sources`
+
+Whether an official source is read, and how the last readings went.
+
+| Column | Type | Notes |
+|---|---|---|
+| `key` | VARCHAR(32) | primary key |
+| `is_on` | BOOLEAN | required |
+| `changed_by` | VARCHAR(64) |  |
+| `changed_at` | DATETIME |  |
+| `tried_at` | DATETIME |  |
+| `read_at` | DATETIME |  |
+| `failures` | INTEGER | required |
+| `error` | VARCHAR(300) |  |
+| `etag` | VARCHAR(200) |  |
+| `modified` | VARCHAR(100) |  |
+
+## `news_stories`
+
+A headline or a company date from a source that was read, with where it came from and what is doubtful in it.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | VARCHAR(64) | primary key |
+| `source` | VARCHAR(32) | required |
+| `user_id` | VARCHAR(64) |  |
+| `kind` | VARCHAR(16) | required |
+| `publisher` | VARCHAR(120) | required |
+| `title` | VARCHAR(500) | required |
+| `summary` | VARCHAR(600) |  |
+| `url` | VARCHAR(1000) |  |
+| `nature` | VARCHAR(24) | required |
+| `confidence` | VARCHAR(24) | required |
+| `impact` | VARCHAR(16) | required |
+| `affects_json` | JSON | required |
+| `tone` | FLOAT |  |
+| `published_at` | DATETIME | required |
+| `time_known` | BOOLEAN | required |
+| `retrieved_at` | DATETIME | required |
+| `earlier_title` | VARCHAR(500) |  |
+| `revised_at` | DATETIME |  |
+| `same_as` | VARCHAR(64) |  |
+| `conflict_with` | VARCHAR(64) |  |
+| `doubt` | VARCHAR(300) |  |
+| `digest` | VARCHAR(64) | required |
+
 ## `notifications`
 
 | Column | Type | Notes |
