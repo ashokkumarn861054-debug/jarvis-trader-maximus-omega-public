@@ -49,6 +49,36 @@ def _windows_memory() -> tuple[int, int]:
     return int(status.total), int(status.available)
 
 
+def _own_memory() -> int:
+    """Memory that this program keeps in RAM."""
+    if sys.platform != "win32":
+        return int(Path("/proc/self/statm").read_text(encoding="ascii").split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    import ctypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_ulong), ("faults", ctypes.c_ulong)] + [
+            (name, ctypes.c_size_t) for name in ("peak", "now", "a", "b", "c", "d", "page", "peak_page")
+        ]
+
+    found = Counters()
+    found.size = ctypes.sizeof(Counters)
+    kernel: Any = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = ctypes.c_void_p
+    process = ctypes.c_void_p(kernel.GetCurrentProcess())
+    if not kernel.K32GetProcessMemoryInfo(process, ctypes.byref(found), found.size):
+        raise OSError("Windows did not say how much memory this program uses.")
+    return int(found.now)
+
+
+def usable_cores() -> int:
+    """The processors this program may use, which can be fewer than the computer has."""
+    if sys.version_info >= (3, 13):
+        return os.process_cpu_count() or 1
+    if sys.platform != "win32" and hasattr(os, "sched_getaffinity"):
+        return len(os.sched_getaffinity(0)) or 1
+    return os.cpu_count() or 1
+
+
 def _windows_ticks() -> tuple[int, int]:
     if sys.platform != "win32":
         raise OSError("not Windows")
@@ -100,6 +130,11 @@ def resources(settings: Settings) -> dict[str, Any]:
         total, available = _windows_memory() if sys.platform == "win32" else _linux_memory()
     except (OSError, KeyError, ValueError):
         log.debug("memory_figures_unavailable")
+    own = None
+    try:
+        own = _own_memory()
+    except (OSError, ValueError, IndexError):
+        log.debug("own_memory_unavailable")
     folder = settings.storage_dir if settings.storage_dir.exists() else Path(".")
     disk = shutil.disk_usage(folder)
     size = None
@@ -107,7 +142,7 @@ def resources(settings: Settings) -> dict[str, Any]:
         database = Path(make_url(settings.database_url).database or "")
         size = database.stat().st_size if database.exists() else None
     return {
-        "cpu_count": os.cpu_count() or 1,
+        "cpu_count": usable_cores(),
         "cpu_busy": _PROCESSOR.busy(),
         "load_1m": os.getloadavg()[0] if hasattr(os, "getloadavg") else None,
         "memory_total_bytes": total,
@@ -115,5 +150,7 @@ def resources(settings: Settings) -> dict[str, Any]:
         "disk_total_bytes": disk.total,
         "disk_free_bytes": disk.free,
         "database_bytes": size,
+        "own_memory_bytes": own,
+        "own_cpu_seconds": round(time.process_time(), 2),
         "threads": threading.active_count(),
     }

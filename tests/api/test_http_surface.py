@@ -8,8 +8,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from starlette.websockets import WebSocketDisconnect
 
-from apps.api.middleware import CONTENT_SECURITY_POLICY, client_address, parse_networks
+from apps.api.middleware import CONTENT_SECURITY_POLICY, client_address, is_own_name, parse_networks
 from core.exceptions import ApexError
 from infrastructure.database.models import AuditLogRecord
 from services.jobs.leases import JobLeases
@@ -44,6 +45,45 @@ def test_a_request_identifier_is_kept_only_when_it_is_safe(server: Server) -> No
     assert kept.headers["x-trace-id"] == "abcDEF-123_456"
     replaced = server.client.get("/api/v1/health", headers={"X-Trace-ID": "bad id <script>"})
     assert "<" not in replaced.headers["x-trace-id"]
+
+
+@pytest.mark.parametrize(
+    ("host", "own"),
+    [
+        ("127.0.0.1:8000", True), ("localhost:8000", True), ("[::1]:8000", True), ("192.168.1.20:8000", True),
+        ("app.localhost", True), ("Desk-PC:8000", True), ("desk-pc.local", True), ("", True),
+        ("attacker.example:8000", False), ("127.0.0.1.attacker.example", False), ("localhost.attacker.example", False),
+        ("desk-pc.attacker.example", False), ("notlocalhost", False),
+    ],
+)  # fmt: skip
+def test_a_name_that_a_website_could_make_up_is_told_apart(host: str, own: bool) -> None:
+    assert is_own_name(host, {"desk-pc", "desk-pc.local"}) is own
+
+
+def test_a_website_cannot_pass_itself_off_as_this_server(tmp_path: Path) -> None:
+    """A name that leads to 127.0.0.1 would otherwise let the scripts of that site make the first account here."""
+    with running_server(tmp_path, env="development", port=8000) as server:
+        foreign = {"Host": "attacker.example:8000", "Origin": "http://attacker.example:8000"}
+        body = {"email": "thief@example.test", "password": "long enough words 7"}
+        refused = server.client.post("/api/v1/auth/register", json=body, headers=foreign)
+        assert refused.status_code == 403 and "http://127.0.0.1:8000" in refused.text
+        assert refused.headers["X-Frame-Options"] == "DENY"
+        assert server.client.get("/", headers=foreign).status_code == 403
+        with pytest.raises(WebSocketDisconnect), server.client.websocket_connect(
+            f"/api/v1/ws/stream/{SHARE}", headers=foreign
+        ):  # fmt: skip
+            pass
+        own = {"Host": "127.0.0.1:8000"}
+        assert server.client.get("/api/v1/health", headers=own).status_code == 200
+        assert server.client.post("/api/v1/auth/register", json=body, headers=own).status_code in (200, 201)
+    with running_server(tmp_path / "named", env="development", allowed_hosts=("desk.example",)) as server:
+        assert server.client.get("/api/v1/health", headers={"Host": "desk.example"}).status_code == 200
+        assert server.client.get("/api/v1/health", headers={"Host": "other.example"}).status_code == 400
+
+
+def test_no_other_website_may_call_this_server_from_the_start(server: Server) -> None:
+    answer = server.client.get("/api/v1/health", headers={"Origin": "http://localhost:3000"})
+    assert "access-control-allow-origin" not in answer.headers
 
 
 def test_answers_about_accounts_are_never_cached(server: Server) -> None:

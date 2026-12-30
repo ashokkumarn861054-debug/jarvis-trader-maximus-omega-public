@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from core.exceptions import ConfigurationError, SecurityError
@@ -148,6 +149,25 @@ def test_a_broken_authorization_header_is_a_clean_refusal(server: Server, header
 
 
 # Who may register ---------------------------------------------------------------------------------------------
+
+
+def test_the_administrator_is_made_at_the_computer_itself(tmp_path: Path) -> None:
+    """Whoever is first becomes the administrator. On an open network that must not be a stranger."""
+    with running_server(tmp_path) as server:
+
+        def caller(address: str) -> TestClient:
+            return TestClient(server.client.app, client=(address, 50_000))
+
+        body = {"email": "first@example.test", "password": PASSWORD}
+        for stranger in ("192.168.1.77", "::ffff:192.168.1.77", "2001:db8::7"):
+            refused = caller(stranger).post("/api/v1/auth/register", json=body)
+            assert refused.status_code == 403 and "manage_users create" in refused.text
+        assert caller("::ffff:127.0.0.1").post("/api/v1/auth/register", json=body).status_code == 200
+        # Once there is an administrator, others may register as traders where the operator leaves that open.
+        second = caller("192.168.1.77").post(
+            "/api/v1/auth/register", json={"email": "second@example.test", "password": PASSWORD}
+        )
+        assert second.status_code == 200 and second.json()["role"] == "trader"
 
 
 def test_registration_can_be_closed_by_the_operator(tmp_path: Path) -> None:

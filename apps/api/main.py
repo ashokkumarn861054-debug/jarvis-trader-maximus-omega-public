@@ -20,7 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from apps.api.container import AppContainer
 from apps.api.errors import install_error_handlers
-from apps.api.middleware import RequestContextMiddleware, parse_networks
+from apps.api.middleware import OwnNamesMiddleware, RequestContextMiddleware, parse_networks
 from apps.api.routers import (
     accounts,
     alerts,
@@ -100,6 +100,8 @@ def create_app(settings: Settings | None = None, *, container: AppContainer | No
         )
     if cfg.allowed_hosts:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(cfg.allowed_hosts))
+    elif cfg.env == "development":
+        app.add_middleware(OwnNamesMiddleware, port=cfg.port)
     # Added last, so it runs first: refused requests get security headers and are counted too.
     app.add_middleware(
         RequestContextMiddleware,

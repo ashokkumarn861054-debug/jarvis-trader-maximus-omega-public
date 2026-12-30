@@ -71,6 +71,7 @@ export function healthView() {
     put(computer, h("div", { class: "stack" },
       machine(a.computer),
       facts([
+        ["This program", a.computer.own_memory_bytes === null ? null : `${size(a.computer.own_memory_bytes)} of memory`],
         ["Database", a.computer.database_bytes === null ? "On a server of its own" : size(a.computer.database_bytes)],
         ["Agents", Object.entries(a.agent_queues).map(([name, q]) => `${words(name)} work: ${num(q.workers, 0)} at once, ${num(q.waiting, 0)} waiting`).join("; ") || null],
         ["Newest backup", a.backups.is_on ? (a.backups.files.length ? [ago(a.backups.files[0].made_at), h("span", { class: "sub" }, `${size(a.backups.files[0].bytes)}. The newest ${a.backups.kept} are kept.`)] : "None yet. The first one is written within a day.") : "Switched off, or the database has its own"],

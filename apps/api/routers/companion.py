@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import ipaddress
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from apps.api.deps import Requires, caller_address, get_container
+from apps.mcp.address import is_this_computer
 from core.exceptions import PermissionDeniedError
 from services.accounts.permissions import MANAGE, READ, Principal
 
@@ -38,10 +38,7 @@ class Decision(BaseModel):
 
 def _from_this_computer(request: Request) -> None:
     """A page of another site cannot start a connection, and neither can another computer."""
-    try:
-        near = ipaddress.ip_address(caller_address(request)).is_loopback
-    except ValueError:
-        near = False
+    near = is_this_computer(caller_address(request))
     if not near or request.headers.get("origin") or request.headers.get("sec-fetch-site"):
         raise PermissionDeniedError("A companion connects only from the computer on which the application runs.")
 

@@ -45,7 +45,7 @@ def settings_for(folder: Path) -> Settings:
     )
 
 
-def operations(client: TestClient, headers: dict[str, str]) -> list[tuple[str, int, Callable[[], Any]]]:
+def operations(client: Any, headers: dict[str, str]) -> list[tuple[str, int, Callable[[], Any]]]:
     def checked(path: str, answer: Any) -> Any:
         if answer.status_code != 200:
             raise RuntimeError(f"{path}: {answer.status_code} {answer.text[:200]}")

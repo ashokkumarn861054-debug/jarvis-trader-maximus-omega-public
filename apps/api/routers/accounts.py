@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import sys
 from datetime import UTC, datetime
 from typing import Annotated, Any
@@ -97,11 +98,20 @@ def sign_in_options(request: Request) -> dict[str, Any]:
     }
 
 
+def _from_another_computer(request: Request) -> bool:
+    address = caller_address(request)
+    try:
+        ipaddress.ip_address(address)
+    except ValueError:
+        return False  # Whatever comes over a network has an address.
+    return not is_this_computer(address)
+
+
 @router.post("/auth/register")
 def register(body: Credentials, request: Request, response: Response) -> dict[str, Any]:
     """Create an account. The first one on a server is its administrator."""
     container = get_container(request)
-    user = container.accounts.register(body.email, body.password)
+    user = container.accounts.register(body.email, body.password, from_afar=_from_another_computer(request))
     container.paper.ensure_account(user.id)
     return _session_response(request, response, user, body.cookie)
 

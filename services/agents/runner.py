@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import threading
 import time
 import uuid
@@ -43,6 +42,7 @@ from services.agents.platform import PlatformData
 from services.agents.pool import Priority, PriorityPool
 from services.agents.registry import get_agent as get_spec
 from services.market_data.providers.base import CircuitBreaker
+from services.monitoring.machine import usable_cores
 
 log = logging.getLogger(__name__)
 
@@ -74,7 +74,7 @@ class AgentRunner:
     """Quick and heavy agents wait in separate queues, so that a long back-test never holds up a price reading."""
 
     def __init__(self, *, workers: int = 8, heavy_workers: int | None = None) -> None:
-        heavy = heavy_workers or max(2, min(4, (os.cpu_count() or 2) - 1))
+        heavy = heavy_workers or max(2, min(4, usable_cores() - 1))
         self._quick, self._heavy = PriorityPool(workers, "agent"), PriorityPool(heavy, "agent-heavy")
         #: Only agents that failed lately are in here, for the person whose request failed.
         self._breakers: dict[tuple[str, str], CircuitBreaker] = {}

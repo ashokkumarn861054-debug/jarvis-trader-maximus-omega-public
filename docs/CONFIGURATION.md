@@ -33,8 +33,8 @@ are set, and then the new name wins.
 | `APEX_HOST` | `127.0.0.1` | Address to listen on. `0.0.0.0` opens the server to the network. At home, see [INSTALLATION.md](INSTALLATION.md#open-it-on-your-phone); anywhere else, put HTTPS in front first. |
 | `APEX_PORT` | `8000` | Port. In the container image, `PORT` (set by some hosts) wins. |
 | `APEX_APP_NAME` | APEX-QUANTUM TRADING SYSTEM | Name shown in the interface and the API documentation. |
-| `APEX_CORS_ORIGINS` | `http://localhost:3000,http://localhost:8000` | Other web addresses allowed to call the API from a browser. `*` is refused in staging and production. |
-| `APEX_ALLOWED_HOSTS` | any | Host names the server answers to. |
+| `APEX_CORS_ORIGINS` | none | Other web addresses allowed to call the API from a browser. The application's own pages need none. `*` is refused in staging and production. |
+| `APEX_ALLOWED_HOSTS` | this computer | Host names the server answers to. When empty, a server on your own computer (`APEX_ENV=development`) answers to IP addresses, `localhost`, and the computer's name, and refuses any other name, so that no website can pass itself off as this server. In staging and production an empty value means any name: set it. |
 | `APEX_TRUSTED_PROXIES` | none | Addresses or networks of reverse proxies whose `X-Forwarded-For` header is believed. |
 
 ## Accounts and limits

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
@@ -38,6 +37,7 @@ from services.market_data.service import MarketDataService
 from services.market_data.streaming import PriceStream
 from services.markets.listings import ListingBook
 from services.monitoring.attention import Attention, Parts
+from services.monitoring.machine import usable_cores
 from services.monitoring.monitor import MonitoringService
 from services.monitoring.notifications import NotificationCenter
 from services.news.calendar import coverage
@@ -141,7 +141,7 @@ class AppContainer:
         self._audit_lock = threading.Lock()
         self._audit: AuditVerification | None = None
         self._audit_checked = 0.0
-        self._heavy = threading.BoundedSemaphore(max(2, (os.cpu_count() or 2) - 1))
+        self._heavy = threading.BoundedSemaphore(max(2, usable_cores() - 1))
         self.ai = AIGateway(settings, self.db, providers=ai_providers, clock=clock)
         self.agent_platform = AgentPlatform(
             settings=settings, db=self.db, market_data=self.market_data, paper=self.paper, lab=self.lab,

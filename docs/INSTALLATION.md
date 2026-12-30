@@ -94,7 +94,8 @@ user folder; an installation by hand uses the `data` folder it was started in. B
 
 The phone must be on the same Wi-Fi as the computer.
 
-1. Register your account on the computer first: the first account is the administrator.
+1. Register your account on the computer first. The first account is the administrator, so another device cannot make
+   it.
 2. Put `APEX_HOST=0.0.0.0` and `APEX_REGISTRATION_OPEN=false` in `.env` and restart. If the computer's firewall
    asks, allow private networks only.
 3. Find the computer's address: `ipconfig` on Windows (the IPv4 address), `ipconfig getifaddr en0` on macOS, or

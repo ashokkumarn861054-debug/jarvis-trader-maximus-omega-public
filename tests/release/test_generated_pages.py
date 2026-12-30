@@ -47,10 +47,44 @@ def test_every_route_named_in_the_documentation_exists() -> None:
     for module in ROUTERS:
         for route in module.router.routes:
             routes |= {(method, _shape(route.path)) for method in getattr(route, "methods", None) or ()}
-    pages_read = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+    pages_read = [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
     mentioned = {
         (page.name, method, _shape(path))
         for page in pages_read
         for method, path in re.findall(r"\b(GET|POST|PUT|DELETE|PATCH) (/api/v1/[^\s`)?]+)", page.read_text("utf-8"))
     }
     assert sorted(m for m in mentioned if (m[1], m[2]) not in routes) == []
+
+
+def test_every_test_named_in_the_documentation_exists() -> None:
+    """A protection is proved by its test, so a page must not go on naming one that is gone."""
+    missing = []
+    for page in sorted((ROOT / "docs").rglob("*.md")):
+        for file, name in set(re.findall(r"(tests/[a-z_/]+\.py)::(test_[a-z0-9_]+)", page.read_text("utf-8"))):
+            source = ROOT / file
+            if not source.is_file() or f"def {name}(" not in source.read_text("utf-8"):
+                missing.append(f"{page.name}: {file}::{name}")
+    assert missing == []
+    threats = (ROOT / "docs" / "security" / "THREAT_MODEL.md").read_text("utf-8")
+    described = re.findall(r"^### (\d+)\. ", threats, re.M)
+    proved = re.findall(r"^\| (\d+) \| `tests/", threats, re.M)
+    assert described == proved == [str(n) for n in range(1, 15)]
+
+
+def test_every_link_between_the_pages_leads_somewhere() -> None:
+    broken = []
+    for page in [*ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md")]:
+        text = re.sub(r"```.*?```", "", page.read_text("utf-8"), flags=re.S)
+        for target in re.findall(r"\]\(([^)\s]+)\)", text):
+            if target.startswith(("http://", "https://", "mailto:")):
+                continue
+            file, _, anchor = target.partition("#")
+            goal = (page.parent / file).resolve() if file else page
+            if not goal.exists():
+                broken.append(f"{page.name}: {target}")
+            elif anchor and goal.suffix == ".md":
+                heads = re.findall(r"^#+ (.+)$", goal.read_text("utf-8"), re.M)
+                names = {re.sub(r"[^\w\- ]", "", h.lower()).strip().replace(" ", "-") for h in heads}
+                if anchor not in names:
+                    broken.append(f"{page.name}: {target} has no such heading")
+    assert broken == []

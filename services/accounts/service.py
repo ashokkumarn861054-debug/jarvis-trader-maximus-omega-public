@@ -133,10 +133,13 @@ class AccountService:
             raise SecurityError(problem, code="WEAK_PASSWORD")
         return hash_password(password)
 
-    def register(self, email: str, password: str, *, role: str | None = None, force: bool = False) -> UserRecord:
+    def register(
+        self, email: str, password: str, *, role: str | None = None, force: bool = False, from_afar: bool = False
+    ) -> UserRecord:
         """Create an account. The first one on a server becomes its administrator.
 
-        ``force`` is for the operator's command line, which works while registration is closed.
+        ``force`` is for the operator's command line, which works while registration is closed. ``from_afar`` says that
+        the request came from another computer, which cannot become the administrator of this one.
         """
         address = self._email(email)
         if role is not None and role not in ROLES:
@@ -151,6 +154,11 @@ class AccountService:
             if db.execute(select(UserRecord.id).where(UserRecord.email == address)).first() is not None:
                 raise ConflictError("Email is already registered.")
             first = db.execute(select(UserRecord.id).limit(1)).first() is None
+            if first and from_afar and not force:
+                raise PermissionDeniedError(
+                    "The first account is the administrator, so it is made on the computer that runs APEX-QUANTUM. "
+                    "Open the page there, or run: python -m scripts.manage_users create EMAIL"
+                )
             user = UserRecord(
                 id=f"usr_{uuid.uuid4().hex[:20]}",
                 email=address,

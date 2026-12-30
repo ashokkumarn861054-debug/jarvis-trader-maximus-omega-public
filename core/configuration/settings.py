@@ -167,7 +167,7 @@ class Settings:
     encryption_key: bytes = field(default_factory=lambda: os.urandom(32))
 
     # HTTP surface
-    cors_origins: tuple[str, ...] = ("http://localhost:3000", "http://localhost:8000")
+    cors_origins: tuple[str, ...] = ()
     allowed_hosts: tuple[str, ...] = ()
     trusted_proxies: tuple[str, ...] = ()
     session_ttl_minutes: int = 480
@@ -378,7 +378,7 @@ class Settings:
             auto_create_schema=get_bool("APEX_AUTO_CREATE_SCHEMA", not strict),
             secret_key=secret_key,
             encryption_key=encryption_key,
-            cors_origins=_split_csv(get("APEX_CORS_ORIGINS", "http://localhost:3000,http://localhost:8000")),
+            cors_origins=_split_csv(get("APEX_CORS_ORIGINS")),
             allowed_hosts=_split_csv(get("APEX_ALLOWED_HOSTS")),
             trusted_proxies=_split_csv(get("APEX_TRUSTED_PROXIES")),
             session_ttl_minutes=get_int("APEX_SESSION_TTL_MINUTES", 480),

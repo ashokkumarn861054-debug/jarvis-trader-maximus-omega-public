@@ -5,12 +5,14 @@ from __future__ import annotations
 import ipaddress
 import json
 import re
+import socket
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from core.exceptions import RateLimitExceededError
@@ -92,6 +94,47 @@ def is_https(scope: Scope, trusted: Sequence[Network]) -> bool:
     if not peer or not _is_trusted(str(peer[0]), trusted):
         return False
     return Headers(scope=scope).get("x-forwarded-proto", "").split(",")[0].strip().lower() == "https"
+
+
+def is_own_name(host: str, own_names: Collection[str]) -> bool:
+    """Whether the address in a request is one that only this computer or its network can have."""
+    name = host.strip().lower()
+    name = name[1:].partition("]")[0] if name.startswith("[") else name.partition(":")[0]
+    # A browser always names the address. Only an old program that is no browser leaves it out.
+    if not name or name in own_names or name == "localhost" or name.endswith(".localhost"):
+        return True
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return True
+
+
+class OwnNamesMiddleware:
+    """On a person's own computer, answer to nothing but its own addresses.
+
+    A website can point a name of its own at 127.0.0.1 after its page has loaded. For the browser this server is then a
+    part of that website, whose scripts may read and send as they like. The name in the request gives it away.
+    """
+
+    def __init__(self, app: ASGIApp, *, port: int, own_names: Collection[str] | None = None) -> None:
+        self.app, self._port = app, port
+        computer = socket.gethostname().lower()
+        self._own = frozenset(own_names) if own_names is not None else frozenset({computer, f"{computer}.local"})
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket") or is_own_name(Headers(scope=scope).get("host", ""), self._own):
+            await self.app(scope, receive, send)
+            return
+        METRICS.increment("http_unknown_host_total")
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        text = (
+            f"APEX-QUANTUM does not know this address. Open http://127.0.0.1:{self._port} instead. If the address is "
+            "yours, add its name to APEX_ALLOWED_HOSTS in the settings and start again."
+        )
+        await PlainTextResponse(text, status_code=403)(scope, receive, send)
 
 
 class _BodyTooLargeError(Exception):
