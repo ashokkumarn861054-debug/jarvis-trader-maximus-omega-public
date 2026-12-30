@@ -1,143 +1,143 @@
 {
-  "checked_at": "2026-12-30T13:42:05+00:00",
-  "commit": "eb84ce829cdd7a5d2a4dce68d928e2b845e9fbc0d522562d212936acdb815d03",
-  "files_changed_since": 0,
-  "command": "python scripts/verify.py --parts 4 --save-times",
-  "seconds": 230,
-  "versions": {
-    "Python": "3.11.18",
-    "system": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
-    "processors": "4",
-    "Node.js": "v22.24.0",
-    "PostgreSQL": "used",
-    "fastapi": "0.169.1",
-    "pydantic": "2.14.4",
-    "sqlalchemy": "2.1.10",
-    "numpy": "2.4.6",
-    "scipy": "1.17.1",
-    "scikit-learn": "1.9.1",
-    "xgboost-cpu": "3.2.0",
-    "httpx": "0.29.0",
-    "pytest": "9.2.0"
+ "checked_at": "2026-12-30T20:00:09+00:00",
+ "commit": "ad24af59e175f003d956d6b1afc1af61181541e717e7722af96207d44bd2cce9",
+ "files_changed_since": 0,
+ "command": "python scripts/verify.py --parts 4 --save-times",
+ "seconds": 324,
+ "versions": {
+  "Python": "3.11.18",
+  "system": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+  "processors": "4",
+  "Node.js": "v22.24.0",
+  "PostgreSQL": "used",
+  "fastapi": "0.169.1",
+  "pydantic": "2.14.4",
+  "sqlalchemy": "2.1.10",
+  "numpy": "2.4.6",
+  "scipy": "1.17.1",
+  "scikit-learn": "1.9.1",
+  "xgboost-cpu": "3.2.0",
+  "httpx": "0.29.0",
+  "pytest": "9.2.0"
+ },
+ "tests": {
+  "selected": 2757,
+  "failed": 0,
+  "skipped": 2,
+  "levels": {
+   "L0": 1343,
+   "L1": 1412
   },
-  "tests": {
-    "selected": 2690,
-    "failed": 0,
-    "skipped": 2,
-    "levels": {
-      "L0": 1283,
-      "L1": 1405
-    },
-    "left_out": [
-      "tests.companion.test_hologram::test_windows_reads_a_sentence_and_tells_each_word: the voices are a part of Windows",
-      "tests.companion.test_hologram::test_starting_with_windows_is_turned_on_and_off: this is about the sign-in of Windows"
-    ]
-  },
-  "results": [
-    {
-      "name": "format",
-      "state": "passed",
-      "detail": "403 files already formatted",
-      "seconds": 0.2,
-      "command": "ruff format --check ."
-    },
-    {
-      "name": "lint",
-      "state": "passed",
-      "detail": "All checks passed!",
-      "seconds": 0.1,
-      "command": "ruff check ."
-    },
-    {
-      "name": "types",
-      "state": "passed",
-      "detail": "Success: no issues found in 255 source files",
-      "seconds": 15.7,
-      "command": "mypy core services adapters infrastructure apps scripts start.py"
-    },
-    {
-      "name": "secrets in the files",
-      "state": "passed",
-      "detail": "SECURITY_SCAN_PASS tracked_secrets=0 live_trading_enabled=False installed_packages=114",
-      "seconds": 0.2,
-      "command": "python -m scripts.security_scan"
-    },
-    {
-      "name": "security rules",
-      "state": "passed",
-      "detail": "nothing found",
-      "seconds": 5.3,
-      "command": "bandit -q -r core services adapters infrastructure apps scripts"
-    },
-    {
-      "name": "known vulnerabilities",
-      "state": "passed",
-      "detail": "No known vulnerabilities found, 1 ignored",
-      "seconds": 0.8,
-      "command": "pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940"
-    },
-    {
-      "name": "web scripts",
-      "state": "passed",
-      "detail": "44 files",
-      "seconds": 0.5,
-      "command": "node --check on every file of apps/web"
-    },
-    {
-      "name": "migrations",
-      "state": "passed",
-      "detail": "up, down, and up again",
-      "seconds": 1.9,
-      "command": "python -m scripts.migrate; alembic downgrade base; alembic upgrade head"
-    },
-    {
-      "name": "tests 3/4",
-      "state": "passed",
-      "detail": "1045 passed, 1645 deselected in 147.86s (0:02:27)",
-      "seconds": 151.4,
-      "command": null
-    },
-    {
-      "name": "tests 4/4",
-      "state": "passed",
-      "detail": "492 passed, 2198 deselected in 154.70s (0:02:34)",
-      "seconds": 157.6,
-      "command": null
-    },
-    {
-      "name": "tests 2/4",
-      "state": "passed",
-      "detail": "593 passed, 2 skipped, 2095 deselected in 161.49s (0:02:41)",
-      "seconds": 164.3,
-      "command": null
-    },
-    {
-      "name": "tests 1/4",
-      "state": "passed",
-      "detail": "558 passed, 2132 deselected in 209.22s (0:03:29)",
-      "seconds": 212.1,
-      "command": null
-    },
-    {
-      "name": "all tests together",
-      "state": "passed",
-      "detail": "2690 of 2690 tests ran, 0 failed, 2 skipped",
-      "seconds": 7.1,
-      "command": "pytest"
-    },
-    {
-      "name": "coverage",
-      "state": "passed",
-      "detail": "TOTAL 27742 1325 95%",
-      "seconds": 1.8,
-      "command": "coverage report"
-    },
-    {
-      "name": "the running server",
-      "state": "passed",
-      "detail": "SMOKE_PASS version=5.0.0 agents_run=15 connection_tools=12 audit_events=4",
-      "seconds": 8.6,
-      "command": "python -m scripts.live_smoke_test"
-    }
+  "left_out": [
+   "tests.companion.test_hologram::test_windows_reads_a_sentence_and_tells_each_word: the voices are a part of Windows",
+   "tests.companion.test_hologram::test_starting_with_windows_is_turned_on_and_off: this is about the sign-in of Windows"
   ]
+ },
+ "results": [
+  {
+   "name": "format",
+   "state": "passed",
+   "detail": "413 files already formatted",
+   "seconds": 0.3,
+   "command": "ruff format --check ."
+  },
+  {
+   "name": "lint",
+   "state": "passed",
+   "detail": "All checks passed!",
+   "seconds": 0.2,
+   "command": "ruff check ."
+  },
+  {
+   "name": "types",
+   "state": "passed",
+   "detail": "Success: no issues found in 261 source files",
+   "seconds": 25.6,
+   "command": "mypy core services adapters infrastructure apps scripts start.py"
+  },
+  {
+   "name": "secrets in the files",
+   "state": "passed",
+   "detail": "SECURITY_SCAN_PASS tracked_secrets=0 live_trading_enabled=False installed_packages=114",
+   "seconds": 0.4,
+   "command": "python -m scripts.security_scan"
+  },
+  {
+   "name": "security rules",
+   "state": "passed",
+   "detail": "nothing found",
+   "seconds": 7.9,
+   "command": "bandit -q -r core services adapters infrastructure apps scripts"
+  },
+  {
+   "name": "known vulnerabilities",
+   "state": "passed",
+   "detail": "No known vulnerabilities found, 1 ignored",
+   "seconds": 3.2,
+   "command": "pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940"
+  },
+  {
+   "name": "web scripts",
+   "state": "passed",
+   "detail": "45 files",
+   "seconds": 0.7,
+   "command": "node --check on every file of apps/web"
+  },
+  {
+   "name": "migrations",
+   "state": "passed",
+   "detail": "up, down, and up again",
+   "seconds": 2.6,
+   "command": "python -m scripts.migrate; alembic downgrade base; alembic upgrade head"
+  },
+  {
+   "name": "tests 1/4",
+   "state": "passed",
+   "detail": "578 passed, 2179 deselected in 215.95s (0:03:35)",
+   "seconds": 219.5,
+   "command": null
+  },
+  {
+   "name": "tests 3/4",
+   "state": "passed",
+   "detail": "872 passed, 1885 deselected in 242.37s (0:04:02)",
+   "seconds": 246.5,
+   "command": null
+  },
+  {
+   "name": "tests 4/4",
+   "state": "passed",
+   "detail": "612 passed, 2 skipped, 2143 deselected in 250.98s (0:04:10)",
+   "seconds": 254.7,
+   "command": null
+  },
+  {
+   "name": "tests 2/4",
+   "state": "passed",
+   "detail": "693 passed, 2064 deselected in 292.60s (0:04:52)",
+   "seconds": 296.9,
+   "command": null
+  },
+  {
+   "name": "all tests together",
+   "state": "passed",
+   "detail": "2757 of 2757 tests ran, 0 failed, 2 skipped",
+   "seconds": 9.7,
+   "command": "pytest"
+  },
+  {
+   "name": "coverage",
+   "state": "passed",
+   "detail": "TOTAL 28751 1342 95%",
+   "seconds": 3.2,
+   "command": "coverage report"
+  },
+  {
+   "name": "the running server",
+   "state": "passed",
+   "detail": "SMOKE_PASS version=5.0.0 agents_run=15 connection_tools=12 audit_events=4",
+   "seconds": 13.9,
+   "command": "python -m scripts.live_smoke_test"
+  }
+ ]
 }

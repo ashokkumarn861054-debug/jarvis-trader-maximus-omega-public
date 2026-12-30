@@ -1,8 +1,7 @@
 # Reading a picture of a chart
 
-Open **Chart picture** in the menu, then drop a picture, paste it, or choose a file. It reads candle charts with green
-and red candles from any program, also as JPEG, from a phone, dark or light. If you choose the instrument, the answer is
-surer.
+Open **Chart picture** in the menu, then drop a picture, paste it, or choose a file. It reads charts with green and red
+candles, dark or light, from a computer or a phone, also as JPEG. If you choose the instrument, the answer is surer.
 
 ## What you get
 
