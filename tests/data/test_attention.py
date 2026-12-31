@@ -109,6 +109,15 @@ def test_administrators_are_told_once_a_day(tmp_path: Path) -> None:
         assert guest.get("/system/status").json()["needs_action"] == 1
 
 
+def test_the_system_page_shows_a_stop_from_a_moment_ago(tmp_path: Path) -> None:
+    with running_server(tmp_path) as server:
+        owner = server.person("owner")
+        for expected in (False, True):
+            found = owner.get("/system/attention").json()["findings"]
+            assert any(f["id"] == "stop_active" for f in found) is expected
+            assert owner.post("/emergency-stops", {"scope": "all"}).status_code == 200
+
+
 # The daily backup --------------------------------------------------------------------------------------------
 
 

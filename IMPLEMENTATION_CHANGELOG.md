@@ -161,6 +161,8 @@ Two weaknesses showed when the price ranges were measured on real history:
   because a loose fit was enough. In very grainy pictures the text reader saw prices that were not there, took 20
   seconds, and once this ended in an error. A title that began left of the first candle was read only half, which gives
   another name. All of it is corrected, and each fault has a test.
+- The System page could show a list of what needs attention that was up to two seconds old, so an emergency stop set a
+  moment before was missing until the next look. It now looks anew every time.
 - For some hours after midnight Upstox answers from copies it made before the last close was added. The watchlist then
   showed the close before, while a chart of the same share had the new one. A newer close that is already stored is now
   used.

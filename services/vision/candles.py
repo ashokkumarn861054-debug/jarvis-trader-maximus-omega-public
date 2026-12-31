@@ -231,7 +231,7 @@ def _clearest(view: Mask, found: list[_Rhythm], left: int) -> _Rhythm | None:
     likely = sorted(map(judged, found), key=lambda r: -r.clear)
     # Pieces of two or three candles show only a part of the right distance.
     likely += [
-        judged(replace(r, spacing=r.spacing * halves / 2, start=r.start + aside * r.spacing / 2))
+        judged(_Rhythm(r.spacing * halves / 2, r.start + aside * r.spacing / 2, r.score, round(2 * r.filled / halves)))
         for r in likely[:3]
         for halves, places in ((3, 3), (4, 2), (6, 3))
         for aside in range(places)

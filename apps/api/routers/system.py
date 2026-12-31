@@ -79,7 +79,7 @@ def attention(request: Request, caller: Admin) -> dict[str, Any]:
     """What needs attention now and what to do about it, the newest failures, and the state of this computer."""
     container = get_container(request)
     return {
-        "findings": container.attention.look(max_age_seconds=2.0),
+        "findings": container.attention.look(max_age_seconds=0.0),
         "problems": TRACE.problems(limit=30),
         "computer": resources(container.settings),
         "agent_queues": container.agent_runner.load(),
