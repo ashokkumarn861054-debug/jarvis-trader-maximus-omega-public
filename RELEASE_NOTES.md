@@ -1,16 +1,26 @@
-# Release Notes — JARVIS TRADER MAXIMUS OMEGA 4.4.0
+# Release notes: APEX-QUANTUM TRADING SYSTEM 5.0.0
 
-**Release Tag**: `v4.4.0`  
-**Release Date**: 2026-12-23  
-**Execution Mode**: Paper Trading & Quantitative Research (`live_trading_enabled = false` hard-locked)
+**State:** release candidate, not tagged, published, or deployed. Research and paper trading work from the first start.
+Real orders exist and are switched off; they were tested against a pretend broker only.
 
-## Highlights in v4.4.0
-- **100.00% Verified Code Coverage & 100% Test Pass Rate**: Added `tests/unit/test_99pct_frontier.py` bringing the suite to **67/67 passing tests (100% pass)** and **100.00% statement coverage** across `3,692` statements (`64/64` modules at 100% coverage).
-- **100% Web Workstation Research Wiring**: Tab 6 (`Quant Research Lab`) in `apps/web/index.html` now invokes all 6 backend research endpoints in parallel: backtest, robustness, portfolio optimization, multi-strategy comparison, portfolio tail stress scenarios (`/api/v1/research/stress-test`), and FX macro fundamentals (`/api/v1/research/fundamentals`).
-- **Synchronized Version & CI/CD Metadata**: All runtime headers, OpenAPI version, ML/AI gateway version tags, CI workflow, and documentation synchronized to `4.4.0`.
+[CHANGELOG.md](CHANGELOG.md) says what is new, [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md) what was
+checked, and [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) what it cannot do.
 
-## External Environment Dependencies (Not Run in Offline Sandbox)
-- Docker container image build/run (no Docker daemon in sandbox).
-- `git push origin main --tags` and remote GitHub Actions trigger (requires user GitHub credentials).
-- Managed cloud deployment (Render/cloud host requires user credentials).
-- Live third-party API calls (OpenAI, Anthropic, Gemini, TwelveData, AlphaVantage, OANDA Practice require user API keys; full HTTPX contract tests pass locally).
+## If you used JARVIS TRADER 4.4
+
+- Close it, download and unpack this version, and double-click its `start.bat`. It finds your account, settings, and
+  paper trades. The database is copied before it is changed.
+- You sign in once more.
+- In the Claude app, remove the old "jarvis-trader" connection and add the new file from the Settings page.
+- Settings that begin with `JARVIS_` still work. New ones begin with `APEX_`.
+
+## If you used a version before that
+
+- Your old paper orders are kept and labeled simulated, because their prices were made up.
+- API keys made then keep the permissions they were given, and the default included paper trading. Revoke any you no
+  longer use.
+
+## Going back
+
+Install the older version and restore the copy `apex-before-…` from the `backups` folder
+([steps](docs/OPERATIONS.md)). An older version cannot read a newer database.

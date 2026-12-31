@@ -1,0 +1,2576 @@
+{
+ "state": {
+  "classification": "Release candidate. Verified on Linux and Windows with stand-ins, and with real prices and news. Nothing was tested with a broker account or an AI model.",
+  "critical_defects": "None known.",
+  "current_priority": "Review of pull request 1.",
+  "last_verification": "See docs/VERIFICATION_REPORT.md, which is made from the results.",
+  "next_task": "Take the first entry below that waits for something outside the repository, and give it what it needs.",
+  "continuity": [
+   "Branch: `claude/project-thread-dtl88x`, started from `58c9559`. The latest commit is at the top of `git log`.",
+   "Unresolved test failures: none known.",
+   "Read this page and the ledger first, check `git status`, then take the first entry you can act on."
+  ],
+  "commands": [
+   "pip install -r requirements-dev.txt",
+   "python scripts/verify.py --report docs/evidence/verify.json",
+   "python scripts/check_sources.py --json docs/evidence/sources.json",
+   "python scripts/build_verification_report.py",
+   "python scripts/build_completion_state.py"
+  ]
+ },
+ "requirements": [
+  {
+   "id": "AUD-01",
+   "area": "Discovery, audit, and control",
+   "description": "Record the starting repository, tools, tests, and CI.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "docs/audit/BASELINE_AUDIT.md"
+   ],
+   "acceptance": "Branch, commit, tree state, and baseline results are recorded.",
+   "evidence": [
+    "file:docs/audit/BASELINE_AUDIT.md",
+    "file:tests/MIGRATION.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AUD-02",
+   "area": "Discovery, audit, and control",
+   "description": "Audit the earlier code and fix what was wrong, most serious first.",
+   "priority": "P0",
+   "depends_on": [
+    "AUD-01"
+   ],
+   "implementation": [],
+   "acceptance": "Made-up prices, unchecked risk limits, and over-powered API keys are gone and guarded by tests.",
+   "evidence": [
+    "tests/api/test_trading_api.py::test_a_missing_price_is_an_error_and_never_a_made_up_number",
+    "tests/risk/test_risk_authority.py::test_every_control_in_the_source_has_a_case",
+    "tests/api/test_permissions.py::test_a_read_only_key_cannot_trade_stop_trading_or_make_keys"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AUD-03",
+   "area": "Discovery, audit, and control",
+   "description": "Show which parts depend on which.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "docs/ARCHITECTURE.md"
+   ],
+   "acceptance": "The architecture page has a dependency diagram and the rules between layers.",
+   "evidence": [
+    "file:docs/ARCHITECTURE.md",
+    "tests/agents/test_architecture.py::test_division_imports_only_calculations"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "CTL-01",
+   "area": "Discovery, audit, and control",
+   "description": "Keep the five control files.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "State, ledger, decisions, changelog, and limitations exist.",
+   "evidence": [
+    "file:PROJECT_COMPLETION_STATE.md",
+    "file:ENGINEERING_DECISIONS.md",
+    "file:IMPLEMENTATION_CHANGELOG.md",
+    "file:KNOWN_LIMITATIONS.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "CTL-02",
+   "area": "Discovery, audit, and control",
+   "description": "Every requirement has the ledger fields and one of the seven states; none is verified without evidence.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "A test checks the ledger and that the evidence exists.",
+   "evidence": [
+    "tests/release/test_completion_state.py::test_ledger_entries_are_complete_and_honest",
+    "tests/release/test_completion_state.py::test_the_evidence_named_in_the_ledger_exists"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "CTL-03",
+   "area": "Discovery, audit, and control",
+   "description": "The dashboard is computed from the ledger.",
+   "priority": "P2",
+   "depends_on": [
+    "CTL-02"
+   ],
+   "implementation": [
+    "scripts/build_completion_state.py"
+   ],
+   "acceptance": "The page is generated and a test checks it is current.",
+   "evidence": [
+    "tests/release/test_completion_state.py::test_the_dashboard_matches_the_ledger"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-01",
+   "area": "Architecture",
+   "description": "A modular application with separate layers for each domain.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps",
+    "core",
+    "services",
+    "adapters",
+    "infrastructure"
+   ],
+   "acceptance": "Layers are separate folders and agents import only calculations.",
+   "evidence": [
+    "tests/agents/test_architecture.py::test_division_imports_only_calculations",
+    "file:docs/ARCHITECTURE.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-02",
+   "area": "Architecture",
+   "description": "Strong typing and static checks.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "pyproject.toml"
+   ],
+   "acceptance": "mypy, ruff, and ruff format report nothing.",
+   "evidence": [
+    "run:mypy, ruff check, and ruff format --check in the final run (FINAL_PROJECT_COMPLETION_REPORT.md section 9)"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-03",
+   "area": "Architecture",
+   "description": "Structured logs and one place that turns errors into answers.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/errors.py",
+    "core/observability"
+   ],
+   "acceptance": "Errors are JSON with a code; a bug gives a reference and no details.",
+   "evidence": [
+    "tests/api/test_http_surface.py::test_errors_are_json_with_a_code",
+    "tests/api/test_http_surface.py::test_a_bug_gives_a_reference_and_no_details"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-04",
+   "area": "Architecture",
+   "description": "Explicit time zones and trading calendars.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/markets/calendars.py"
+   ],
+   "acceptance": "Sessions and daily restarts follow the exchange's local time.",
+   "evidence": [
+    "tests/data/test_calendars.py::test_opening_hours",
+    "tests/quant/test_volume_structure.py::test_session_vwap_in_mumbai_restarts_at_the_local_open"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-05",
+   "area": "Architecture",
+   "description": "Configuration drives behavior and a bad one stops the start.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "core/configuration",
+    "docs/CONFIGURATION.md"
+   ],
+   "acceptance": "Every variable is documented; unsafe production settings are refused.",
+   "evidence": [
+    "tests/security/test_settings.py::test_a_bad_configuration_stops_the_start",
+    "tests/release/test_generated_pages.py::test_every_environment_variable_the_application_reads_is_documented"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-06",
+   "area": "Architecture",
+   "description": "Reliable storage with migrations and idempotent orders.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "infrastructure/database",
+    "infrastructure/migrations"
+   ],
+   "acceptance": "An old database upgrades without loss; a repeated order is placed once.",
+   "evidence": [
+    "tests/data/test_database.py::test_an_old_database_is_upgraded_without_losing_anything",
+    "tests/execution/test_paper_account.py::test_sending_the_same_order_twice_places_it_once"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "ARC-07",
+   "area": "Architecture",
+   "description": "Bounded resources and graceful failure.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/middleware.py"
+   ],
+   "acceptance": "Large requests are refused; wrong input never crashes a route; no model is required.",
+   "evidence": [
+    "tests/api/test_http_surface.py::test_a_large_request_is_refused_before_it_is_read",
+    "tests/api/test_hostile_input.py::test_no_input_crashes_a_route",
+    "tests/security/test_guards.py::test_rate_limiter_memory_stays_bounded",
+    "tests/ai/test_ai_gateway.py::test_without_any_key_the_gateway_says_so"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-01",
+   "area": "AI orchestration",
+   "description": "Classify the task, plan which agents to run, and choose tools.",
+   "priority": "P1",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/planner.py",
+    "services/agents/supervisor.py"
+   ],
+   "acceptance": "Questions are classified with or without a model; unknown answers fall back to rules.",
+   "evidence": [
+    "tests/agents/test_supervisor.py::test_an_unknown_task_from_the_model_falls_back_to_the_rules",
+    "tests/agents/test_supervisor.py::test_a_model_may_only_choose_agents_that_exist",
+    "tests/agents/test_supervisor.py::test_a_question_without_an_instrument_asks_which",
+    "file:tests/data/test_names.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-02",
+   "area": "AI orchestration",
+   "description": "One interface for local and cloud models with structured answers.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/ai_gateway"
+   ],
+   "acceptance": "Ollama, Anthropic, OpenAI, and Gemini requests and answers are checked against their documented shapes.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_claude_request_and_answer",
+    "tests/ai/test_ai_gateway.py::test_ollama_request_and_answer",
+    "tests/ai/test_ai_gateway.py::test_openai_request_and_answer",
+    "tests/ai/test_ai_gateway.py::test_gemini_request_and_answer",
+    "tests/ai/test_ai_gateway.py::test_strict_schemas_close_every_object_and_drop_unsupported_rules"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-03",
+   "area": "AI orchestration",
+   "description": "Choose the model by task, ability, size, and cost.",
+   "priority": "P2",
+   "depends_on": [
+    "AI-02"
+   ],
+   "implementation": [
+    "services/ai_gateway/catalog.py"
+   ],
+   "acceptance": "Simple work goes to a small model; a model that cannot see gets no picture.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_simple_work_goes_to_a_small_model_and_the_operators_choice_wins",
+    "tests/ai/test_ai_gateway.py::test_a_model_that_cannot_see_is_not_sent_a_picture"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-04",
+   "area": "AI orchestration",
+   "description": "Fall back and recover when a provider fails.",
+   "priority": "P1",
+   "depends_on": [
+    "AI-02"
+   ],
+   "implementation": [
+    "services/ai_gateway/gateway.py"
+   ],
+   "acceptance": "The next provider answers and a failing one is paused.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_the_next_provider_answers_when_the_first_fails",
+    "tests/ai/test_ai_gateway.py::test_a_failing_provider_is_paused_and_then_tried_again"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-05",
+   "area": "AI orchestration",
+   "description": "Count tokens, cost, and time, and keep to a daily budget.",
+   "priority": "P1",
+   "depends_on": [
+    "AI-02"
+   ],
+   "implementation": [
+    "services/ai_gateway/gateway.py"
+   ],
+   "acceptance": "Parallel calls cannot overspend the budget.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_the_daily_budget_stops_calls_and_starts_again_the_next_day",
+    "tests/ai/test_ai_gateway.py::test_calls_at_the_same_time_cannot_overspend_together"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-06",
+   "area": "AI orchestration",
+   "description": "Numbers come from calculations; model text is checked before it is shown.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/ai_gateway/verification.py"
+   ],
+   "acceptance": "Invented figures and promises are refused.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_invented_numbers_and_promises_are_found",
+    "tests/agents/test_supervisor.py::test_a_model_answer_with_made_up_numbers_or_promises_is_not_shown"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-07",
+   "area": "AI orchestration",
+   "description": "A supervisor coordinates agents, shows disagreement and doubt, and can only preview a trade.",
+   "priority": "P0",
+   "depends_on": [
+    "AGT-01",
+    "RSK-02"
+   ],
+   "implementation": [
+    "services/agents/supervisor.py"
+   ],
+   "acceptance": "Conflicts and confidence are reported; nothing is placed.",
+   "evidence": [
+    "tests/agents/test_supervisor.py::test_opinions_are_weighed_by_confidence_and_need_agreement",
+    "tests/agents/test_supervisor.py::test_a_trade_question_ends_in_a_proposal_at_most",
+    "tests/agents/test_supervisor.py::test_simulated_prices_never_lead_to_a_proposal",
+    "tests/agents/test_architecture.py::test_the_supervisor_and_runner_cannot_place_orders_either",
+    "tests/agents/test_supervisor.py::test_what_is_held_can_be_closed_but_never_sold_short"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AI-08",
+   "area": "AI orchestration",
+   "description": "Live calls to a language model.",
+   "priority": "P2",
+   "depends_on": [
+    "AI-02"
+   ],
+   "implementation": [
+    "services/ai_gateway"
+   ],
+   "acceptance": "A real reply from at least one provider passes the same checks.",
+   "evidence": [],
+   "status": "IMPLEMENTED",
+   "remaining": "Set a key or run Ollama, then ask the AI council.",
+   "blocker": "An API key for Anthropic, OpenAI, Gemini, or Perplexity, or a local Ollama model."
+  },
+  {
+   "id": "AGT-01",
+   "area": "Specialist agents",
+   "description": "At least 100 distinct agents in ten divisions, each with inputs, outputs, and needs.",
+   "priority": "P1",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions",
+    "services/agents/framework.py"
+   ],
+   "acceptance": "The registry counts them and each does its own job.",
+   "evidence": [
+    "tests/agents/test_contracts.py::test_there_are_more_than_a_hundred_agents_in_ten_divisions",
+    "tests/agents/test_contracts.py::test_every_agent_does_its_own_job",
+    "tests/agents/test_contracts.py::test_contract"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-02",
+   "area": "Specialist agents",
+   "description": "Each agent has a test of its own behavior.",
+   "priority": "P1",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [],
+   "acceptance": "A test fails if any agent lacks one.",
+   "evidence": [
+    "tests/agents/test_contracts.py::test_every_agent_has_a_test_of_its_own_behaviour"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-03",
+   "area": "Specialist agents",
+   "description": "Errors, time limits, and permissions are handled for every agent.",
+   "priority": "P1",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/runner.py"
+   ],
+   "acceptance": "A slow, broken, or forbidden agent is reported and does not spoil the others.",
+   "evidence": [
+    "tests/agents/test_runner.py::test_slow_broken_and_dishonest_agents_do_not_spoil_the_others",
+    "tests/agents/test_runner.py::test_an_agent_needs_the_persons_permission",
+    "tests/agents/test_contracts.py::test_without_any_prices_an_agent_says_why_instead_of_crashing"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-04",
+   "area": "Specialist agents",
+   "description": "A machine-readable registry with status and test evidence, and documented limits.",
+   "priority": "P1",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "scripts/build_agent_registry.py"
+   ],
+   "acceptance": "The registry lists exactly the agents that exist.",
+   "evidence": [
+    "tests/release/test_generated_pages.py::test_the_agent_registry_lists_exactly_the_agents_that_exist",
+    "file:agents_registry.json",
+    "file:docs/AGENTS.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-05",
+   "area": "Specialist agents",
+   "description": "Runs are recorded and visible to their owner only.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "apps/api/routers/assistant.py"
+   ],
+   "acceptance": "Each run stores its result and timing.",
+   "evidence": [
+    "tests/api/test_assistant_api.py::test_runs_are_listed_only_to_their_owner",
+    "tests/api/test_assistant_api.py::test_every_agent_works_against_a_real_paper_account_without_failing"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-A",
+   "area": "Specialist agents",
+   "description": "Division A: market intelligence agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behavior test.",
+   "evidence": [
+    "file:tests/agents/test_division_a.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-B",
+   "area": "Specialist agents",
+   "description": "Division B: technical analysis agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behavior test.",
+   "evidence": [
+    "file:tests/agents/test_division_b.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-C",
+   "area": "Specialist agents",
+   "description": "Division C: quantitative research agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behavior test.",
+   "evidence": [
+    "file:tests/agents/test_division_c.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-D",
+   "area": "Specialist agents",
+   "description": "Division D: order flow and microstructure agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behavior test.",
+   "evidence": [
+    "file:tests/agents/test_division_d.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-E",
+   "area": "Specialist agents",
+   "description": "Division E: machine learning agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behavior test.",
+   "evidence": [
+    "file:tests/agents/test_division_e.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-F",
+   "area": "Specialist agents",
+   "description": "Division F: strategy research agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behavior test.",
+   "evidence": [
+    "file:tests/agents/test_division_f.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-G",
+   "area": "Specialist agents",
+   "description": "Division G: risk and portfolio agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behavior test.",
+   "evidence": [
+    "file:tests/agents/test_division_g.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-H",
+   "area": "Specialist agents",
+   "description": "Division H: execution agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behavior test.",
+   "evidence": [
+    "file:tests/agents/test_division_h.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-I",
+   "area": "Specialist agents",
+   "description": "Division I: operations agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behavior test.",
+   "evidence": [
+    "file:tests/agents/test_division_i.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "AGT-J",
+   "area": "Specialist agents",
+   "description": "Division J: governance and verification agents cover the listed capabilities.",
+   "priority": "P2",
+   "depends_on": [
+    "AGT-01"
+   ],
+   "implementation": [
+    "services/agents/divisions"
+   ],
+   "acceptance": "Each capability has an agent with a behavior test.",
+   "evidence": [
+    "file:tests/agents/test_division_j.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-01",
+   "area": "Market intelligence",
+   "description": "Analysis across timeframes from seconds to months, with no invented tick data.",
+   "priority": "P2",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "core/contracts/vocabulary.py",
+    "services/intelligence"
+   ],
+   "acceptance": "Missing timeframes are reported, not filled in.",
+   "evidence": [
+    "tests/agents/test_division_b.py::test_multi_timeframe_agrees_when_all_climb_and_warns_when_one_is_missing",
+    "tests/api/test_trading_api.py::test_history_and_technical_analysis_share_the_same_bars"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-02",
+   "area": "Market intelligence",
+   "description": "VWAP, volume and market profile, order-flow imbalance, delta, and market structure.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/quantitative"
+   ],
+   "acceptance": "Each matches a hand calculation and never uses later bars.",
+   "evidence": [
+    "tests/quant/test_volume_structure.py::test_session_vwap_restarts_each_day_and_matches_a_direct_sum",
+    "tests/quant/test_volume_structure.py::test_volume_profile_keeps_all_volume_and_finds_the_busiest_price",
+    "tests/quant/test_volume_structure.py::test_order_flow_imbalance_rules",
+    "tests/quant/test_volume_structure.py::test_structure_never_changes_its_past"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-03",
+   "area": "Market intelligence",
+   "description": "GARCH, hidden Markov, Bayesian, Kalman, cointegration, extreme values, Monte Carlo, and ensembles.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/quantitative",
+    "services/agents/divisions"
+   ],
+   "acceptance": "Checked against reference libraries or known answers, and reachable through agents.",
+   "evidence": [
+    "tests/quant/test_volatility_regimes.py::test_garch_matches_the_arch_package",
+    "tests/quant/test_volatility_regimes.py::test_hidden_markov_model_recovers_known_states",
+    "tests/quant/test_statistics_library.py::test_cointegration_matches_statsmodels_and_recovers_the_hedge_ratio",
+    "tests/quant/test_tails_montecarlo.py::test_extreme_value_fit_recovers_the_tail_and_extends_it",
+    "tests/agents/test_division_b.py::test_volatility_forecast_uses_garch_only_when_it_wins_on_unseen_bars",
+    "tests/quant/test_statistics_library.py::test_kalman_trend_predicts_before_it_sees_and_its_errors_are_scaled"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-04",
+   "area": "Market intelligence",
+   "description": "Name market conditions, and pick strategies only where their own unseen trades worked.",
+   "priority": "P2",
+   "depends_on": [
+    "STR-03"
+   ],
+   "implementation": [
+    "services/quantitative/regimes.py",
+    "services/research/lab.py"
+   ],
+   "acceptance": "Trending, ranging, volatility, stress, risk-on and off, and unclassified are told apart.",
+   "evidence": [
+    "tests/quant/test_volatility_regimes.py::test_unclear_markets_are_left_unclassified",
+    "tests/agents/test_division_a.py::test_global_market_monitoring_names_the_mood",
+    "tests/strategy/test_lab.py::test_strategies_are_offered_only_where_their_trades_worked"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-05",
+   "area": "Market intelligence",
+   "description": "Forecasts carry ranges, are compared with simple baselines on unseen bars, and are scored later.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/quantitative/forecasting.py",
+    "services/research/forecasts.py"
+   ],
+   "acceptance": "No edge is claimed on random prices; leakage is caught.",
+   "evidence": [
+    "tests/quant/test_forecasting_ml.py::test_no_forecaster_claims_an_edge_on_a_random_walk",
+    "tests/quant/test_forecasting_ml.py::test_folds_never_let_a_label_see_the_test_period",
+    "tests/quant/test_forecasting_ml.py::test_calibration_separates_honest_from_overconfident",
+    "tests/agents/test_division_c.py::test_time_series_claims_no_edge_on_a_random_walk",
+    "tests/agents/test_real_market_shapes.py::test_agents_do_not_see_patterns_in_chance"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "INT-06",
+   "area": "Market intelligence",
+   "description": "Watch for drift in features and performance.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/quantitative/ml.py"
+   ],
+   "acceptance": "Drift is found only when it happens.",
+   "evidence": [
+    "tests/quant/test_forecasting_ml.py::test_feature_drift_is_found_only_when_it_happens",
+    "tests/quant/test_forecasting_ml.py::test_performance_drift_is_found_when_a_signal_dies"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DAT-01",
+   "area": "Markets and data",
+   "description": "Prices come only from named sources or files, are checked, and say where they came from.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/market_data"
+   ],
+   "acceptance": "A missing price is an error; each value carries its source and age.",
+   "evidence": [
+    "tests/api/test_trading_api.py::test_a_price_says_where_it_came_from_and_how_old_it_is",
+    "tests/api/test_trading_api.py::test_a_missing_price_is_an_error_and_never_a_made_up_number",
+    "tests/api/test_trading_api.py::test_simulated_prices_are_always_labelled"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DAT-02",
+   "area": "Markets and data",
+   "description": "History import, normalisation, validation, duplicates, stale data, quality score, and storage.",
+   "priority": "P1",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/market_data"
+   ],
+   "acceptance": "Data tests cover each.",
+   "evidence": [
+    "file:tests/data/test_quality_import_streaming.py",
+    "file:tests/data/test_market_data_providers.py",
+    "file:tests/data/test_market_data_service.py",
+    "tests/data/test_market_data_service.py::test_a_long_history_is_fetched_in_pages"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DAT-03",
+   "area": "Markets and data",
+   "description": "A live price stream to the page.",
+   "priority": "P2",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/market_data/streaming.py"
+   ],
+   "acceptance": "The stream keeps sending and refuses other sites.",
+   "evidence": [
+    "tests/api/test_trading_api.py::test_the_price_stream_keeps_sending",
+    "tests/api/test_trading_api.py::test_the_price_stream_refuses_other_sites"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DAT-04",
+   "area": "Markets and data",
+   "description": "Real calls to Upstox, Twelve Data, and Alpha Vantage.",
+   "priority": "P1",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/market_data/providers"
+   ],
+   "acceptance": "Real replies were parsed; faults found were fixed.",
+   "evidence": [
+    "file:docs/evidence/sources.json",
+    "run:real calls on 28 to 30 December 2026",
+    "file:docs/MARKETS.md"
+   ],
+   "status": "LIVE READ-ONLY VERIFIED",
+   "remaining": "Twelve Data and Alpha Vantage were called with their public demo keys only.",
+   "blocker": ""
+  },
+  {
+   "id": "DAT-05",
+   "area": "Markets and data",
+   "description": "Real calls to Binance, Kraken, Coinbase, and the European Central Bank's rates, including the exchange stream and order books.",
+   "priority": "P2",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/market_data/providers"
+   ],
+   "acceptance": "A connection test succeeds against each.",
+   "evidence": [
+    "file:docs/evidence/sources.json",
+    "run:193 real calls on 29 December 2026 without a failure, recorded in docs/READINESS.md",
+    "file:tests/data/test_market_data_providers.py"
+   ],
+   "status": "LIVE READ-ONLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "MKT-01",
+   "area": "Markets and data",
+   "description": "All thirteen market categories with their instruments, sources, limits, and a clear support state.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/markets"
+   ],
+   "acceptance": "Unsupported and research-only markets are labeled.",
+   "evidence": [
+    "tests/api/test_remaining_routes.py::test_the_instrument_catalogue_and_its_categories",
+    "tests/release/test_generated_pages.py::test_the_reference_page_is_current",
+    "file:docs/MARKETS.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "MKT-02",
+   "area": "Markets and data",
+   "description": "Data, account, and order connections are separate, and nothing is called connected without proof.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution",
+    "adapters/brokers"
+   ],
+   "acceptance": "A key alone is never reported as connected.",
+   "evidence": [
+    "tests/ai/test_ai_gateway.py::test_a_key_alone_is_never_reported_as_connected",
+    "tests/data/test_market_data_service.py::test_connection_test_reports_success_and_failure",
+    "tests/brokers/test_adapters.py::test_practice_and_real_systems_use_their_own_addresses"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "MKT-03",
+   "area": "Markets and data",
+   "description": "A practice-account adapter for OANDA that reaches the practice system and no other address.",
+   "priority": "P1",
+   "depends_on": [
+    "MKT-02"
+   ],
+   "implementation": [
+    "adapters/brokers/oanda.py"
+   ],
+   "acceptance": "Its requests are checked against a stand-in.",
+   "evidence": [
+    "tests/brokers/test_transport.py::test_only_the_brokers_own_address_is_ever_called"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "MKT-04",
+   "area": "Markets and data",
+   "description": "Send an order to a real practice account and compare the account afterwards.",
+   "priority": "P2",
+   "depends_on": [
+    "MKT-03"
+   ],
+   "implementation": [
+    "adapters/brokers/oanda.py",
+    "adapters/brokers/alpaca.py"
+   ],
+   "acceptance": "A practice order is sent and reconciled.",
+   "evidence": [],
+   "status": "IMPLEMENTED",
+   "remaining": "Connect the practice account on the Brokers page and send the smallest order.",
+   "blocker": "A practice account of yours at OANDA or Alpaca, and its key."
+  },
+  {
+   "id": "MKT-05",
+   "area": "Markets and data",
+   "description": "Jurisdiction rules for a person in India, with unavailable markets marked.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/markets/compliance.py"
+   ],
+   "acceptance": "Orders for instruments not allowed for paper trading are refused.",
+   "evidence": [
+    "tests/risk/test_risk_authority.py::test_instruments_that_are_not_for_paper_trading_are_refused",
+    "tests/agents/test_division_h.py::test_order_routing_sends_to_paper_and_never_to_real_money"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "The rules come from public pages and are not legal advice.",
+   "blocker": ""
+  },
+  {
+   "id": "STR-01",
+   "area": "Strategy lab",
+   "description": "Strategy templates and custom rules, event-driven back-tests with fees, slippage, impact, and volume limits.",
+   "priority": "P1",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/research"
+   ],
+   "acceptance": "Fills are pessimistic and costs are the published ones.",
+   "evidence": [
+    "tests/strategy/test_backtest_engine.py::test_costs_are_the_published_charges",
+    "tests/strategy/test_backtest_engine.py::test_when_stop_and_target_share_a_bar_the_stop_is_first",
+    "tests/strategy/test_backtest_engine.py::test_every_template_runs_on_its_own_kind_of_bars",
+    "tests/strategy/test_rules_language.py::test_everything_outside_the_language_is_refused",
+    "tests/strategy/test_backtest_engine.py::test_both_engines_agree_where_both_apply"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "The vectorised evaluator only cross-checks the event-driven one; no page uses it.",
+   "blocker": ""
+  },
+  {
+   "id": "STR-02",
+   "area": "Strategy lab",
+   "description": "Portfolio and pair back-tests.",
+   "priority": "P2",
+   "depends_on": [
+    "STR-01"
+   ],
+   "implementation": [
+    "services/research/portfolio_lab.py"
+   ],
+   "acceptance": "Past weights never change with later bars.",
+   "evidence": [
+    "tests/strategy/test_portfolio_lab.py::test_the_future_does_not_change_past_weights",
+    "tests/strategy/test_portfolio_lab.py::test_every_method_holds_a_full_portfolio_and_pays_for_changes"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "STR-03",
+   "area": "Strategy lab",
+   "description": "Walk-forward, unseen-data, sensitivity, random-timing, and overfitting checks.",
+   "priority": "P1",
+   "depends_on": [
+    "STR-01"
+   ],
+   "implementation": [
+    "services/research/validation.py"
+   ],
+   "acceptance": "A cheating or lucky strategy gets no credit.",
+   "evidence": [
+    "tests/strategy/test_validation.py::test_a_cheating_strategy_gets_no_credit",
+    "tests/strategy/test_validation.py::test_random_prices_are_never_called_an_edge",
+    "tests/strategy/test_validation.py::test_walk_forward_chooses_settings_before_seeing_the_test_period"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "STR-04",
+   "area": "Strategy lab",
+   "description": "Every back-test states its data, costs, execution rules, bias controls, and limits, with the listed measures.",
+   "priority": "P1",
+   "depends_on": [
+    "STR-01"
+   ],
+   "implementation": [
+    "services/research/lab.py"
+   ],
+   "acceptance": "The report contains each disclosure.",
+   "evidence": [
+    "tests/strategy/test_validation.py::test_the_report_discloses_what_the_brief_requires",
+    "tests/strategy/test_backtest_engine.py::test_trade_statistics_by_hand"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "STR-05",
+   "area": "Strategy lab",
+   "description": "Versioned strategies and experiments that can be repeated.",
+   "priority": "P2",
+   "depends_on": [
+    "STR-01"
+   ],
+   "implementation": [
+    "services/research/lab.py"
+   ],
+   "acceptance": "A repeat gives the same numbers and notices changed data.",
+   "evidence": [
+    "tests/strategy/test_lab.py::test_repeating_gives_the_same_numbers_and_notices_changed_data",
+    "tests/strategy/test_lab.py::test_versions_count_up_and_keep_their_settings"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "STR-06",
+   "area": "Strategy lab",
+   "description": "Back-test option strategies on history.",
+   "priority": "P3",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "A back-test runs on real option history.",
+   "evidence": [],
+   "status": "NOT STARTED",
+   "remaining": "Needs a licensed source of option history.",
+   "blocker": "No free source of option price history is connected."
+  },
+  {
+   "id": "STR-07",
+   "area": "Strategy lab",
+   "description": "Back-test a listed futures contract on its own history.",
+   "priority": "P3",
+   "depends_on": [
+    "STR-01",
+    "DAT-04"
+   ],
+   "implementation": [
+    "services/research",
+    "services/markets/listings.py"
+   ],
+   "acceptance": "A back-test counts whole contracts, runs on real contract history, and says why when it makes no trade.",
+   "evidence": [
+    "tests/strategy/test_lab.py::test_a_test_without_a_trade_says_why",
+    "run:the January contract of the NIFTY 50 at Upstox on 31 December 2026, bars of 15 minutes and one hour"
+   ],
+   "status": "LIVE READ-ONLY VERIFIED",
+   "remaining": "A contract has only its own two to three months of history. Earlier contracts are not joined to it.",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-01",
+   "area": "Risk and execution safety",
+   "description": "An independent risk authority enforces every listed limit on each new position.",
+   "priority": "P0",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/risk/authority.py",
+    "services/risk/policy.py"
+   ],
+   "acceptance": "Each control refuses on its own, and every control has a test.",
+   "evidence": [
+    "tests/risk/test_risk_authority.py::test_each_control_refuses_on_its_own",
+    "tests/risk/test_risk_authority.py::test_every_control_in_the_source_has_a_case",
+    "tests/risk/test_risk_authority.py::test_whatever_is_approved_is_within_every_limit"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-02",
+   "area": "Risk and execution safety",
+   "description": "No agent, strategy, or edited request can get past the risk layer.",
+   "priority": "P0",
+   "depends_on": [
+    "RSK-01"
+   ],
+   "implementation": [
+    "services/execution/venue.py"
+   ],
+   "acceptance": "The venue refuses an order without the authority's signature.",
+   "evidence": [
+    "tests/execution/test_paper_account.py::test_the_venue_refuses_orders_without_the_authoritys_signature",
+    "tests/agents/test_contracts.py::test_no_agent_has_a_way_to_place_an_order",
+    "tests/risk/test_risk_authority.py::test_flipping_a_refusal_to_approved_does_not_help"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-03",
+   "area": "Risk and execution safety",
+   "description": "No duplicate execution, even with parallel requests.",
+   "priority": "P0",
+   "depends_on": [
+    "RSK-01"
+   ],
+   "implementation": [
+    "services/execution/paper"
+   ],
+   "acceptance": "Parallel copies place one order and cannot jointly break a limit.",
+   "evidence": [
+    "tests/execution/test_paper_account.py::test_parallel_copies_of_one_order_place_it_once",
+    "tests/execution/test_paper_account.py::test_parallel_orders_cannot_jointly_break_a_limit",
+    "tests/data/test_database.py::test_paper_trading_under_parallel_requests"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-04",
+   "area": "Risk and execution safety",
+   "description": "Stale or invalid prices are refused and do not set off stops.",
+   "priority": "P0",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/risk",
+    "services/execution/paper"
+   ],
+   "acceptance": "Unusable quotes and missing history are recorded refusals.",
+   "evidence": [
+    "tests/risk/test_risk_authority.py::test_unusable_quotes_are_refused",
+    "tests/execution/test_paper_account.py::test_a_stop_is_not_applied_to_an_outdated_price"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-05",
+   "area": "Risk and execution safety",
+   "description": "An emergency stop.",
+   "priority": "P0",
+   "depends_on": [
+    "RSK-01"
+   ],
+   "implementation": [
+    "services/execution/paper"
+   ],
+   "acceptance": "It blocks new positions, cancels waiting orders, and still allows closing.",
+   "evidence": [
+    "tests/execution/test_paper_account.py::test_emergency_stop_blocks_opening_but_not_closing",
+    "tests/api/test_trading_api.py::test_the_emergency_stop_blocks_new_trades_but_not_closing"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-06",
+   "area": "Risk and execution safety",
+   "description": "A tamper-evident audit log.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "infrastructure/database/session.py"
+   ],
+   "acceptance": "Changing or rebuilding entries is detected.",
+   "evidence": [
+    "tests/data/test_database.py::test_editing_an_audit_entry_is_detected",
+    "tests/data/test_database.py::test_rebuilding_the_chain_without_the_secret_is_detected"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-07",
+   "area": "Risk and execution safety",
+   "description": "Real-money trading is off until the operator allows it and the owner gives a permission with narrow bounds.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/gateway/overview.py",
+    "services/execution/gateway/judge.py"
+   ],
+   "acceptance": "A new installation cannot reach real money, and every way around the permission is refused.",
+   "evidence": [
+    "tests/api/test_broker_api.py::test_real_money_stays_shut_until_the_operator_allows_it",
+    "tests/api/test_trading_api.py::test_a_new_installation_cannot_reach_real_money",
+    "tests/risk/test_risk_authority.py::test_real_money_orders_are_never_evaluated"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-08",
+   "area": "Risk and execution safety",
+   "description": "Portfolio risk figures: value at risk, shortfall, stress, drawdown, correlation, and time to exit.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/risk/analytics.py"
+   ],
+   "acceptance": "Figures match hand calculations.",
+   "evidence": [
+    "tests/risk/test_risk_analytics.py::test_value_at_risk_of_one_position_is_the_quantile_of_its_moves",
+    "tests/risk/test_risk_analytics.py::test_stress_scenarios_apply_the_listed_moves",
+    "tests/risk/test_risk_analytics.py::test_correlation_finds_one_bet_in_disguise",
+    "tests/quant/test_tails_montecarlo.py::test_shortfall_is_never_smaller_than_value_at_risk"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "RSK-09",
+   "area": "Risk and execution safety",
+   "description": "Paper accounting that books every rupee, with real charges.",
+   "priority": "P0",
+   "depends_on": [
+    "DAT-01"
+   ],
+   "implementation": [
+    "services/execution"
+   ],
+   "acceptance": "Balances add up and a tampered balance blocks trading.",
+   "evidence": [
+    "tests/execution/test_paper_account.py::test_buying_and_selling_books_every_rupee",
+    "tests/execution/test_paper_account.py::test_a_tampered_balance_is_found_and_blocks_trading",
+    "tests/execution/test_costs_and_fills.py::test_delivery_purchase_of_one_lakh_rupees"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-01",
+   "area": "Platform and deployment",
+   "description": "A central service with sign-in, stored data, background jobs, and health checks.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps",
+    "services/jobs"
+   ],
+   "acceptance": "Jobs run once across processes and health is honest.",
+   "evidence": [
+    "tests/api/test_http_surface.py::test_two_workers_never_run_the_same_job_at_once",
+    "tests/api/test_http_surface.py::test_health_is_cheap_public_and_honest",
+    "tests/release/test_operations.py::test_the_worker_runs_its_jobs_once"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-02",
+   "area": "Platform and deployment",
+   "description": "A container image, and a Compose setup with PostgreSQL.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "infrastructure"
+   ],
+   "acceptance": "The image builds in CI and the stack starts healthy.",
+   "evidence": [
+    "run:docker build of the full image succeeded in GitHub Actions; the Compose stack with PostgreSQL was healthy locally on 28 December 2026"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-03",
+   "area": "Platform and deployment",
+   "description": "Backup and restore.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "scripts/backup.py"
+   ],
+   "acceptance": "A restore brings back the database and pictures.",
+   "evidence": [
+    "tests/release/test_operations.py::test_backup_restores_the_database_and_pictures",
+    "tests/release/test_operations.py::test_a_foreign_archive_is_refused"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-04",
+   "area": "Platform and deployment",
+   "description": "Document hosting needs, resources, scaling, cost, secrets, recovery, and health checks.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "docs/DEPLOYMENT.md",
+    "docs/OPERATIONS.md"
+   ],
+   "acceptance": "The deployment and operations pages cover each.",
+   "evidence": [
+    "file:docs/DEPLOYMENT.md",
+    "file:docs/OPERATIONS.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-05",
+   "area": "Platform and deployment",
+   "description": "Run it on a hosted server so no laptop has to stay on.",
+   "priority": "P2",
+   "depends_on": [
+    "PLT-02"
+   ],
+   "implementation": [
+    "infrastructure/cloud/render.yaml"
+   ],
+   "acceptance": "A deployed address answers its health and ready checks.",
+   "evidence": [],
+   "status": "IMPLEMENTED",
+   "remaining": "Deploy, then check /api/v1/health and /api/v1/ready on it.",
+   "blocker": "Your approval to deploy and a hosting account; the Render setup described costs money."
+  },
+  {
+   "id": "PLT-06",
+   "area": "Platform and deployment",
+   "description": "A page that works on phones and can be installed.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "apps/web"
+   ],
+   "acceptance": "No page scrolls sideways at phone width, and the install files are served.",
+   "evidence": [
+    "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser",
+    "tests/release/test_web_and_scanner.py::test_the_page_can_be_installed_on_a_phone"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PLT-07",
+   "area": "Platform and deployment",
+   "description": "Try Windows, macOS, Android, and iOS devices.",
+   "priority": "P3",
+   "depends_on": [],
+   "implementation": [
+    "start.bat",
+    "start.py"
+   ],
+   "acceptance": "The application and page are used on each.",
+   "evidence": [
+    "tests/release/test_start.py::test_windows_installs_outside_the_download_folder_so_paths_stay_short",
+    "tests/release/test_start.py::test_a_newer_download_finds_the_same_settings_and_data"
+   ],
+   "status": "IMPLEMENTED",
+   "remaining": "Use it on a home Windows PC and on macOS, and open the page on a real phone and tablet.",
+   "blocker": ""
+  },
+  {
+   "id": "UX-01",
+   "area": "User interface",
+   "description": "One workstation for markets, instruments, charts, analysis, trading, risk, lab, agents, assistant, news, pictures, alerts, history, and settings.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/web"
+   ],
+   "acceptance": "Each page loads in a real browser and its main action works.",
+   "evidence": [
+    "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser",
+    "tests/release/test_web_and_scanner.py::test_every_call_the_pages_make_has_a_route"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "UX-02",
+   "area": "User interface",
+   "description": "Facts, calculations, model text, forecasts, warnings, and account states are told apart.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "apps/web/js/ui.js"
+   ],
+   "acceptance": "Cards carry their kind in the browser, and a picture gets no buy or sell view.",
+   "evidence": [
+    "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser",
+    "tests/api/test_intelligence_api.py::test_a_screenshot_is_described_but_never_given_a_direction"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "UX-03",
+   "area": "User interface",
+   "description": "Keyboard use and a table view of charts.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "apps/web/js/charts.js"
+   ],
+   "acceptance": "Search and charts work from the keyboard.",
+   "evidence": [
+    "tests/browser/test_workstation.py::test_the_workstation_works_in_a_browser"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "Not checked with a screen reader.",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-01",
+   "area": "Security",
+   "description": "Sign-in with strong password hashing, lockout, and session revocation.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/accounts"
+   ],
+   "acceptance": "Guessing is slowed and a password change ends other sessions.",
+   "evidence": [
+    "tests/api/test_accounts_api.py::test_guessing_passwords_is_slowed_down",
+    "tests/api/test_accounts_api.py::test_changing_the_password_ends_other_sessions_and_needs_the_old_one",
+    "tests/security/test_crypto_and_guards.py::test_argon2id_password_hashing"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-02",
+   "area": "Security",
+   "description": "Roles and key scopes checked on every route, and data kept per person.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/deps.py",
+    "services/accounts/permissions.py"
+   ],
+   "acceptance": "Every route declares a permission; one person cannot touch another's data.",
+   "evidence": [
+    "tests/api/test_permissions.py::test_every_route_declares_a_permission_or_is_listed_as_public",
+    "tests/api/test_permissions.py::test_one_person_cannot_touch_what_belongs_to_another"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-03",
+   "area": "Security",
+   "description": "Input is validated and bad input never crashes a route.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/routers"
+   ],
+   "acceptance": "Thousands of wrong inputs give no status 500, and jobs still run.",
+   "evidence": [
+    "tests/api/test_hostile_input.py::test_no_input_crashes_a_route",
+    "tests/api/test_trading_api.py::test_impossible_numbers_never_reach_the_risk_check"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-04",
+   "area": "Security",
+   "description": "Secrets are never logged, shown, or committed.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "scripts/security_scan.py"
+   ],
+   "acceptance": "The repository scan and error tests pass.",
+   "evidence": [
+    "tests/release/test_web_and_scanner.py::test_no_secret_is_committed",
+    "tests/security/test_settings.py::test_secrets_are_never_shown",
+    "tests/brokers/test_adapters.py::test_an_adapter_never_shows_its_keys"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-05",
+   "area": "Security",
+   "description": "Stored pictures encrypted; secure cookies and strict browser headers; protection from forged requests.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/middleware.py",
+    "core/security"
+   ],
+   "acceptance": "Tests cover each. HTTPS is provided by the server in front.",
+   "evidence": [
+    "tests/security/test_screenshot_reading.py::test_stored_pictures_are_encrypted_and_bound_to_their_id",
+    "tests/api/test_accounts_api.py::test_the_cookie_is_secure_when_the_site_uses_https",
+    "tests/api/test_accounts_api.py::test_a_change_with_the_cookie_needs_the_page_header_and_the_same_site",
+    "tests/api/test_http_surface.py::test_every_answer_has_security_headers"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-06",
+   "area": "Security",
+   "description": "Dependency and static security checks.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "requirements.txt"
+   ],
+   "acceptance": "pip-audit and bandit report nothing beyond one explained advisory.",
+   "evidence": [
+    "run:pip-audit and bandit in the final run (FINAL_PROJECT_COMPLETION_REPORT.md section 9)",
+    "tests/release/test_web_and_scanner.py::test_the_unfixed_pillow_advisory_stays_out_of_reach"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-07",
+   "area": "Security",
+   "description": "No text from anyone is run as code; agents have no tools beyond reading and previewing.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/research/rules.py"
+   ],
+   "acceptance": "The rule language is parsed, and divisions cannot open files or evaluate text.",
+   "evidence": [
+    "tests/agents/test_architecture.py::test_division_never_evaluates_text_as_code_or_opens_files",
+    "tests/api/test_trading_api.py::test_a_custom_rule_is_read_by_a_parser_and_never_run_as_code"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "SEC-08",
+   "area": "Security",
+   "description": "A sandbox for running generated code.",
+   "priority": "P3",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "Code runs isolated with limits.",
+   "evidence": [],
+   "status": "NOT STARTED",
+   "remaining": "Add only if the application ever runs code.",
+   "blocker": "The application never runs code from a person or a model, so there is nothing to sandbox."
+  },
+  {
+   "id": "SEC-09",
+   "area": "Security",
+   "description": "Email verification, a second factor for the sign-in itself, and password reset by email.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "A second factor and emailed links work.",
+   "evidence": [],
+   "status": "NOT STARTED",
+   "remaining": "Choose a mail service, then add them. An authenticator app already protects real orders.",
+   "blocker": "Needs a mail service; the owner can reset passwords from the command line meanwhile."
+  },
+  {
+   "id": "QA-01",
+   "area": "Quality and performance",
+   "description": "Unit, integration, API, data, agent, AI, quantitative, risk, security, and release tests all pass.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "tests"
+   ],
+   "acceptance": "The whole suite passes with PostgreSQL and a real browser, and the parts add up to every test.",
+   "evidence": [
+    "file:docs/evidence/verify.json",
+    "file:docs/TESTING.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "QA-02",
+   "area": "Quality and performance",
+   "description": "An independent review pass over finished features, with failures repaired and covered by tests.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "Someone other than the builder reviews the work and faults are fixed and tested.",
+   "evidence": [
+    "tests/api/test_hostile_input.py::test_no_input_crashes_a_route"
+   ],
+   "status": "IMPLEMENTED",
+   "remaining": "A second pass was made and its faults fixed, but by the same engineer. Have another person review the pull request.",
+   "blocker": ""
+  },
+  {
+   "id": "QA-03",
+   "area": "Quality and performance",
+   "description": "Automatic checks on every push.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    ".github/workflows/ci.yml"
+   ],
+   "acceptance": "The GitHub workflow passes on the branch.",
+   "evidence": [
+    "run:GitHub Actions passed on commit 8bff6f7, for the branch and for pull request 1",
+    "file:.github/workflows/ci.yml"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "PERF-01",
+   "area": "Quality and performance",
+   "description": "Measure speed, load, and memory, and state the machine.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "scripts/benchmark.py",
+    "scripts/stress_test.py",
+    "scripts/measure_pc.py"
+   ],
+   "acceptance": "Benchmark and stress figures are recorded with conditions.",
+   "evidence": [
+    "file:docs/evidence/pc-linux.json",
+    "run:scripts/benchmark.py and scripts/stress_test.py (docs/READINESS.md)"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DOC-01",
+   "area": "Documentation and delivery",
+   "description": "Documentation for every listed topic, matching the code.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "docs",
+    "README.md"
+   ],
+   "acceptance": "Routes, variables, and reference pages are checked by tests.",
+   "evidence": [
+    "tests/release/test_generated_pages.py::test_every_route_named_in_the_documentation_exists",
+    "tests/release/test_generated_pages.py::test_the_reference_page_is_current"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DOC-02",
+   "area": "Documentation and delivery",
+   "description": "Examples that run.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "examples"
+   ],
+   "acceptance": "The example runs against a real server.",
+   "evidence": [
+    "tests/release/test_examples.py::test_the_first_analysis_example_runs_as_documented"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DOC-03",
+   "area": "Documentation and delivery",
+   "description": "Old or contradictory reports removed, keeping history.",
+   "priority": "P3",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "Old reports are gone from the tree and kept in Git.",
+   "evidence": [
+    "file:CHANGELOG.md",
+    "file:ENGINEERING_DECISIONS.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DOC-04",
+   "area": "Documentation and delivery",
+   "description": "An evidence-based readiness assessment without a valuation.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "docs/READINESS.md"
+   ],
+   "acceptance": "Covers what works, what was verified, costs, needs, and gaps.",
+   "evidence": [
+    "file:docs/READINESS.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DEL-01",
+   "area": "Documentation and delivery",
+   "description": "Record how to resume: branch, checks run, open failures, blockers, next task, and commands.",
+   "priority": "P1",
+   "depends_on": [
+    "CTL-03"
+   ],
+   "implementation": [],
+   "acceptance": "The completion page holds each.",
+   "evidence": [
+    "file:PROJECT_COMPLETION_STATE.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DEL-02",
+   "area": "Documentation and delivery",
+   "description": "Nothing live, paid, published, deployed, or rewritten without approval.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "Work is only on the named branch and a pull request; history is intact.",
+   "evidence": [
+    "run:only branch claude/project-thread-dtl88x was pushed; no tags, releases, deployments, or history changes"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DEL-03",
+   "area": "Documentation and delivery",
+   "description": "Every outside blocker is named with what it needs.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [],
+   "acceptance": "Each blocked entry says what is missing.",
+   "evidence": [
+    "tests/release/test_completion_state.py::test_ledger_entries_are_complete_and_honest"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "DEL-04",
+   "area": "Documentation and delivery",
+   "description": "A final report in the form the brief asks for, without inflated figures.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "FINAL_PROJECT_COMPLETION_REPORT.md"
+   ],
+   "acceptance": "Completed, evidence, not completed, blockers, risk, and next action.",
+   "evidence": [
+    "tests/release/test_completion_state.py::test_the_final_report_has_every_section_the_brief_asks_for"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-01",
+   "area": "Version 5: name and workstation",
+   "description": "The new name everywhere, while accounts, settings, and folders from before keep working.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "core/configuration",
+    "start.py"
+   ],
+   "acceptance": "An installation of 4.4 opens with its account.",
+   "evidence": [
+    "tests/security/test_settings.py::test_settings_from_before_the_new_name_still_work",
+    "tests/security/test_settings.py::test_a_database_from_before_the_new_name_is_used_further",
+    "tests/release/test_start.py::test_a_folder_from_before_the_new_name_is_used_further"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-02",
+   "area": "Version 5: name and workstation",
+   "description": "A workstation at a professional level: mission control, up to four linked charts with an engine of its own, risk center, dark and light, phone width.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/web"
+   ],
+   "acceptance": "Every page is used in a real browser on a computer and at phone width.",
+   "evidence": [
+    "file:tests/browser/test_workstation.py",
+    "file:tests/browser/workstation.cjs"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-10",
+   "area": "Version 5: prices and news",
+   "description": "Every listed Indian share, fund, index, and future, read once a day.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/markets/listings.py"
+   ],
+   "acceptance": "Each opens in search, charts, agents, and orders; what leaves the list is marked.",
+   "evidence": [
+    "file:tests/data/test_listings.py",
+    "run:the real list of Upstox, read on 30 December 2026"
+   ],
+   "status": "LIVE READ-ONLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-11",
+   "area": "Version 5: prices and news",
+   "description": "Prices that jump or contradict themselves are set aside and never used for an order.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/market_data/quarantine.py"
+   ],
+   "acceptance": "Each kind of wrong price is caught, and right ones are left alone.",
+   "evidence": [
+    "file:tests/data/test_quarantine.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-12",
+   "area": "Version 5: prices and news",
+   "description": "Each price has one word for its state (live, delayed, historical, cached, unconfirmed, simulated, estimated, or unavailable), and its way from the source can be opened.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/market_data",
+    "apps/web"
+   ],
+   "acceptance": "The word is right in every case and the same on every page.",
+   "evidence": [
+    "file:tests/data/test_price_states.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-13",
+   "area": "Version 5: prices and news",
+   "description": "Live prices over one connection for each instrument; late ones are dropped and gaps reported.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/market_data/streaming.py"
+   ],
+   "acceptance": "Real prices arrive by themselves.",
+   "evidence": [
+    "file:docs/evidence/sources.json",
+    "tests/data/test_quarantine.py::test_the_live_stream_drops_late_updates_and_reports_missed_ones"
+   ],
+   "status": "LIVE READ-ONLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-14",
+   "area": "Version 5: prices and news",
+   "description": "News of official publishers with source, time, and what is confirmed; contradictions are shown; the official calendar of 2027.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/news"
+   ],
+   "acceptance": "Real feeds are read at their own pace and within their terms.",
+   "evidence": [
+    "file:docs/evidence/sources.json",
+    "file:tests/data/test_news_sources.py",
+    "file:tests/data/test_news_reading.py"
+   ],
+   "status": "LIVE READ-ONLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-15",
+   "area": "Version 5: prices and news",
+   "description": "News and dates of single Indian companies through your own Upstox account.",
+   "priority": "P2",
+   "depends_on": [],
+   "implementation": [
+    "services/news/company.py"
+   ],
+   "acceptance": "They appear for a share you open, and reading them never sends an order.",
+   "evidence": [
+    "tests/data/test_news_sources.py::test_reports_and_dates_of_a_company_come_through_the_persons_own_account"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "Try it with a real sign-in.",
+   "blocker": "A real Upstox account that is signed in on the Brokers page."
+  },
+  {
+   "id": "V5-16",
+   "area": "Version 5: prices and news",
+   "description": "Read a picture of a chart: candles, scale, averages, instrument, and bar size; structure and zones as hypotheses; all of it compared with real prices.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/vision/reading.py",
+    "services/vision/candles.py",
+    "services/vision/compare.py",
+    "services/vision/second_look.py",
+    "services/vision/scale.py",
+    "apps/web/js/pictureview.js",
+    "scripts/measure_chart_reader.py"
+   ],
+   "acceptance": "What the picture shows, what it may mean, and what real prices say stay apart, each with its certainty; a genuine chart is found and a changed candle is named; without prices or a name it says that nothing was compared.",
+   "evidence": [
+    "tests/quant/test_chart_pictures.py",
+    "tests/api/test_intelligence_api.py",
+    "tests/security/test_screenshot_reading.py",
+    "tests/browser/test_workstation.py",
+    "file:docs/evidence/chart-pictures.json",
+    "file:docs/CHART_PICTURES.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "Try pictures from other charting programs.",
+   "blocker": ""
+  },
+  {
+   "id": "V5-20",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "Upstox, Zerodha, Alpaca, and OANDA behind one interface, each saying only what it can do.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "adapters/brokers",
+    "services/brokers"
+   ],
+   "acceptance": "Every adapter keeps the same contract against documented message shapes.",
+   "evidence": [
+    "file:tests/brokers/test_adapters.py",
+    "file:tests/brokers/test_sign_in.py",
+    "file:tests/brokers/test_transport.py",
+    "file:docs/BROKERS.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-21",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "Real orders are off until the operator allows them and the owner gives a permission with an end, an amount, and a number of orders.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/gateway"
+   ],
+   "acceptance": "Nothing opens by an upgrade, a restart, an import, or a new sign-in.",
+   "evidence": [
+    "file:tests/gateway/test_permission.py",
+    "tests/gateway/test_order_refusals.py::test_a_real_account_starts_in_read_only_mode_and_takes_no_order",
+    "tests/api/test_trading_api.py::test_a_new_installation_cannot_reach_real_money"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-22",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "Fifty checks before an order, and again when it is confirmed; what was shown is exactly what is sent.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/gateway",
+    "services/risk/authority.py"
+   ],
+   "acceptance": "Each check refuses on its own.",
+   "evidence": [
+    "file:tests/gateway/test_order_refusals.py",
+    "tests/gateway/test_order_refusals.py::test_only_the_order_that_was_shown_can_be_confirmed"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-23",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "Every state of an order is stored; an order without a clear answer is never sent again.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/gateway"
+   ],
+   "acceptance": "Lost answers, crashes, partial fills, and races end in the right state.",
+   "evidence": [
+    "file:tests/gateway/test_order_life.py",
+    "tests/gateway/test_order_life.py::test_an_order_that_arrived_without_an_answer_is_found_again_and_never_sent_twice"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-24",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "The account is compared with the broker again and again; a difference blocks new orders until the owner accepts it.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/gateway"
+   ],
+   "acceptance": "Purchases made elsewhere and missing orders are noticed.",
+   "evidence": [
+    "tests/gateway/test_order_life.py::test_a_purchase_made_somewhere_else_is_noticed_and_can_be_accepted",
+    "tests/gateway/test_order_refusals.py::test_a_difference_with_the_brokers_record_blocks_new_orders"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-25",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "Emergency stops for an account, a strategy, a person, and the whole server.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/execution/gateway"
+   ],
+   "acceptance": "A stop blocks what adds risk, cancels waiting orders, and still lets positions close.",
+   "evidence": [
+    "tests/gateway/test_order_refusals.py::test_each_kind_of_emergency_stop_blocks_new_orders",
+    "tests/api/test_broker_api.py::test_the_emergency_stop_reaches_every_account_and_needs_proof_to_release"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-26",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "A real order with real money.",
+   "priority": "P2",
+   "depends_on": [
+    "V5-20",
+    "V5-21",
+    "V5-22",
+    "V5-23",
+    "V5-24",
+    "MKT-04"
+   ],
+   "implementation": [
+    "services/execution/gateway",
+    "adapters/brokers"
+   ],
+   "acceptance": "The broker fills it, and both records agree.",
+   "evidence": [],
+   "status": "IMPLEMENTED",
+   "remaining": "Never done, and never to be done by a program or a test.",
+   "blocker": "Your own decision, your broker account, and the steps in docs/LIVE_EXECUTION_POLICY.md."
+  },
+  {
+   "id": "V5-27",
+   "area": "Version 5: broker accounts and real orders",
+   "description": "A route is closed for real money unless a rule clearly allows it for the person’s country.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/markets/compliance.py"
+   ],
+   "acceptance": "Unclear routes are blocked and say what a qualified person has to confirm.",
+   "evidence": [
+    "tests/gateway/test_states_and_switches.py::test_a_real_money_route_is_shut_unless_a_rule_clearly_opens_it"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-30",
+   "area": "Version 5: AI council and agents",
+   "description": "JARVIS, ULTRON, OPTIMUS PRIME, and BUMBLEBEE, each through its real provider; Perplexity with sources from the web.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/ai_gateway",
+    "services/council"
+   ],
+   "acceptance": "Each names the real product, and nobody plays a member without a key.",
+   "evidence": [
+    "tests/council/test_council.py::test_the_seats_name_the_real_product_behind_each_identity",
+    "tests/council/test_council.py::test_without_a_key_the_desks_work_and_no_member_is_played_by_someone_else",
+    "file:tests/ai/test_ai_gateway.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "Ask them with real keys (AI-08).",
+   "blocker": ""
+  },
+  {
+   "id": "V5-31",
+   "area": "Version 5: AI council and agents",
+   "description": "Members are asked separately; each claim is measured against the evidence, and disagreement is shown, not averaged.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/council"
+   ],
+   "acceptance": "Invented numbers and promises never reach the page.",
+   "evidence": [
+    "file:tests/council/test_claims.py",
+    "file:tests/council/test_council.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-32",
+   "area": "Version 5: AI council and agents",
+   "description": "Each agent declares its version, permissions, budget, and what it is not for; quick and heavy work wait in separate queues.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/agents/manifest.py",
+    "services/agents/pool.py"
+   ],
+   "acceptance": "An agent cannot give itself a permission, change a limit, or order.",
+   "evidence": [
+    "file:tests/agents/test_contracts.py",
+    "file:tests/agents/test_runner.py",
+    "file:tests/agents/test_pool.py",
+    "tests/gateway/test_states_and_switches.py::test_agents_learn_the_state_of_an_account_and_no_amounts"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-40",
+   "area": "Version 5: strategy lab",
+   "description": "Overnight interest, borrowing, and an own rate in back-tests; settings are searched, confirmed, and judged on three separate parts.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/research"
+   ],
+   "acceptance": "The unseen part never influences the choice.",
+   "evidence": [
+    "tests/strategy/test_validation.py::test_the_unseen_part_never_influences_the_choice",
+    "file:tests/strategy/test_backtest_engine.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-41",
+   "area": "Version 5: strategy lab",
+   "description": "A saved strategy needs a paper trial on new prices before a real order may name it.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/research/trials.py"
+   ],
+   "acceptance": "At least 90 days and 20 trades, judged the same whenever somebody looks.",
+   "evidence": [
+    "file:tests/strategy/test_trials.py",
+    "tests/gateway/test_order_refusals.py::test_real_money_follows_a_named_strategy_only_after_its_paper_trial"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-50",
+   "area": "Version 5: voice and desktop companion",
+   "description": "Voice on every page: it asks and prepares, and never confirms.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/web",
+    "apps/companion/speech.py"
+   ],
+   "acceptance": "A spoken order only fills in the form.",
+   "evidence": [
+    "file:tests/browser/workstation.cjs",
+    "tests/companion/test_connecting.py::test_the_link_has_no_way_to_an_order"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-51",
+   "area": "Version 5: voice and desktop companion",
+   "description": "A small hologram on the Windows desktop with its own drawings, states, alerts, and answers.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "apps/companion"
+   ],
+   "acceptance": "It draws every state, stays light while idle, and is a separate program.",
+   "evidence": [
+    "file:tests/companion/test_hologram.py",
+    "file:tests/companion/test_states.py",
+    "file:docs/desktop/DESKTOP_COMPANION.md"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-52",
+   "area": "Version 5: voice and desktop companion",
+   "description": "The companion has a key of its own that can read and ask and nothing else.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/companion",
+    "apps/companion/link.py"
+   ],
+   "acceptance": "It is connected by comparing a code at this computer.",
+   "evidence": [
+    "tests/companion/test_connecting.py::test_the_companions_key_can_read_and_ask_and_nothing_else",
+    "tests/companion/test_connecting.py::test_only_a_program_on_this_computer_can_ask"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-53",
+   "area": "Version 5: voice and desktop companion",
+   "description": "Speech recognition with a person’s voice, and the hologram on a person’s own desktop.",
+   "priority": "P2",
+   "depends_on": [
+    "V5-50",
+    "V5-51"
+   ],
+   "implementation": [
+    "apps/companion",
+    "apps/web"
+   ],
+   "acceptance": "A spoken question is answered, and the hologram behaves beside other windows.",
+   "evidence": [],
+   "status": "IMPLEMENTED",
+   "remaining": "Speak to it, and use it for a day.",
+   "blocker": "A person with a Windows computer and a microphone."
+  },
+  {
+   "id": "V5-60",
+   "area": "Version 5: security",
+   "description": "A threat model for fourteen kinds of attack, and a map of what crosses each border.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "docs/security/THREAT_MODEL.md",
+    "docs/DATA_FLOW_AND_TRUST_BOUNDARIES.md"
+   ],
+   "acceptance": "Each threat names what stands against it and the tests that prove it.",
+   "evidence": [
+    "tests/release/test_generated_pages.py::test_every_test_named_in_the_documentation_exists"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-61",
+   "area": "Version 5: security",
+   "description": "An authenticator app for real orders and looser limits; broker keys encrypted and tied to their account.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "services/accounts",
+    "services/brokers"
+   ],
+   "acceptance": "Codes work once, and a copied database opens nothing.",
+   "evidence": [
+    "file:tests/security/test_second_step.py",
+    "tests/gateway/test_permission.py::test_keys_are_stored_encrypted_and_tied_to_their_account"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-62",
+   "area": "Version 5: security",
+   "description": "A website cannot pass itself off as this server, and the first account is made only at the computer itself.",
+   "priority": "P0",
+   "depends_on": [],
+   "implementation": [
+    "apps/api/middleware.py",
+    "services/accounts/service.py"
+   ],
+   "acceptance": "A foreign name is refused, and a stranger on the network cannot become administrator.",
+   "evidence": [
+    "tests/api/test_http_surface.py::test_a_website_cannot_pass_itself_off_as_this_server",
+    "tests/api/test_accounts_api.py::test_the_administrator_is_made_at_the_computer_itself"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-63",
+   "area": "Version 5: security",
+   "description": "Packages are installed by checksum.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "requirements.txt",
+    "requirements-dev.txt",
+    "requirements-companion.txt"
+   ],
+   "acceptance": "A changed package is refused.",
+   "evidence": [
+    "tests/release/test_dependencies.py::test_every_package_file_is_checked_against_a_known_checksum"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-70",
+   "area": "Version 5: operations and proof",
+   "description": "One reference follows a question, a job, or an order through every step.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "core/observability/trace.py"
+   ],
+   "acceptance": "The number in an error message leads to its steps, without secrets.",
+   "evidence": [
+    "file:tests/data/test_trace.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-71",
+   "area": "Version 5: operations and proof",
+   "description": "A list of what needs attention, each with what to do, and a runbook with a chapter for each.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "services/monitoring/attention.py",
+    "docs/OPERATIONS.md"
+   ],
+   "acceptance": "Every kind of trouble is made to happen in a test.",
+   "evidence": [
+    "file:tests/data/test_attention.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-72",
+   "area": "Version 5: operations and proof",
+   "description": "Daily backups, a backup before every upgrade, and a restore by double-click.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "infrastructure/backup.py",
+    "scripts/backup.py",
+    "restore-backup.bat"
+   ],
+   "acceptance": "A copy brings everything back, also over a damaged database.",
+   "evidence": [
+    "tests/data/test_attention.py::test_a_backup_is_made_every_day_without_the_keys_and_brings_everything_back",
+    "tests/release/test_operations.py::test_a_person_chooses_a_backup_from_a_list_and_what_it_replaces_is_kept"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-73",
+   "area": "Version 5: operations and proof",
+   "description": "It runs on a modest computer: two cores, no graphics card, little memory.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "core/lazy.py",
+    "services/agents/pool.py",
+    "scripts/measure_pc.py"
+   ],
+   "acceptance": "Prices stay quick while heavy work runs.",
+   "evidence": [
+    "file:docs/evidence/pc-linux.json",
+    "tests/release/test_dependencies.py::test_large_packages_wait_until_they_are_needed"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  },
+  {
+   "id": "V5-74",
+   "area": "Version 5: operations and proof",
+   "description": "One command checks everything; each test has a level; the report is made from the results.",
+   "priority": "P1",
+   "depends_on": [],
+   "implementation": [
+    "scripts/verify.py",
+    "scripts/check_sources.py",
+    "scripts/build_verification_report.py"
+   ],
+   "acceptance": "No level is claimed that was not reached.",
+   "evidence": [
+    "file:docs/VERIFICATION_REPORT.md",
+    "file:docs/evidence/verify.json",
+    "file:tests/release/test_checks.py"
+   ],
+   "status": "LOCALLY VERIFIED",
+   "remaining": "",
+   "blocker": ""
+  }
+ ]
+}

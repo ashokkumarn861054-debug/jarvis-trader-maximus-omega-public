@@ -2,30 +2,29 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    JARVIS_ENV=production \
-    JARVIS_HOST=0.0.0.0 \
-    JARVIS_PORT=8000 \
-    JARVIS_LIVE_TRADING_ENABLED=false
+    PIP_NO_CACHE_DIR=1 \
+    APEX_ENV=production \
+    APEX_HOST=0.0.0.0 \
+    APEX_DATA_DIR=/app/data
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    tesseract-ocr \
-    libgl1 \
-    libglib2.0-0 \
+# Tesseract reads the labels of uploaded chart pictures.
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN useradd --create-home --shell /bin/bash jarvis
+RUN useradd --system --create-home --uid 10001 apex
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install -r requirements.txt
 
 COPY . .
-RUN mkdir -p /app/data/uploads && chown -R jarvis:jarvis /app
+RUN mkdir -p /app/data && chown -R apex /app/data
 
-USER jarvis
+USER apex
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')" || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/v1/health' % os.environ.get('PORT', os.environ.get('APEX_PORT', '8000')), timeout=4)" || exit 1
 
-CMD ["uvicorn", "apps.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# The schema is upgraded before the server starts. Hosts such as Render give the port in PORT.
+CMD ["sh", "-c", "export APEX_PORT=\"${PORT:-${APEX_PORT:-8000}}\" && python -m scripts.migrate && exec python -m apps.api"]

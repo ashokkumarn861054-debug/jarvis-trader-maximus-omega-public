@@ -1,4 +1,4 @@
-"""OpenCV + Pillow multimodal vision pipeline for trading chart screenshots."""
+"""Chart screenshots: checked, stored encrypted, and described. A picture is never treated as price data."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from core.contracts.schemas import ImageQualityReport, VisualChartElements
 from core.exceptions import ImageValidationError
@@ -28,7 +28,9 @@ class VisionPipeline:
         storage_dir: Path,
         encryption_key: bytes,
         max_bytes: int = 10 * 1024 * 1024,
+        max_pixels: int = 40_000_000,
     ) -> None:
+        self.max_pixels = max_pixels
         self.storage_dir = storage_dir
         self.encryption_key = encryption_key
         self.max_bytes = max_bytes
@@ -43,14 +45,23 @@ class VisionPipeline:
         digest = sha256_bytes(raw_bytes)
 
         try:
-            with Image.open(io.BytesIO(raw_bytes)) as pil_img:
-                pil_img.verify()
+            with Image.open(io.BytesIO(raw_bytes)) as probe:
+                declared_width, declared_height = probe.size
+                # A small file can declare a huge picture, so the size is checked before any pixel is decoded.
+                if declared_width * declared_height > self.max_pixels:
+                    raise ImageValidationError(
+                        f"The picture is {declared_width}x{declared_height}, more than the limit of "
+                        f"{self.max_pixels:,} pixels."
+                    )
+                probe.verify()
 
-            with Image.open(io.BytesIO(raw_bytes)) as pil_img2:
-                rgb = np.array(pil_img2.convert("RGB"))
+            with Image.open(io.BytesIO(raw_bytes)) as picture:
+                rgb = np.array(ImageOps.exif_transpose(picture).convert("RGB"))
 
+        except ImageValidationError:
+            raise
         except Exception as exc:
-            raise ImageValidationError(f"Malformed or corrupted image payload: {exc}") from exc
+            raise ImageValidationError("The picture is damaged and cannot be read.") from exc
 
         height, width = rgb.shape[:2]
 

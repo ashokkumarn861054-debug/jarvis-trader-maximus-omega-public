@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -32,10 +32,44 @@ _PASSWORD_HASHER = PasswordHasher(
 )
 
 
+#: For new passwords. Shorter ones from earlier releases still work until they are changed.
+MIN_PASSWORD_LENGTH = 12
+#: The words most often found at the core of guessed passwords, plus this application's own names.
+_GUESSABLE = frozenset(
+    "password passwort passw pass qwerty qwertyuiop asdfgh asdfghjkl zxcvbn letmein welcome admin administrator login "
+    "iloveyou monkey dragon football cricket sunshine princess master superman batman trustno changeme default secret "
+    "test user guest root abc abcdef abcdefgh jarvis jarvistrader apex quantum apexquantum trader trading omega "
+    "maximus nifty sensex india money stock stocks invest".split()
+)
+
+
+def password_problem(password: str, email: str = "") -> str | None:
+    """Why a new password is too easy to guess, or ``None`` when it is acceptable."""
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return f"Use at least {MIN_PASSWORD_LENGTH} characters. A few unrelated words work well."
+    lower = password.lower()
+    swaps = str.maketrans("@$0134578", "asoleastb")
+    # "P@ssw0rd!2026" is "password" to an attacker, so common swaps and added digits do not count.
+    cores = {
+        "".join(c for c in text if c.isalpha())
+        for text in (lower, lower.translate(swaps), lower.rstrip("0123456789!?.#*-_").translate(swaps))
+    }
+    if len(set(password)) < 5:
+        return "This password repeats a few characters. Use a few unrelated words instead."
+    if cores & _GUESSABLE or "" in cores:
+        return "This password is one of the first that attackers try. Use a few unrelated words instead."
+    name = email.split("@")[0].lower()
+    if len(name) >= 4 and name in lower:
+        return "Do not use your email address in the password."
+    return None
+
+
 def hash_password(password: str) -> str:
     """Hash a password using Argon2id."""
     if len(password) < 8:
         raise SecurityError("Password must be at least 8 characters long.", code="WEAK_PASSWORD")
+    if len(password) > 1024:
+        raise SecurityError("Password is too long.", code="WEAK_PASSWORD")
     return _PASSWORD_HASHER.hash(password)
 
 
@@ -43,10 +77,17 @@ def verify_password(password: str, password_hash: str) -> bool:
     """Verify a password against an Argon2id hash."""
     try:
         return bool(_PASSWORD_HASHER.verify(password_hash, password))
-    except VerifyMismatchError:
+    except (VerificationError, InvalidHashError):
         return False
-    except Exception:
-        return False
+
+
+def password_needs_rehash(password_hash: str) -> bool:
+    """True when a stored hash was made with weaker settings than today's."""
+    return _PASSWORD_HASHER.check_needs_rehash(password_hash)
+
+
+#: Checked when an account does not exist, so that a missing account takes as long to refuse as a wrong password.
+DUMMY_PASSWORD_HASH = _PASSWORD_HASHER.hash("no account has this password")
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -135,7 +176,7 @@ def create_signed_token(payload: dict[str, Any], secret_key: str, ttl_minutes: i
 
 def verify_signed_token(token: str, secret_key: str) -> dict[str, Any]:
     """Verify an HMAC-SHA256 signed token and enforce expiration."""
-    if "." not in token:
+    if "." not in token or not token.isascii() or len(token) > 8192:
         raise SecurityError("Malformed authentication token.", code="INVALID_TOKEN")
     encoded, provided_sig = token.rsplit(".", 1)
     expected_sig = hmac.new(secret_key.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).hexdigest()
@@ -146,6 +187,8 @@ def verify_signed_token(token: str, secret_key: str) -> dict[str, Any]:
         payload: dict[str, Any] = json.loads(raw.decode("utf-8"))
     except Exception as exc:
         raise SecurityError("Corrupted token payload.", code="INVALID_TOKEN") from exc
+    if not isinstance(payload, dict):
+        raise SecurityError("Corrupted token payload.", code="INVALID_TOKEN")
 
     exp = payload.get("exp")
     if not isinstance(exp, int) or exp < int(datetime.now(UTC).timestamp()):

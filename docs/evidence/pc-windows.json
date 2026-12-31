@@ -1,0 +1,22 @@
+{
+  "python": "3.15.3",
+  "system": "Windows 2025Server",
+  "cores": 2,
+  "seconds_to_start": 4.1,
+  "memory_after_start_mb": 227,
+  "idle_share_of_one_core": 0.003,
+  "first price quote (ms)": 8,
+  "first technical analysis, 500 bars (ms)": 53,
+  "first order preview with risk checks (ms)": 25,
+  "first five agents (ms)": 109,
+  "first assistant answer (ms)": 3147,
+  "first back-test, 1,500 bars (ms)": 444,
+  "first price range, 10,000 paths (ms)": 177,
+  "first weights for four instruments (ms)": 71,
+  "memory_after_work_mb": 274,
+  "prices_asked_under_load": 138,
+  "price_under_load_median_ms": 13,
+  "price_under_load_95_percent_ms": 43,
+  "hard_tasks_finished": 9,
+  "memory_after_load_mb": 328
+}
