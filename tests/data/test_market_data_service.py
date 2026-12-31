@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -413,6 +414,83 @@ class TestBars:
         assert series.candles[-1].timestamp == datetime(2026, 6, 10, 12, tzinfo=UTC)
         assert (series.candles[-1].open, series.candles[-1].close) == (36.0, 40.0)
         assert series.candles[-1].volume == 4000.0
+
+
+class TestUnfinishedBar:
+    """Bars from the local database end with the last completed one. A chart also shows the one being formed."""
+
+    TODAY = datetime(2026, 6, 10, tzinfo=UTC)
+
+    def opened(self, clock: Clock, **about: object) -> tuple[ScriptedProvider, MarketDataService]:
+        """A source with today's bar, and a service that finds the days before it in its database."""
+        db, source = memory_database(), ScriptedProvider(clock, **about)  # type: ignore[arg-type]
+        for frame in ("D1", "W1"):
+            source.set_closes("RELIANCE.NS", frame, [100, 101, 102, 103, 104])
+            service(clock, source, db=db).get_candles("RELIANCE.NS", frame, 5)
+        source.series[("RELIANCE.NS", Timeframe.D1)].add(self.TODAY, 104, 107, 103, 106, 500)
+        source.calls.clear()
+        return source, service(clock, source, db=db)
+
+    @pytest.mark.parametrize("minutes", [0, 270, 275], ids=["open", "at the close", "closing auction"])
+    def test_a_chart_from_the_database_has_the_bar_of_today(self, minutes: int) -> None:
+        clock = Clock(NSE_OPEN)
+        source, md = self.opened(clock)
+        clock.advance(minutes=minutes)
+        bars = md.get_candles("RELIANCE.NS", "D1", 5)
+        assert bars.forming is None and source.calls == []
+        shown = md.with_unfinished_bar(bars)
+        assert shown.candles == bars.candles
+        assert shown.forming is not None and (shown.forming.timestamp, shown.forming.close) == (self.TODAY, 106)
+
+    def test_it_is_asked_for_once_a_minute(self) -> None:
+        clock = Clock(NSE_OPEN)
+        source, md = self.opened(clock)
+        for _ in range(3):
+            md.with_unfinished_bar(md.get_candles("RELIANCE.NS", "D1", 5))
+        assert len(source.calls) == 1
+        clock.advance(seconds=61)
+        source.series[("RELIANCE.NS", Timeframe.D1)].closes[-1] = 105
+        forming = md.with_unfinished_bar(md.get_candles("RELIANCE.NS", "D1", 5)).forming
+        assert forming is not None and forming.close == 105 and len(source.calls) == 2
+
+    def test_nothing_is_asked_where_there_cannot_be_one(self) -> None:
+        closed = Clock(SATURDAY)
+        end_of_day = {"data_class": DataClass.END_OF_DAY}
+        for clock, about in ((closed, {}), (Clock(NSE_OPEN), end_of_day)):
+            source, md = self.opened(clock, **about)
+            assert md.with_unfinished_bar(md.get_candles("RELIANCE.NS", "D1", 3)).forming is None
+            assert source.calls == []
+
+    def test_it_never_comes_from_another_source_and_a_failure_costs_nothing(self) -> None:
+        clock = Clock(NSE_OPEN)
+        source, md = self.opened(clock)
+        bars = md.get_candles("RELIANCE.NS", "D1", 5)
+        assert md.with_unfinished_bar(replace(bars, source="another")).forming is None and source.calls == []
+        source.failure = ProviderError("down")
+        assert md.with_unfinished_bar(bars) == bars
+
+    def test_a_bar_that_was_just_completed_leaves_no_hole(self) -> None:
+        clock, db = Clock(datetime(2026, 6, 10, 14, 59, 50, tzinfo=UTC)), memory_database()
+        source = ScriptedProvider(clock)
+        source.set_closes("BTCUSD", "H1", [1, 2, 3])
+        service(clock, source, db=db).get_candles("BTCUSD", "H1", 3)
+        md = service(clock, source, db=db)
+        assert md.get_candles("BTCUSD", "H1", 3).closes.tolist() == [1, 2, 3]
+        clock.advance(seconds=20)
+        for hour, close in ((14, 4), (15, 5)):
+            source.series[("BTCUSD", Timeframe.H1)].add(self.TODAY.replace(hour=hour), close, close, close, close, 1)
+        shown = md.with_unfinished_bar(md.get_candles("BTCUSD", "H1", 3))
+        assert (shown.closes.tolist(), shown.forming) == ([1, 2, 3], None)
+        clock.advance(seconds=60)
+        shown = md.with_unfinished_bar(md.get_candles("BTCUSD", "H1", 3))
+        assert shown.closes.tolist() == [2, 3, 4] and shown.forming is not None and shown.forming.close == 5
+
+    def test_the_week_counts_today(self) -> None:
+        _, md = self.opened(Clock(NSE_OPEN))
+        week = md.with_unfinished_bar(md.get_candles("RELIANCE.NS", "W1", 3)).forming
+        assert week is not None and week.timestamp == datetime(2026, 6, 8, tzinfo=UTC)
+        # Monday opened at 102, Tuesday closed at 104, and today reached from 103 to 107.
+        assert (week.open, week.high, week.low, week.close, week.volume) == (102, 107, 102, 106, 2_500)
 
 
 class TestResample:

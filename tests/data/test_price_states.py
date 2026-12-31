@@ -88,6 +88,20 @@ def test_stored_bars_are_marked_when_no_source_has_newer_ones(tmp_path: Path) ->
         assert data["state"] == "cached" and any("out of date" in n for n in data["notes"])
 
 
+def test_the_candle_of_today_stays_on_the_chart_when_the_bars_come_from_the_database(tmp_path: Path) -> None:
+    with running_server(tmp_path) as server:
+        person = server.person()
+        today = NSE_OPEN.replace(hour=0, minute=0)
+        server.provider.series[(SHARE, Timeframe.D1)].add(today, 1_000, 1_010, 990, 1_005, 5_000)
+        for _ in range(3):
+            chart = person.get(f"/markets/ohlcv/{SHARE}?timeframe=D1&count=100").json()
+            assert chart["forming"] is not None and chart["forming"]["close"] == 1_005
+            assert chart["candles"][-1]["timestamp"] < today.isoformat()
+            server.clock.advance(minutes=20)
+        past = person.get(f"/markets/ohlcv/{SHARE}?count=5&end=2026-06-01T00:00:00Z").json()
+        assert past["forming"] is None
+
+
 def test_the_pages_know_every_state_in_the_same_words() -> None:
     table = re.search(r"export const STATES = \{(.+?)\n\};", UI.read_text(encoding="utf-8"), re.S)
     assert table is not None

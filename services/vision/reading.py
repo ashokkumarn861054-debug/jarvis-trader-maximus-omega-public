@@ -83,6 +83,8 @@ class _Fit:
     checked: Mask
     unclear: Mask
     different: Mask
+    #: The last candle is an earlier state of the real one, as in a picture that was taken before it was finished.
+    early: bool = False
 
     @classmethod
     def of(cls, match: Match, bars: CandleSeries, finished: int, candles: PictureCandles, covered: Mask) -> _Fit:
@@ -92,15 +94,20 @@ class _Fit:
         checked = np.isfinite(distance) & (np.arange(len(distance)) + match.start < finished)
         off = checked & (distance > limit)
         # Compression blurs thin ends away. That makes a candle shorter, never longer, and leaves its body in place.
-        high, low, _, close = match.off.T
-        shorter = (np.abs(close) <= limit) & (high >= -limit) & (low <= limit)
-        unclear = off & (covered | shorter | (candles.beside & (distance <= 5 * limit)))
+        high, low, open_, close = match.off.T
+        within = (high >= -limit) & (low <= limit)
+        unclear = off & (covered | (within & (np.abs(close) <= limit)) | (candles.beside & (distance <= 5 * limit)))
+        # A candle begins at its open and then only grows, so an unfinished one has the open of the real one and lies
+        # within its range.
+        last = int(np.flatnonzero(candles.seen)[-1])
+        early = bool((off & ~unclear & within & (np.abs(open_) <= limit))[last])
+        unclear[last] |= early
         if _tilt(match, candles) > UPRIGHT:
             unclear = off  # Leaning wicks reach into the place of the next candle.
         look = SecondLook(candles, limit)
         for i in np.flatnonzero(off & ~unclear):
             unclear[i] = look.fits(int(i), match.off[i])
-        return cls(match, bars, finished, checked, unclear, off & ~unclear)
+        return cls(match, bars, finished, checked, unclear, off & ~unclear, early)
 
     @property
     def alike(self) -> int:
@@ -516,6 +523,11 @@ def _comparison(
         notes.append(
             f"The picture is tilted by about {tilt:.1f} degrees, so a changed candle cannot be told from one that was "
             "read wrongly. A screenshot can be checked candle by candle."
+        )
+    if fit.early:
+        notes.append(
+            "The last candle begins like the real one and has not reached its whole range. That is normal if the "
+            "picture was taken before this candle was finished."
         )
     if frame_read is not None and frame_read != series.timeframe.value:
         notes.append(f"The words in the picture say {_SIZE.get(frame_read, frame_read)}, but {size} bars fit.")

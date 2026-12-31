@@ -24,6 +24,8 @@ What was read is drawn over your picture. Point at a candle to see its date and 
    candles lie on the real ones.
 3. Each candle is compared with the real one. A candle that differs is looked at a second time, because an average, a
    band, or a label can lie over it. What cannot be decided is called "not clear" and not "different".
+   If a picture was taken while the market was open, its last candle was not finished yet. The page then says so and
+   does not call it different.
 4. The numbers beside the chart are compared with the real prices. Another currency, a share split, or a changed picture
    gives another ratio, and the page says which.
 

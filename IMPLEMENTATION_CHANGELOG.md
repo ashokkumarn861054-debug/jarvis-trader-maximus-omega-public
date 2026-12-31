@@ -163,6 +163,13 @@ Two weaknesses showed when the price ranges were measured on real history:
   another name. All of it is corrected, and each fault has a test.
 - The System page could show a list of what needs attention that was up to two seconds old, so an emergency stop set a
   moment before was missing until the next look. It now looks anew every time.
+- While a market was open, the candle that was still moving disappeared from the chart after a minute, on every bar
+  size, because the bars then came from the local database, which holds only finished ones. The day chart so ended with
+  the day before. The candle of today now comes from the same source every time, and the week and the month count it.
+- A chart picture that was taken before its last candle was finished was called partly different once the real candle was
+  finished (48 of 60 tried). Such a candle has the same open and lies within the range of the real one, so it can be
+  told from a changed one. Of 120 such pictures none is called different now, and of 120 with a changed last candle 119
+  are, while a word lies over the last one.
 - For some hours after midnight Upstox answers from copies it made before the last close was added. The watchlist then
   showed the close before, while a chart of the same share had the new one. A newer close that is already stored is now
   used.

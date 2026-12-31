@@ -134,7 +134,10 @@ def candles(
     symbol: str, request: Request, caller: Reader, timeframe: str = "D1", count: Bars = 300, end: datetime | None = None
 ) -> dict[str, Any]:
     """Completed bars, oldest first, with where they came from. The unfinished bar is separate."""
-    series = get_container(request).market_data.get_candles(symbol, timeframe, count, end=end)
+    market_data = get_container(request).market_data
+    series = market_data.get_candles(symbol, timeframe, count, end=end)
+    if end is None:
+        series = market_data.with_unfinished_bar(series)
     return {
         "candles": [
             {

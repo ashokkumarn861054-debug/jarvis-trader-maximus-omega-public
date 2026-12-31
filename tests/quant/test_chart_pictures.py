@@ -190,6 +190,28 @@ def test_changed_candles_are_named_and_the_others_still_fit() -> None:
     assert market["different"] == [SHOWN.candles[place].timestamp.isoformat() for place in changed]
 
 
+def test_a_last_candle_that_was_not_finished_yet_is_not_called_different() -> None:
+    shown = REAL.slice(247, 347)
+    bar = shown.candles[-1]  # It opened at 1,634 and closed at 1,562.
+    halfway, outside = (bar.open + bar.close) / 2, bar.low * 0.96
+    begun = (bar.open, bar.open + (bar.high - bar.open) / 2, halfway, halfway)
+
+    def seen(changed: dict[int, tuple[float, float, float, float]]) -> dict:  # type: ignore[type-arg]
+        return compare(draw(shown, LIGHT, changed=changed).bgr)["market"]
+
+    market = seen({99: begun})
+    assert (market["state"], market["different"], market["unclear"]) == ("agrees", [], 1)
+    assert any("before this candle was finished" in note for note in market["notes"])
+    # No candle ever had more than its whole range, another open, or a finished one after it.
+    wrong_open = (bar.open * 0.98, bar.open * 0.98, halfway, halfway)
+    before = shown.candles[60]
+    small = (before.open, before.open, before.open * 0.999, before.open * 0.999)
+    for place, values in ((99, (bar.open, bar.high, outside, outside)), (99, wrong_open), (60, small)):
+        market = seen({place: values})
+        assert market["different"] == [shown.candles[place].timestamp.isoformat()], (place, values)
+        assert not any("before this candle was finished" in note for note in market["notes"])
+
+
 def test_a_candle_that_words_a_line_or_compression_hide_is_unclear_and_not_called_different() -> None:
     clean = draw(SHOWN, LIGHT).bgr
     candles = read_candles(clean)

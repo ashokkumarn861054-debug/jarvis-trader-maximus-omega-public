@@ -340,6 +340,56 @@ class MarketDataService:
         finally:
             self._locks.release(key)
 
+    def with_unfinished_bar(self, series: CandleSeries) -> CandleSeries:
+        """The same bars, with the newest state of the one that is still being formed, from the same source.
+
+        Bars that are read from the local database come without it. It is for showing only: nothing decides on a bar
+        that can still change, so nobody else needs to spend a request on it.
+        """
+        instrument, tf = self.resolve(series.symbol), series.timeframe
+        state = next((s for s in self._states if s.provider.id == series.source), None)
+        if state is None or not series.is_real or series.end is None or self._is_behind(series, instrument):
+            return series
+        newest: CandleSeries | None = None
+        if tf in (Timeframe.W1, Timeframe.MN1):
+            # Not every source counts today in its week, so the week is put together from its days.
+            try:
+                days = self.with_unfinished_bar(self.get_candles(series.symbol, "D1", 32, allow_simulated=False))
+            except NoMarketDataError:
+                return series
+            today = () if days.forming is None else (days.forming,)
+            if days.source == series.source:
+                whole = replace(days, candles=days.candles + today, taker_buy_volume=None)
+                newest = resample(whole, tf, instrument, self._clock())
+        else:
+            newest = self._newest_bars(state, instrument, series)
+        if newest is None or newest.forming is None or newest.forming.timestamp <= series.end:
+            return series
+        # A bar that was completed a moment ago would be missing in between. The next request brings both.
+        skips_one = newest.end is not None and newest.end > series.end
+        return series if skips_one else replace(series, forming=newest.forming)
+
+    def _newest_bars(self, state: _ProviderState, instrument: Instrument, series: CandleSeries) -> CandleSeries | None:
+        """The last bars and the unfinished one while the market is open, asked for once a minute at most."""
+        tf, calendar, now = series.timeframe, instrument.calendar, self._clock()
+        source, auction = state.provider.capabilities, timedelta(minutes=calendar.closing_auction_minutes)
+        if source.data_class is DataClass.END_OF_DAY or not (calendar.is_open(now) or calendar.is_open(now - auction)):
+            return None
+        # A source that needs a key counts its requests per day.
+        pause = 900.0 if source.requires_key else max(2.0, min(60.0, tf.seconds / 10.0))
+        if series.forming is not None and now - series.retrieved_at < timedelta(seconds=pause):
+            return None
+        key = ("newest", instrument.symbol, tf, state.provider.id)
+        self._locks.acquire(key)
+        try:
+            known: tuple[CandleSeries | None] | None = self._cache.get(key)
+            if known is None:
+                known = (self._from_provider(state, instrument, tf, 2, None, []),)
+                self._cache.put(key, known, pause)
+            return known[0]
+        finally:
+            self._locks.release(key)
+
     def _is_behind(self, series: CandleSeries, instrument: Instrument) -> bool:
         expected = expected_last_bar(series.timeframe, instrument.calendar, self._clock())
         return expected is not None and (series.end is None or series.end < expected)

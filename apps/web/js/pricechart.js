@@ -442,8 +442,10 @@ export function priceChart({ symbol, height = 460, label = "", onCross = null, o
     const before = bars[i - 1]?.close ?? b.open;
     const move = b.close - before;
     const kind = move >= 0 ? "up" : "down";
+    // Averages are made of finished bars, so beside the unfinished one stands the value at the end of the line.
+    const settled = (values) => values[i] ?? (b.forming ? values[i - 1] : null);
     put(legend, h("div", null, h("b", null, symbol), "  ", h("span", null, timeText(stamps[i])), ["open", "high", "low", "close"].map((k) => h("span", null, `${k[0].toUpperCase()} `, h("b", { class: kind }, price(b[k])))), h("span", { class: kind }, `${move >= 0 ? "▲" : "▼"} ${num(Math.abs((move / before) * 100), 2)}%`), b.forming ? h("span", null, "not finished yet") : null, b.volume > 0 ? h("span", null, `Vol ${compact(b.volume)}`) : null),
-      extra.lines.length || extra.bands.length ? h("div", null, extra.lines.map((l) => h("span", { class: "line", data: { color: l.color } }, `${l.name} `, h("b", null, price(l.values[i])))), extra.bands.map((l) => h("span", { class: "line", data: { color: l.color } }, l.name))) : null);
+      extra.lines.length || extra.bands.length ? h("div", null, extra.lines.map((l) => h("span", { class: "line", data: { color: l.color } }, `${l.name} `, h("b", null, price(settled(l.values))))), extra.bands.map((l) => h("span", { class: "line", data: { color: l.color } }, l.name))) : null);
     for (const item of legend.querySelectorAll(".line")) item.style.setProperty("--tint", `var(--${item.dataset.color})`);
   }
 

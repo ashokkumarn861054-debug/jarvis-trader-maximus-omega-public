@@ -48,7 +48,9 @@ class ScreenshotService:
         self._ocr = ChartOCRExtractor()
         self._reader = ChartReader(
             None if market_data is None
-            else lambda symbol, frame, count: market_data.get_candles(symbol, frame, count, allow_simulated=False)
+            else lambda symbol, frame, count: market_data.with_unfinished_bar(
+                market_data.get_candles(symbol, frame, count, allow_simulated=False)
+            )
         )  # fmt: skip
 
     def annotate(self, raw: bytes) -> bytes:
