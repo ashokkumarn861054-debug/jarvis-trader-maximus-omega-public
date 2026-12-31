@@ -43,6 +43,11 @@ FIRST_VERSION = "1.0.0"
 VERSIONS: dict[str, str] = {
     # Official feeds and dates, quotations of headlines, and which items are in doubt.
     "news_and_events": "1.1.0",
+    # Reads the index that was asked about. Before, every question about an index was answered with the Nifty 50.
+    "index_market": "1.1.0",
+    # Say that an order cannot be split, where before they planned one part.
+    "vwap_execution": "1.1.0",
+    "twap_execution": "1.1.0",
 }
 
 _NEVER = "It does not place, change, or cancel an order, and it cannot change a limit or a permission."

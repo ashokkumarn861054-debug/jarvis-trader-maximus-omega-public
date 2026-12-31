@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from collections import Counter
 from dataclasses import replace
+from datetime import date
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -21,8 +23,19 @@ from core.contracts.vocabulary import Timeframe
 from core.exceptions import ApexError, InvalidRequestError, ProviderUnavailableError
 from core.money import plain
 from infrastructure.database.models import AnalysisRecord
-from services.agents.framework import AGENTS, AgentRequest, AgentResult, AgentStatus
-from services.agents.planner import TASKS, agents_for, classify, horizon, side_in, task
+from services.agents.everyday import (
+    CANNOT,
+    HELP,
+    account_lines,
+    headlines,
+    market_lines,
+    nearby,
+    not_tradable,
+    price_line,
+    reports,
+)
+from services.agents.framework import AGENTS, AgentRequest, AgentResult, AgentStatus, Need
+from services.agents.planner import TASKS, agents_for, classify, deed_in, horizon, side_in, task
 from services.agents.platform import Caller, PlatformData
 from services.agents.runner import AgentRunner
 from services.agents.tools import counted, number
@@ -39,8 +52,8 @@ from services.agents.weighing import (
 from services.ai_gateway.contracts import AIRequest, AITask
 from services.ai_gateway.gateway import AIGateway
 from services.ai_gateway.verification import problems_in
-from services.markets.instruments import Instrument, get_instrument
-from services.markets.names import instruments_in, quantity_in
+from services.markets.instruments import Instrument, MarketCategory, find_instrument, get_instrument
+from services.markets.names import contract_not_here, instruments_in, quantity_in, unknown_symbol
 from services.quantitative.portfolio import round_down
 
 log = logging.getLogger(__name__)
@@ -52,8 +65,10 @@ DISCLAIMER = (
 MAX_AGENTS = 25
 _WHICH = (
     "Which instrument do you mean? Use its name or symbol, such as Bitcoin, Nifty, or RELIANCE.NS. For any other share "
-    "on the NSE, add .NS to its symbol. You can also ask about your paper account or about the system."
+    "on the NSE, add .NS to its symbol. You can also ask about the market of today, your paper account, or the system."
 )
+#: Kinds of task whose answer starts with the price of the instrument.
+_PRICED = ("market_analysis", "trade_idea", "strategy_research", "execution", "news")
 
 
 class Plan(BaseModel):
@@ -103,7 +118,7 @@ class Supervisor:
         named = instruments_in(question)
         chosen = get_instrument(instrument).symbol if instrument else next(iter(named), None)
         plan, planned_by = self._plan(question, chosen, data.caller)
-        kind, chosen = task(plan.task), plan.instrument or chosen
+        kind, chosen, deed = task(plan.task), plan.instrument or chosen, deed_in(question)
         session_id = f"ask_{uuid.uuid4().hex[:20]}"
         answer: dict[str, Any] = {
             "session_id": session_id, "question": question, "task": kind.id, "task_title": kind.title,
@@ -111,8 +126,11 @@ class Supervisor:
             "timeframe": timeframe.value, "planned_by": planned_by, "disclaimer": DISCLAIMER,
         }  # fmt: skip
         if kind.needs_instrument and chosen is None:
-            answer.update(status="needs_instrument", answer=_WHICH, agents=[], answer_by="rules")
+            answer.update(status="needs_instrument", answer=_which(question, kind.id), agents=[], answer_by="rules")
             return answer
+        barred = not_tradable(data, chosen) if chosen is not None and kind.id in ("execution", "trade_idea") else None
+        if barred is not None and chosen is not None and get_instrument(chosen).category is MarketCategory.INDICES:
+            plan.agents = [] if kind.id == "execution" else plan.agents  # there is no order to plan
         request = AgentRequest(
             data.caller.user_id, chosen, timeframe, 600, data.simulated, {"task_planning": {"question": question}}
         )
@@ -122,7 +140,7 @@ class Supervisor:
             plan.agents = list(dict.fromkeys(["monte_carlo", *plan.agents]))[:MAX_AGENTS]
             ahead_for = {"monte_carlo": {"bars_ahead": ahead}, "time_series": {"bars_ahead": min(60, ahead)}}
             request = replace(request, timeframe=frame, params={**request.params, **ahead_for})
-        if kind.id == "execution" and chosen is not None:
+        if kind.id == "execution" and chosen is not None and plan.agents:
             order, sizing = self._order(question, chosen, request, data, session_id)
             answer["order"] = order
             request = replace(request, params={**request.params, **_order_params(plan.agents, order)})
@@ -142,10 +160,17 @@ class Supervisor:
                 answer["stand_in_instrument"] = stand_in
         view = weigh(results)
         proof = proof_of(results)
-        real = real_data(results, data.simulated)
-        proposal = None
+        today = data.platform.clock().date()
+        facts, facts_real = self._facts(kind.id, data, question, chosen, results, answer.get("order"))
+        # One made-up price makes the whole answer a made-up one.
+        real = min((r for r in (real_data(results, data.simulated), facts_real) if r is not None), default=None)
+        proposal: dict[str, Any] | None = None
         if kind.id == "trade_idea" and chosen is not None:
-            proposal = self.propose(data, chosen, view, results, real)
+            proposal = (
+                {"action": "no_trade", "reason": barred}
+                if barred is not None
+                else self.propose(data, chosen, view, results, real)
+            )
             proposal["proven"] = bool(proof["supported"])
         answer.update(
             status="ok",
@@ -161,22 +186,54 @@ class Supervisor:
             ],
             data={"real": real, "sources": price_sources(results)},
             proposal=proposal,
+            facts=facts,
         )
-        rules_text = _rules_answer(kind.id, chosen, results, view, proof, proposal, real)
+        rules_text = "\n".join(
+            filter(
+                None, [*facts, _rules_answer(kind.id, chosen, results, view, proof, proposal, real, bool(facts), today)]
+            )
+        )
         if "bars_ahead" in answer and chosen is not None:
             rules_text = (
                 _range_sentence(chosen, Timeframe(answer["timeframe"]), answer["bars_ahead"], results) + rules_text
             )
-        if "order" in answer and any(r.status is AgentStatus.OK for r in results):
-            rules_text = f"{_order_sentence(answer['order'])}\n{rules_text}"
         if answer["also_named"]:
             rules_text += (
                 f"\nThis answer is only about {chosen}. Ask about {', '.join(answer['also_named'])} separately."
             )
         answer.update(answer=rules_text, answer_by="rules", against=arguments_against(results, view))
-        self._write(question, answer, results, data.caller)
+        if kind.id != "help":
+            self._write(question, answer, results, data.caller)
+        # What was not done, and what the answer is not about, stands above it, whoever wrote it.
+        first = [CANNOT["no order" if deed == "order" and barred is not None else deed]] if deed is not None else []
+        wanted = contract_not_here(question) if chosen is not None and chosen in named else None
+        if wanted is not None:
+            first.append(f"This is about {chosen} itself. No {wanted} on it is available here.")
+        answer["answer"] = "\n".join([*first, answer["answer"]]).strip()
         self._keep(data, answer, view)
         return answer
+
+    def _facts(
+        self, kind: str, data: PlatformData, question: str, symbol: str | None, results: list[AgentResult],
+        order: dict[str, Any] | None,
+    ) -> tuple[list[str], bool | None]:  # fmt: skip
+        """The direct answer to an everyday question, and whether its prices are real. ``None`` without a price."""
+        if kind == "help":
+            return ([] if deed_in(question) else [HELP]), None
+        if kind == "market_overview":
+            return market_lines(data, question)
+        if kind in ("account", "portfolio_risk"):
+            return account_lines(data)
+        if symbol is None:
+            return (headlines(data) if kind == "news" else []), None
+        line, today = price_line(data, symbol) if kind in _PRICED else None, data.platform.clock().date()
+        lines = [line]
+        if kind == "execution":
+            plan = _order_sentence(order) if order is not None and _has_prices(results) else None
+            lines = [not_tradable(data, symbol), plan, line]
+        if kind == "news":
+            lines = [line or _no_price(symbol, results, today), *reports(data, symbol, why="why" in question.lower())]
+        return [text for text in lines if text is not None], None if line is None else not data.simulated
 
     # Planning --------------------------------------------------------------------------------------------------
 
@@ -305,7 +362,8 @@ class Supervisor:
         if not self._ai.available:
             return
         evidence = {
-            "instrument": answer["instrument"], "view": answer["view"], "proposal": answer["proposal"],
+            "instrument": answer["instrument"], "facts": answer["facts"],
+            "view": answer["view"], "proposal": answer["proposal"],
             "tests_of_prediction": answer["proof"],
             "data_is_real": answer["data"]["real"], "missing": answer["missing"],
             "agents": [
@@ -405,25 +463,85 @@ def _range_sentence(symbol: str, frame: Timeframe, ahead: int, results: list[Age
     )
 
 
+def _which(question: str, kind: str) -> str:
+    """What to say when an instrument is needed and none was recognized."""
+    unknown = unknown_symbol(question)
+    if unknown is not None:
+        return (
+            f"No list here has the symbol {unknown}. It may have ended, or it is written differently. The search on "
+            "the Markets page finds every instrument by its name."
+        )
+    if kind == "trade_idea":
+        return (
+            "I do not pick shares for you: no test here found a way to know the winners before. Name one, for example "
+            "“Should I buy Reliance?”, and I say what speaks for it and against it."
+        )
+    return _WHICH
+
+
+def _needs_prices(result: AgentResult) -> bool:
+    return Need.BARS in AGENTS[result.agent_id].needs
+
+
+def _has_prices(results: list[AgentResult]) -> bool:
+    return any(r.status is AgentStatus.OK and _needs_prices(r) for r in results)
+
+
+def _no_price(symbol: str, results: list[AgentResult], today: date) -> str:
+    """Why there is no price, what to set up for one, and what else has a price here."""
+    # "No D1 bars for XAUUSD. Set APEX_... to use ...": the second part is what a person can act on.
+    said = [r.summary for r in results if r.status is AgentStatus.NO_DATA and _needs_prices(r)]
+    own = next((m for m in said if m.startswith("No ") and symbol in m), next(iter(said), ""))
+    advice = own.split(f"for {symbol}. ", 1)[-1]
+    return (
+        f"No connected source has prices for {symbol} ({get_instrument(symbol).name}). {advice}{nearby(symbol, today)}"
+    )
+
+
+#: What stands between the direct answer and the lines of the agents.
+_RISK_AFTER = {
+    "news": "How it compares:", "market_overview": "Over the last weeks:", "account": "Its risk:",
+    "portfolio_risk": "Its risk:",
+}  # fmt: skip
+_HAS_ONLY = re.compile(r"\bonly (\d[\d,]*) are available")
+
+
+def _young(symbol: str, results: list[AgentResult]) -> str | None:
+    """What to say of an instrument that has not traded for long enough to be judged, such as a new contract."""
+    short = [m[1] for r in results if r.status is AgentStatus.NO_DATA and (m := _HAS_ONLY.search(r.summary))]
+    if len(short) < 3:
+        return None
+    item = get_instrument(symbol)
+    parent = find_instrument(item.underlying) if item.underlying else None
+    longer = f" {parent.symbol}, which it follows, has a longer history: ask about that." if parent else ""
+    return (
+        f"{symbol} has only {short[0]} daily prices. That is too few for {len(short)} of the checks, so nothing can be "
+        f"said about where it leans.{longer}"
+    )
+
+
 def _rules_answer(
     kind: str, symbol: str | None, results: list[AgentResult], view: dict[str, Any], proof: dict[str, list[str]],
-    proposal: dict[str, Any] | None, real: bool | None,
+    proposal: dict[str, Any] | None, real: bool | None, answered: bool, today: date,
 ) -> str:  # fmt: skip
-    """The answer written by fixed rules, used when no model is set up."""
+    """The answer written by fixed rules, used when no model is set up. ``answered``: direct facts stand above it."""
     done = [r for r in results if r.status is AgentStatus.OK]
+    blind = any(r.status is AgentStatus.NO_DATA and _needs_prices(r) for r in results) and not _has_prices(results)
+    if symbol is not None and blind and not answered:
+        # Reports or a time plan say nothing about a price that nobody has.
+        text = _no_price(symbol, results, today)
+        return f"I could not answer this, because {text[0].lower()}{text[1:]}"
     if not done:
-        unpriced = [r.summary for r in results if r.status is AgentStatus.NO_DATA]
-        if symbol is not None and unpriced:
-            # "No D1 bars for XAUUSD. Set APEX_... to use ...": the second part is what a person can act on.
-            own = next((m for m in unpriced if m.startswith("No ") and symbol in m), unpriced[0])
-            advice = own.split(f"for {symbol}. ", 1)[-1]
-            name = get_instrument(symbol).name
-            return f"I could not answer this, because no connected source has prices for {symbol} ({name}). {advice}"
-        return f"I could not answer this: {next((r.summary for r in results), 'Nothing could be run.')}"
+        return "" if answered or not results else f"I could not answer this: {results[0].summary}"
     lines = []
     if real is False:
         lines.append("Warning: these results rest on simulated prices and say nothing about any real market.")
-    if kind in ("market_analysis", "trade_idea") and symbol is not None:
+    if answered and kind in _RISK_AFTER:
+        lines.append(_RISK_AFTER[kind])
+    young = _young(symbol, results) if symbol is not None and not view["views"] else None
+    if young is not None and kind in ("market_analysis", "trade_idea"):
+        lines.append(young)
+    elif kind in ("market_analysis", "trade_idea") and symbol is not None:
         lines.append(f"{symbol}: the evidence {LEAN[view['label']]}" + (
             f", with {int(view['agreement'] * 100 + 0.5)}% of the weighted opinions agreeing."
             if view["agreement"] is not None else ".") + proof_sentence(proof))  # fmt: skip
@@ -434,6 +552,9 @@ def _rules_answer(
         regime = next((r for r in done if r.agent_id == "regime_detection"), None)
         if regime is not None and regime not in ranked[:4]:
             lines.append(f"- {regime.title}: {regime.summary}")
+    elif kind == "news":
+        # The reports themselves stand above. The rest says how unusual the move is, and how its market did.
+        lines += [f"- {r.title}: {r.summary}" for r in done if r.agent_id != "news_and_events"]
     elif kind == "price_range":
         lines.append(f"It does not say which way.{proof_sentence(proof)}")
         lines += [f"- {r.title}: {r.summary}" for r in done[:6]]
@@ -466,6 +587,6 @@ def _rules_answer(
             warnings.setdefault(warning, r.title)
     lines += [f"Warning from {title}: {warning}" for warning, title in list(warnings.items())[:3]]
     missing = sum(r.status in (AgentStatus.NO_DATA, AgentStatus.NEEDS_INPUT) for r in results)
-    if missing:
+    if missing and young is None:
         lines.append(f"{counted(missing, 'agent')} lacked data or figures from you.")
     return "\n".join(lines)

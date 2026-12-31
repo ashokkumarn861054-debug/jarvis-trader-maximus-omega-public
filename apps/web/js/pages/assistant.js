@@ -7,7 +7,7 @@ import { symbolBox } from "../symbolbox.js";
 import { button, card, check, chip, evidence, facts, field, h, load, money, notice, num, pageHead, pct, problem, put, select, table, when, words } from "../ui.js";
 
 const FRAMES = [["D1", "Daily"], ["W1", "Weekly"], ["H4", "4 hours"], ["H1", "1 hour"], ["M15", "15 minutes"], ["M5", "5 minutes"]];
-const EXAMPLES = ["Should I buy Reliance?", "How far could Nifty move in a month?", "How risky is my portfolio?", "Review my recent trades", "Is the system healthy?"];
+const EXAMPLES = ["How is Nifty today?", "Should I buy Reliance?", "What is the news on TCS?", "How far could Bitcoin move in a week?", "How is my paper account doing?", "What can you do?"];
 const LEAN = { leans_up: "▲ Leans up", leans_down: "▼ Leans down", mixed: "Mixed", no_view: "No view" };
 const list = (items) => h("ul", { class: "plain" }, items.map((x) => h("li", null, x)));
 
@@ -30,7 +30,7 @@ function answerView(answer, ctx) {
   return h("div", { class: "stack" },
     h("div", { class: "row" }, h("strong", null, answer.task_title), answer.instrument ? chip(answer.instrument, "plain") : null, view && view.label !== "no_view" ? chip(LEAN[view.label], "plain") : null, evidence(answer.answer_by === "rules" ? "calculated" : "model")),
     data?.real === false ? notice("warn", "Simulated prices", "This answer rests on made-up practice prices and says nothing about the market.") : null,
-    data?.real === null ? h("p", { class: "small muted" }, "No price was used for this answer.") : null,
+    data?.real === null && agents.length ? h("p", { class: "small muted" }, "No price was used for this answer.") : null,
     prose(answer.answer),
     answer.stand_in_instrument ? h("p", { class: "small muted" }, `Checks that need prices used ${answer.stand_in_instrument}.`) : null,
     view && view.views ? h("p", { class: "small muted" }, `Score ${num(view.score, 2)} on a scale of -1 to 1, strength ${pct(view.confidence * 100, 0)}, ${view.agreement === null ? "" : `agreement ${pct(view.agreement * 100, 0)}, `}from ${view.views} opinions.`) : null,

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from core.contracts.vocabulary import Timeframe
 from services.markets.instruments import Instrument, MarketCategory, get_instrument
+from services.markets.names import instrument_in
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,24 @@ _HOW_FAR = re.compile(
     rf"|\b(?:predict|forecast)\b.*(?:\bprices?\b|{_SPAN.pattern})"
 )
 
+#: "What can you do?"
+_HELP = re.compile(
+    r"^ (?:please )?help(?: me)?(?: please)?[ ?!.]*$|\bwhat (?:all |else )?(?:can|could|do) you do\b"
+    r"|\bwhat (?:can|could|should|may) i ask\b|\b(?:who|what) are you\b"
+    r"|\bhow (?:do|can|should) i (?:use|start) (?:this|you|it)\b|\bhow (?:do|does) (?:this|you|it|the app) work\b"
+)
+#: "How much have I made?", "How is my TCS position doing?", "What do I own?"
+_OWN = re.compile(
+    r"\bhow much (?:money |cash |profit )?(?:have|did|do|am) i\b"
+    r"|\bwhat (?:do|am|did) i (?:own|hold|holding|have|make|earn)\b"
+    r"|\bhow (?:is|are|was|were) my\b.*\b(?:doing|going|performing)\b|\bam i (?:in|up|down|making|losing|winning)\b"
+)
+#: "Why is TCS up today?" What was reported is all that can be said about it.
+_WHY = re.compile(
+    r"\bwhy (?:is|are|was|were|has|have|did|does|do)\b.*\b(?:up|down|high|low|higher|lower|red|green|ris\w+|rose|"
+    r"fall\w*|fell|drop\w*|crash\w*|jump\w*|gain\w*|los(?:e|t|ing)|mov\w+|surg\w+|plung\w+|climb\w*|sink\w*|sank)\b"
+)
+
 _ANALYSIS = (
     "trend", "market_structure", "support_resistance", "momentum", "volatility", "volume", "multi_timeframe",
     "regime_detection", "indicator_confluence", "technical_signal_validation", "intermarket_relationships",
@@ -49,6 +68,7 @@ _ANALYSIS = (
 )  # fmt: skip
 
 TASKS: tuple[TaskKind, ...] = (
+    TaskKind("help", "Say what you can ask", False, (), (), _HELP),
     TaskKind(
         "system_check",
         "Check the application itself",
@@ -109,6 +129,27 @@ TASKS: tuple[TaskKind, ...] = (
             "can the ai trade",
             "permission",
         ),
+    ),  # fmt: skip
+    TaskKind(
+        "account",
+        "Show how the paper account is doing",
+        False,
+        ("exposure_monitoring", "drawdown_monitoring", "concentration_risk", "execution_quality"),
+        (
+            "my profit",
+            "my loss",
+            "my gain",
+            "my p&l",
+            "my pnl",
+            "p&l",
+            "pnl",
+            "profit and loss",
+            "my balance",
+            "my holding",
+            "my orders",
+            "my trades",
+        ),
+        _OWN,
     ),  # fmt: skip
     TaskKind(
         "portfolio_risk",
@@ -226,7 +267,18 @@ TASKS: tuple[TaskKind, ...] = (
             "market_order_safeguards",
         ),
         ("should i buy", "should i sell", "buy or sell", "trade", "entry", "enter", "go long", "go short", "invest"),
+        re.compile(r"^ (?:buy|sell)\b.*\?"),
     ),  # fmt: skip
+    TaskKind(
+        "news",
+        "Show what was reported",
+        False,
+        ("news_and_events", "anomaly_detection"),
+        ("news", "headline", "announce", "press release"),
+        _WHY,
+    ),
+    # Chosen when a question is about "the market" and names no instrument.
+    TaskKind("market_overview", "Show the markets of today", False, ("global_market_monitoring",), ()),
     TaskKind(
         "market_analysis",
         "Describe what a market is doing",
@@ -277,9 +329,55 @@ _HOW_MUCH = re.compile(
 )
 
 
-def classify(question: str) -> str:
+#: "Please buy 10 TCS", "Close all my positions", "Alert me at 3,500": a deed is asked for, not an answer.
+_POLITE = re.compile(
+    r"^(?:(?:ok|okay|now|just|jarvis|hey|hi|please|pls|kindly|can you|could you|will you|would you|i want you to|"
+    r"i want to|i would like to|i'd like to|go ahead and|let us|let's)[ ,]+)+"
+)
+_DEEDS = (
+    ("alert", re.compile(
+        r"(?:alert|notify|remind|warn|inform) me\b|(?:tell me|let me know) (?:when|if|once|as soon as)\b"
+        r"|(?:set|create|make|add|put) (?:an? |the |up an? )?(?:price )?(?:alert|alarm|reminder|notification)\b")),
+    ("position", re.compile(
+        r"(?:close|exit)(?! (?:price|strateg|plan|to|at|of|or|and|time)\w*\b)\b|square[ -]?off\b|liquidate\b"
+        r"|cancel\b|(?:modify|move|change|raise|lower|set|put|add|remove) (?:an? |the |my )*(?:stop|target|order|limit)"
+        r"\b")),
+    ("order", re.compile(
+        r"(?:buy|sell|short|purchase)(?![ -](?:or|and|signal|price|pressure|zone|side|term|position)\w*\b)\b"
+        r"|(?:place|book|make|send|submit|execute|put in) (?:an? |the |my )*(?:\w+ )?(?:order|trade)\b")),
+)  # fmt: skip
+
+
+def deed_in(question: str) -> str | None:
+    """What a request wants done: "order", "position", or "alert". Nothing here can do any of it.
+
+    "Buy TCS?" with a question mark asks for advice. "Can you buy TCS?" asks for the deed.
+    """
+    text = " ".join(question.lower().split())
+    polite = _POLITE.match(text)
+    rest = text[polite.end() :] if polite else text
+    if text.endswith("?") and polite is None:
+        return None
+    return next((name for name, form in _DEEDS if form.match(rest)), None)
+
+
+_OF_A_DEED = {"order": "execution", "position": "account", "alert": "help"}
+
+
+def classify(question: str, instrument: str | None = None) -> str:
     """The first kind of task whose words or form the question has, or else a look at the market."""
     text = f" {' '.join(question.lower().split())} "
+    kind = _OF_A_DEED.get(deed_in(question) or "") or _kind_of(text)
+    if instrument is None and task(kind).needs_instrument and re.search(r"\bmarkets?\b", text) and not _names(question):
+        return "market_overview"
+    return kind
+
+
+def _names(question: str) -> bool:
+    return instrument_in(question) is not None
+
+
+def _kind_of(text: str) -> str:
     if _HOW_MUCH.search(text):
         return "execution"
     for item in TASKS:
@@ -317,7 +415,9 @@ def side_in(question: str) -> str:
 def agents_for(kind: str, instrument: str | None) -> list[str]:
     """The agents that answer this kind of task, with the ones that know this kind of market first."""
     chosen = task(kind)
+    if kind == "news" and instrument is None:
+        return []  # the headlines alone are the answer
     special: tuple[str, ...] = ()
-    if instrument is not None and kind in ("market_analysis", "trade_idea"):
+    if instrument is not None and kind in ("market_analysis", "trade_idea", "news"):
         special = MARKET_AGENTS.get(get_instrument(instrument).category, ())
     return list(dict.fromkeys([*special, *chosen.agents]))

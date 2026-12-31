@@ -27,7 +27,7 @@ _SPARK = 30
 _SPANS = {"week": 5, "month": 21, "quarter": 63, "year": 252}
 
 
-def _reading(instrument: Instrument, quote: MarketQuote, series: CandleSeries | None) -> dict[str, Any]:
+def reading(instrument: Instrument, quote: MarketQuote, series: CandleSeries | None) -> dict[str, Any]:
     last = quote.last if quote.last is not None else quote.mid
     out: dict[str, Any] = {
         "previous_close": None, "change": None, "change_pct": None, "spark": [], "returns_pct": {},
@@ -101,7 +101,7 @@ def _one(market: MarketDataService, symbol: str) -> dict[str, Any]:
         "category": instrument.category.value,
         "sector": instrument.sector,
         "calendar": instrument.calendar_id,
-        **_reading(instrument, quote, series),
+        **reading(instrument, quote, series),
     }
 
 

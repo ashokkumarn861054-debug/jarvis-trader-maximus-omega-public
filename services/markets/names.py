@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from services.markets.instruments import Listed, all_instruments, find_instrument, front_contract, listed
 
@@ -66,6 +66,15 @@ _BEFORE = re.compile(rf"{_NUMBER}\s*(?:{_PIECES}\s+(?:of\s+)?(?:the\s+)?)?$")
 _ANYWHERE = re.compile(rf"{_NUMBER}\s*{_PIECES}\b")
 #: A symbol that is also an ordinary word.
 _PLAIN_WORDS = {"event"}
+#: "Reliance futures" and "a Nifty option" are contracts, and neither the share nor the index.
+_CONTRACT = re.compile(r"(?:'s)?\s+(?:index\s+|stock\s+|share\s+)?(futures?|futs?|options?)\b")
+#: The general name of a contract, for when the exchange's list with every single one was not read.
+_ANY_CONTRACT = {
+    ("NIFTY50", "future"): "NIFTYFUT", ("BANKNIFTY", "future"): "BANKNIFTYFUT", ("NIFTY50", "option"): "NIFTYOPT",
+    ("SPY", "option"): "SPYOPT", ("XAUUSD", "future"): "GC",
+}  # fmt: skip
+#: A complete symbol of an Indian exchange, such as TATAPOWER.NS, NIFTY-IT.IX, or NIFTY-25JAN27.FUT.
+_SYMBOL = r"[a-z0-9&\-]{1,30}\.(?:ns|bo|ix|b?fut|mcx)"
 
 
 @dataclass(frozen=True)
@@ -74,6 +83,10 @@ class _Mention:
     word: str
     code: str
     is_amount: bool
+
+    @property
+    def end(self) -> int:
+        return self.start + len(self.word)
 
 
 def _listed() -> dict[str, str]:
@@ -95,7 +108,8 @@ def _pattern(words: Iterable[str]) -> re.Pattern[str]:
     for word in sorted(words, key=len, reverse=True):
         other = rf"(?!\s+(?:{_OTHERS[word]})\b)" if word in _OTHERS else ""
         parts.append(re.escape(word) + other)
-    return re.compile(rf"(?<![a-z0-9&])(?:[a-z0-9&\-]{{1,20}}\.(?:ns|bo)|{'|'.join(parts)})(?![a-z0-9&])")
+    # A complete symbol comes first: NIFTY-25JAN27.FUT is one contract, and neither "Nifty" nor its index.
+    return re.compile(rf"(?<![a-z0-9&])(?:{_SYMBOL}|{'|'.join(parts)})(?![a-z0-9&])")
 
 
 _NAMES = {**_EVERYDAY, **_listed()}
@@ -110,21 +124,21 @@ def _pair(first: str, second: str) -> str | None:
     return None
 
 
-def _from_money(mentions: list[_Mention], *, amounts: bool) -> Iterator[tuple[int, str]]:
+def _from_money(mentions: list[_Mention], *, amounts: bool) -> Iterator[tuple[int, int, str]]:
     left = [m for m in mentions if amounts or not m.is_amount]
     while left:
         first = left.pop(0)
         for other in left:
             symbol = _pair(first.code, other.code) if other.code != first.code else None
             if symbol is not None:
-                yield first.start, symbol
+                yield first.start, max(first.end, other.end), symbol
                 left = [m for m in left if m.code not in (first.code, other.code)]
                 break
         else:
             if first.word not in _NEVER_ALONE and not first.is_amount:
                 symbol = _pair(first.code, "USD")
                 if symbol is not None:
-                    yield first.start, symbol
+                    yield first.start, first.end, symbol
 
 
 #: Capital letters that mean something else in a question about markets, although a share has the same code.
@@ -155,12 +169,12 @@ def _company_names() -> dict[str, str]:
     return _named[1]
 
 
-def _in_lists(text: str) -> list[tuple[int, str]]:
-    """Shares that a text names by the exchange's code or by the company's name."""
+def _in_lists(text: str) -> list[tuple[int, int, str]]:
+    """Shares that a text names by the exchange's code or by the company's name, with where the name starts and ends."""
     if not listed():
         return []
-    found = [(m.start(), f"{m.group()}.NS") for m in _CODE.finditer(text) if m.group() not in _NOT_SHARES]
-    found = [(start, symbol) for start, symbol in found if symbol in listed()]
+    found = [(m.start(), m.end(), f"{m.group()}.NS") for m in _CODE.finditer(text) if m.group() not in _NOT_SHARES]
+    found = [row for row in found if row[2] in listed()]
     names, words = _company_names(), list(_WORD.finditer(text.lower()))
     taken: set[int] = set()
     for length in (5, 4, 3, 2):
@@ -168,22 +182,67 @@ def _in_lists(text: str) -> list[tuple[int, str]]:
             # "State Bank of India" is one company, although "Bank of India" is another.
             symbol = None if i in taken else names.get(" ".join(w.group() for w in words[i : i + length]))
             if symbol is not None:
-                found.append((words[i].start(), symbol))
+                found.append((words[i].start(), words[i + length - 1].end(), symbol))
                 taken.update(range(i, i + length))
     return found
+
+
+def _today() -> date:
+    return datetime.now(UTC).date()
 
 
 def _now_traded(symbol: str) -> str:
     """The contract that ends next, where the general name of a future is all that was said."""
     index = {"NIFTYFUT": "NIFTY50", "BANKNIFTYFUT": "BANKNIFTY"}.get(symbol)
-    contract = front_contract(index, datetime.now(UTC).date()) if index else None
+    contract = front_contract(index, _today()) if index else None
     return contract.symbol if contract is not None else symbol
+
+
+def _contract_after(name_ends: int, lower: str) -> str | None:
+    """ "future" or "option", when that word follows a name directly."""
+    after = _CONTRACT.match(lower, name_ends)
+    return None if after is None else "option" if after[1].startswith("option") else "future"
+
+
+def _contract_of(symbol: str, kind: str | None) -> str:
+    """The contract that the words after a name ask for, or the instrument itself where there is none."""
+    if kind is None or _is_contract(symbol):
+        return symbol
+    first = front_contract(symbol, _today()) if kind == "future" else None
+    return first.symbol if first is not None else _ANY_CONTRACT.get((symbol, kind), symbol)
+
+
+def _is_contract(symbol: str) -> bool:
+    item = find_instrument(symbol)
+    return item is not None and item.quantity_unit == "contracts"
+
+
+def contract_not_here(text: str) -> str | None:
+    """ "future" or "option", when a text asks for one on an instrument that has none here.
+
+    Then only the instrument itself can be looked at, and whoever answers must say so.
+    """
+    lower = text.lower()
+    for _, end, symbol in _named_in(text):
+        kind = _contract_after(end, lower)
+        if kind is not None and not _is_contract(_contract_of(symbol, kind)):
+            return kind
+    return None
 
 
 def _found(text: str) -> list[tuple[int, str]]:
     """Where each instrument is named, and its symbol."""
     lower = text.lower()
-    found: list[tuple[int, str]] = []
+    return [
+        (start, _now_traded(_contract_of(symbol, _contract_after(end, lower))))
+        for start, end, symbol in _named_in(text)
+    ]  # fmt: skip
+
+
+def _named_in(text: str) -> list[tuple[int, int, str]]:
+    """Where each name starts and ends, and what it stands for."""
+    lower = text.lower()
+    found: list[tuple[int, int, str]] = []
     money: list[_Mention] = []
     for match in _WORDS.finditer(lower):
         word, start = match.group(), match.start()
@@ -194,15 +253,15 @@ def _found(text: str) -> list[tuple[int, str]]:
         elif word in _NAMES:
             # "CL" is crude oil, but "cl" may be anything.
             if len(word) > 2 or word == "lt" or text[start : start + len(word)].isupper():
-                found.append((start, _NAMES[word]))
+                found.append((start, match.end(), _NAMES[word]))
         else:
             share = find_instrument(word)
             if share is not None:
-                found.append((start, share.symbol))
+                found.append((start, match.end(), share.symbol))
     found += _from_money(money, amounts=False)
     if not found:
         found += _in_lists(text) or _from_money(money, amounts=True)
-    return sorted((start, _now_traded(symbol)) for start, symbol in found)
+    return sorted(found)
 
 
 def instruments_in(text: str) -> list[str]:
@@ -213,6 +272,12 @@ def instruments_in(text: str) -> list[str]:
 def instrument_in(text: str) -> str | None:
     """The first instrument that a text names."""
     return next(iter(instruments_in(text)), None)
+
+
+def unknown_symbol(text: str) -> str | None:
+    """A complete symbol in a text that no list here has, for example a contract that has ended."""
+    words = re.findall(rf"(?<![a-z0-9&]){_SYMBOL}(?![a-z0-9&])", text.lower())
+    return next((word.upper() for word in words if find_instrument(word) is None), None)
 
 
 def quantity_in(text: str) -> float | None:

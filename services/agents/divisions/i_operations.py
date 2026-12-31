@@ -42,7 +42,7 @@ class QuestionParams(AgentParams):
 )
 def task_planning(ctx: AgentContext, params: QuestionParams) -> AgentOutput:
     instrument = instrument_in(params.question) or (ctx.instrument.symbol if ctx.has_instrument else None)
-    kind = task(classify(params.question))
+    kind = task(classify(params.question, instrument))
     agents = agents_for(kind.id, instrument)
     missing = kind.needs_instrument and instrument is None
     return AgentOutput(

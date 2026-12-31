@@ -259,7 +259,9 @@ def vwap_execution(ctx: AgentContext, params: SliceParams) -> AgentOutput:
     schedule = [{"start": t, "quantity": q} for t, q in zip(times, parts, strict=True) if q > 0]
     share = max(parts) / quantity
     return AgentOutput(
-        f"{counted(len(schedule), 'part')} between {start.astimezone(zone):%H:%M} and "
+        "The order is too small to split, so it goes in one piece."
+        if len(schedule) == 1
+        else f"{counted(len(schedule), 'part')} between {start.astimezone(zone):%H:%M} and "
         f"{end.astimezone(zone):%H:%M %Z}; the largest is {percent(share, 0)} of the order, when most volume usually "
         "trades.",
         {
@@ -299,7 +301,9 @@ def twap_execution(ctx: AgentContext, params: TimeParams) -> AgentOutput:
     fits = start + timedelta(minutes=params.minutes) <= end
     schedule = [{"time": t, "quantity": q} for t, q in zip(times, parts, strict=True) if q > 0]
     return AgentOutput(
-        f"{counted(len(schedule), 'nearly equal part')}, about every {gap / 60:.0f} minutes"
+        "The order is too small to split, so it goes in one piece."
+        if len(schedule) == 1
+        else f"{counted(len(schedule), 'nearly equal part')}, about every {gap / 60:.0f} minutes"
         + (", inside the session." if fits else ". The period is longer than the rest of the session."),
         {"schedule": schedule, "every_minutes": gap / 60, "ends_in_session": fits},
         warnings=[] if fits else ["Shorten the period or start at the next open."],

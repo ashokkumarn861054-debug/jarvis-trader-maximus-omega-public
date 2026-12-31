@@ -5,7 +5,7 @@ import { moves, pulse, quoteTable } from "../quotes.js";
 import { positionColumns } from "../ticket.js";
 import { ago, card, chip, h, input, keepFresh, load, money, notice, num, pct, put, share, signed, stat, stats, table } from "../ui.js";
 
-const EXAMPLES = ["Should I buy Reliance?", "How risky is my portfolio?", "Is the system healthy?"];
+const EXAMPLES = ["How is the market today?", "Should I buy Reliance?", "How is my paper account doing?"];
 
 export async function page(root, _params, ctx) {
   const notes = h("div", { class: "stack" });

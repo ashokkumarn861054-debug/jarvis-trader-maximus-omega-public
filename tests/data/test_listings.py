@@ -31,7 +31,7 @@ from services.markets.instruments import (
     search_instruments,
 )
 from services.markets.listings import Kind, ListingBook, read_listings
-from services.markets.names import instruments_in
+from services.markets.names import contract_not_here, instruments_in
 from tests.support.server import running_server
 
 NOW = datetime(2026, 12, 30, 6, 0, tzinfo=UTC)
@@ -248,6 +248,26 @@ def test_the_best_match_comes_first_and_a_question_can_name_any_share(book: List
     assert instruments_in("SUZLON or RELIANCE?") == ["RELIANCE.NS"]  # the known names are enough
     assert instruments_in("Is SUZLON a good BUY?") == ["SUZLON.NS"]
     assert instruments_in("should I buy now") == []
+
+
+def test_a_question_about_a_contract_finds_that_contract(book: ListingBook) -> None:
+    book.refresh()
+    for symbol in (
+        "NIFTY-25JAN27.FUT",
+        "NIFTY-23FEB27.FUT",
+        "RELIANCE-25JAN27.FUT",
+        "USDINR-25JAN27.FUT",
+        "NIFTY-IT.IX",
+    ):
+        assert instruments_in(f"How is {symbol} today?") == [symbol]
+    # A general name means the one that ends next.
+    assert instruments_in("NIFTY future") == ["NIFTY-25JAN27.FUT"]
+    assert instruments_in("Should I buy Reliance futures or USDINR futures?") == [
+        "RELIANCE-25JAN27.FUT", "USDINR-25JAN27.FUT",
+    ]  # fmt: skip
+    assert (instruments_in("Tata Power futures"), contract_not_here("Tata Power futures")) == (
+        ["TATAPOWER.NS"], "future",
+    )  # fmt: skip
 
 
 @pytest.mark.parametrize(

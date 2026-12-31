@@ -241,7 +241,9 @@ def test_a_trade_question_ends_in_a_proposal_at_most(server: Server) -> None:
     assert answer["proposal"]["action"] in {"no_trade", "consider_paper_order", "consider_closing"}
     assert "Signal check" in answer["proof"]["tested"]
     assert answer["proposal"]["proven"] is bool(answer["proof"]["supported"])
-    assert "predict" in answer["answer"].splitlines()[0]
+    price, view = answer["answer"].splitlines()[:2]
+    assert f"{SHARE} (Reliance Industries) is at 1,000.00 INR" in price
+    assert "predict" in view, "the direction never stands without what it is worth"
     if answer["proposal"]["action"] == "consider_paper_order":
         assert answer["proposal"]["requires_your_approval"] is True
         assert answer["proposal"]["order"]["side"] in {"BUY", "SELL"}

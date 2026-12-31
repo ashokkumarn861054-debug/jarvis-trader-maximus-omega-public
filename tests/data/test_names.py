@@ -2,7 +2,7 @@
 
 import pytest
 
-from services.markets.names import instrument_in, instruments_in, quantity_in
+from services.markets.names import contract_not_here, instrument_in, instruments_in, quantity_in, unknown_symbol
 
 
 @pytest.mark.parametrize(
@@ -35,6 +35,33 @@ def test_everyday_names_find_their_instrument(text: str, symbol: str) -> None:
 )  # fmt: skip
 def test_a_name_of_something_else_finds_nothing(text: str) -> None:
     assert instruments_in(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "symbol"),
+    [
+        ("NIFTY future", "NIFTYFUT"), ("How are Nifty futures?", "NIFTYFUT"), ("bank nifty fut", "BANKNIFTYFUT"),
+        ("a Nifty option", "NIFTYOPT"), ("SPY options", "SPYOPT"), ("gold future", "GC"),
+    ],
+)  # fmt: skip
+def test_a_contract_is_not_what_it_follows(text: str, symbol: str) -> None:
+    assert instruments_in(text) == [symbol]
+    assert contract_not_here(text) is None
+
+
+def test_a_contract_that_is_not_here_is_said_to_be_missing() -> None:
+    """Without the exchange's list there is no future on a share. The share is looked at, and the answer says so."""
+    assert (instruments_in("Reliance futures"), contract_not_here("Reliance futures")) == (["RELIANCE.NS"], "future")
+    assert (instruments_in("bank nifty options"), contract_not_here("bank nifty options")) == (["BANKNIFTY"], "option")
+    assert contract_not_here("What are my options with Reliance?") is None
+
+
+def test_a_complete_symbol_that_nobody_knows_is_never_shortened_to_another() -> None:
+    """Before, NIFTY-25JAN26.FUT was read as "Nifty", and the answer was about the index."""
+    for symbol in ("NIFTY-25JAN26.FUT", "NIFTY-IT.IX", "GOLD-05FEB26.MCX", "SENSEX-29JAN26.BFUT"):
+        text = f"How many {symbol} should I buy?"
+        assert (instruments_in(text), unknown_symbol(text)) == ([], symbol)
+    assert unknown_symbol("How is WIPRO.NS?") is None
 
 
 def test_an_amount_of_money_is_not_the_instrument() -> None:

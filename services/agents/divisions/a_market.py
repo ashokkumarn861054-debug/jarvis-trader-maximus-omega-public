@@ -250,7 +250,8 @@ def commodity_market(ctx: AgentContext, params: AgentParams) -> AgentOutput:
 @A.agent(
     "index_market",
     "Index analysis",
-    purpose="Reads the health of the home market's index and compares expected with actual volatility.",
+    purpose="Reads the health of an index, the asked one or the home market's, and compares expected with actual "
+    "volatility.",
     method="Distance from the yearly high, 200-day average, and the volatility index minus realized volatility",
     needs=_GROUP,
     outputs={
@@ -265,6 +266,8 @@ def commodity_market(ctx: AgentContext, params: AgentParams) -> AgentOutput:
 )
 def index_market(ctx: AgentContext, params: AgentParams) -> AgentOutput:
     symbol = "SPY" if ctx.has_instrument and ctx.instrument.category is MarketCategory.GLOBAL_EQUITIES else "NIFTY50"
+    if ctx.has_instrument and ctx.instrument.category is MarketCategory.INDICES and ctx.instrument.symbol != "INDIAVIX":
+        symbol = ctx.instrument.symbol  # a question about one index is not answered with another
     series = ctx.daily(260, symbol=symbol, minimum=200)
     below = float(1 - series.closes[-1] / series.closes[-252:].max())
     above = float(series.closes[-1] / series.closes[-200:].mean() - 1)

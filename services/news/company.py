@@ -40,6 +40,10 @@ _AGAIN = {UPSTOX: timedelta(minutes=15), ALPHA_VANTAGE: timedelta(hours=6)}
 _UPSTOX_HOSTS = frozenset({"upstox.com", "www.upstox.com"})
 _IST = ZoneInfo("Asia/Kolkata")
 _DATES_AHEAD = timedelta(days=60)
+_NEWS_OF = {
+    UPSTOX: "News of Indian companies comes through your own Upstox account.",
+    ALPHA_VANTAGE: "News about US shares, coins, and currencies comes with your own Alpha Vantage key.",
+}
 #: These change what one share is, so its price moves by the ratio on that day.
 _NEW_SCALE = ("split", "bonus", "rights", "consolidation", "demerger")
 
@@ -104,6 +108,12 @@ class CompanyNews:
                 else "Set APEX_ALPHA_VANTAGE_API_KEY. The key is free for personal use on one account.",
             },
         ]  # fmt: skip
+
+    def missing(self, user_id: str, item: Instrument) -> str | None:
+        """What to connect for reports about this one instrument, when nothing that has them is connected."""
+        source = UPSTOX if self._is_indian(item) else ALPHA_VANTAGE if AlphaVantageProvider.news_name(item) else None
+        row = next((c for c in self.connections(user_id) if c["key"] == source and not c["connected"]), None)
+        return None if row is None else f"{_NEWS_OF[row['key']]} {row['detail']}"
 
     # Reading ---------------------------------------------------------------------------------------------
 

@@ -231,6 +231,10 @@ class NewsService:
 
     # For one instrument -----------------------------------------------------------------------------------
 
+    def missing_connection(self, user_id: str, item: Instrument) -> str | None:
+        """What the person could connect to get reports about this one instrument."""
+        return self._company.missing(user_id, item) if self._company is not None else None
+
     def for_instrument(self, user_id: str, item: Instrument) -> dict[str, Any]:
         now = self._clock()
         problems = self._company.update(user_id, item) if self._company is not None else []
