@@ -1,9 +1,9 @@
 {
- "checked_at": "2026-12-31T06:27:49+00:00",
- "commit": "b4ecc8c15aa4d6736f2a05bf3e97e71cd306e54c6fc6a3b65a22f1b35e8af012",
+ "checked_at": "2026-12-31T07:09:36+00:00",
+ "commit": "a383e5cb4f75c00b16fc06b7715c7e721e187e254634801d62ed22c318a033fc",
  "files_changed_since": 0,
  "command": "python scripts/verify.py --parts 4 --save-times",
- "seconds": 248,
+ "seconds": 272,
  "versions": {
   "Python": "3.11.18",
   "system": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
@@ -21,12 +21,12 @@
   "pytest": "9.2.0"
  },
  "tests": {
-  "selected": 2781,
+  "selected": 2784,
   "failed": 0,
   "skipped": 2,
   "levels": {
-   "L0": 1357,
-   "L1": 1422
+   "L0": 1358,
+   "L1": 1424
   },
   "left_out": [
    "tests.companion.test_hologram::test_windows_reads_a_sentence_and_tells_each_word: the voices are a part of Windows",
@@ -37,7 +37,7 @@
   {
    "name": "format",
    "state": "passed",
-   "detail": "413 files already formatted",
+   "detail": "414 files already formatted",
    "seconds": 0.2,
    "command": "ruff format --check ."
   },
@@ -45,98 +45,98 @@
    "name": "lint",
    "state": "passed",
    "detail": "All checks passed!",
-   "seconds": 0.2,
+   "seconds": 0.1,
    "command": "ruff check ."
   },
   {
    "name": "types",
    "state": "passed",
-   "detail": "Success: no issues found in 261 source files",
-   "seconds": 25.6,
+   "detail": "Success: no issues found in 262 source files",
+   "seconds": 24.0,
    "command": "mypy core services adapters infrastructure apps scripts start.py"
   },
   {
    "name": "secrets in the files",
    "state": "passed",
    "detail": "SECURITY_SCAN_PASS tracked_secrets=0 live_trading_enabled=False installed_packages=114",
-   "seconds": 0.3,
+   "seconds": 0.6,
    "command": "python -m scripts.security_scan"
   },
   {
    "name": "security rules",
    "state": "passed",
    "detail": "nothing found",
-   "seconds": 8.3,
+   "seconds": 8.7,
    "command": "bandit -q -r core services adapters infrastructure apps scripts"
   },
   {
    "name": "known vulnerabilities",
    "state": "passed",
    "detail": "No known vulnerabilities found, 1 ignored",
-   "seconds": 2.8,
+   "seconds": 1.1,
    "command": "pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940"
   },
   {
    "name": "web scripts",
    "state": "passed",
    "detail": "45 files",
-   "seconds": 0.6,
+   "seconds": 0.7,
    "command": "node --check on every file of apps/web"
   },
   {
    "name": "migrations",
    "state": "passed",
    "detail": "up, down, and up again",
-   "seconds": 2.7,
+   "seconds": 2.5,
    "command": "python -m scripts.migrate; alembic downgrade base; alembic upgrade head"
   },
   {
-   "name": "tests 3/4",
+   "name": "tests 4/4",
    "state": "passed",
-   "detail": "561 passed, 2220 deselected in 217.05s (0:03:37)",
-   "seconds": 220.9,
-   "command": null
-  },
-  {
-   "name": "tests 2/4",
-   "state": "passed",
-   "detail": "620 passed, 2161 deselected in 217.64s (0:03:37)",
-   "seconds": 220.9,
+   "detail": "802 passed, 2 skipped, 1980 deselected in 221.56s (0:03:41)",
+   "seconds": 226.9,
    "command": null
   },
   {
    "name": "tests 1/4",
    "state": "passed",
-   "detail": "906 passed, 1875 deselected in 217.78s (0:03:37)",
-   "seconds": 221.2,
+   "detail": "459 passed, 2325 deselected in 232.61s (0:03:52)",
+   "seconds": 237.5,
    "command": null
   },
   {
-   "name": "tests 4/4",
+   "name": "tests 2/4",
    "state": "passed",
-   "detail": "692 passed, 2 skipped, 2087 deselected in 225.74s (0:03:45)",
-   "seconds": 229.7,
+   "detail": "809 passed, 1975 deselected in 243.57s (0:04:03)",
+   "seconds": 248.1,
+   "command": null
+  },
+  {
+   "name": "tests 3/4",
+   "state": "passed",
+   "detail": "712 passed, 2072 deselected in 245.99s (0:04:05)",
+   "seconds": 249.7,
    "command": null
   },
   {
    "name": "all tests together",
    "state": "passed",
-   "detail": "2781 of 2781 tests ran, 0 failed, 2 skipped",
-   "seconds": 8.0,
+   "detail": "2784 of 2784 tests ran, 0 failed, 2 skipped",
+   "seconds": 9.0,
    "command": "pytest"
   },
   {
    "name": "coverage",
    "state": "passed",
-   "detail": "TOTAL 28876 1339 95%",
-   "seconds": 2.0,
+   "detail": "TOTAL 28924 1341 95%",
+   "seconds": 2.2,
    "command": "coverage report"
   },
   {
    "name": "the running server",
    "state": "passed",
    "detail": "SMOKE_PASS version=5.0.0 agents_run=15 connection_tools=12 audit_events=4",
-   "seconds": 8.4,
+   "seconds": 11.1,
    "command": "python -m scripts.live_smoke_test"
   }
  ]

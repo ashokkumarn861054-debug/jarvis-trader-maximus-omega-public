@@ -57,6 +57,19 @@ RELIANCE and previews a paper order from the command line.
 - **Voice**: hold the microphone button on any page and speak. A spoken order only fills in the form.
 - **Desktop companion**: a small hologram above your windows with states, alerts, and answers. It cannot trade.
 
+## What updates by itself
+
+While the program runs, nothing has to be clicked. Coming back to the page from another tab reads everything again at
+once.
+
+| What | How often |
+|---|---|
+| Crypto prices and charts | Every few seconds, all day |
+| Indian shares, indices, funds, and futures | Once a minute from 9:15 AM to 3:30 PM in India, about a minute behind |
+| Currencies without a key | Once a day |
+| Official news | Each feed every 15 to 60 minutes, on an open page within 5 more minutes |
+| News of the Indian shares on your watchlist | About every 15 minutes, with your own Upstox account signed in |
+
 ## What needs something from you
 
 | For | You need |
