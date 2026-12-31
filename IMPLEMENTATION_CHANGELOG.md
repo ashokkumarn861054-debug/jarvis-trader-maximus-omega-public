@@ -188,3 +188,9 @@ Two weaknesses showed when the price ranges were measured on real history:
 - For some hours after midnight Upstox answers from copies it made before the last close was added. The watchlist then
   showed the close before, while a chart of the same share had the new one. A newer close that is already stored is now
   used.
+- A question to the assistant about one exact future, such as NIFTY-25JAN27.FUT, was answered about the index. A
+  complete symbol now always means itself, and one that is in no list is named as unknown.
+- The assistant proposed to buy an index. Nobody can buy one, so it now says that and names a fund that follows it.
+- Of 28 questions that a beginner asks, 13 got only "Which instrument do you mean?". The assistant now explains about 70
+  words of trading and the first steps, knows opening hours, holidays, and the end and size of a future, and puts the
+  direct answer before the checks. A misspelled name gets a question back. A new answer stands right under the form.

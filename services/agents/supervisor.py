@@ -36,7 +36,7 @@ from services.agents.everyday import (
 from services.agents.framework import AGENTS, AgentRequest, AgentResult, AgentStatus, Need
 from services.agents.glossary import CANNOT, HELP, how_to, meaning_in, small_talk
 from services.agents.market_facts import asks_contract, asks_hours, contract_lines
-from services.agents.planner import TASKS, agents_for, classify, deed_in, horizon, side_in, task
+from services.agents.planner import TASKS, TaskKind, agents_for, classify, deed_in, horizon, side_in, task
 from services.agents.platform import Caller, PlatformData
 from services.agents.runner import AgentRunner
 from services.agents.tools import counted, number
@@ -124,7 +124,7 @@ class Supervisor:
         kind, chosen, deed = task(plan.task), plan.instrument or chosen, deed_in(question)
         session_id = f"ask_{uuid.uuid4().hex[:20]}"
         answer: dict[str, Any] = {
-            "session_id": session_id, "question": question, "task": kind.id, "task_title": kind.title,
+            "session_id": session_id, "question": question, "task": kind.id, "task_title": _title(kind, question),
             "instrument": chosen, "also_named": [n for n in named if n != chosen] if kind.needs_instrument else [],
             "timeframe": timeframe.value, "planned_by": planned_by, "disclaimer": DISCLAIMER,
         }  # fmt: skip
@@ -203,8 +203,10 @@ class Supervisor:
                 _range_sentence(chosen, Timeframe(answer["timeframe"]), answer["bars_ahead"], results) + rules_text
             )
         if answer["also_named"]:
+            beside = any(line.startswith("Side by side") for line in facts)
             rules_text += (
-                f"\nThis answer is only about {chosen}. Ask about {', '.join(answer['also_named'])} separately."
+                f"\n{'The checks are' if beside else 'This answer is'} only about {chosen}. "
+                f"Ask about {', '.join(answer['also_named'])} separately."
             )
         answer.update(answer=rules_text, answer_by="rules", against=arguments_against(results, view))
         if kind.id != "help" and results:
@@ -255,7 +257,9 @@ class Supervisor:
     def _plan(self, question: str, instrument: str | None, caller: Caller) -> tuple[Plan, str]:
         kind = classify(question)
         fixed = Plan(task=kind, instrument=instrument, agents=agents_for(kind, instrument)[:MAX_AGENTS])
-        if not self._ai.available:
+        # Explanations and opening hours are fixed texts. A model could add nothing, and every call costs money.
+        ready = kind == "help" or (kind == "market_overview" and asks_hours(question))
+        if ready or not self._ai.available:
             return fixed, "rules"
         catalogue = "\n".join(f"{a.id}: {a.title}" for a in AGENTS.values())
         tasks = "\n".join(f"{t.id}: {t.title}" for t in TASKS)
@@ -476,6 +480,14 @@ def _range_sentence(symbol: str, frame: Timeframe, ahead: int, results: list[Age
         f"{symbol} closed at {number(found.data['last_price'], item.precision)}. In 9 of 10 cases it should be between "
         f"{low} and {high} in {counted(ahead, unit)}, going by past moves sized for how much it swings now. {past}\n"
     )
+
+
+def _title(kind: TaskKind, question: str) -> str:
+    if kind.id == "help" and (meaning_in(question) or how_to(question)):
+        return "Explain"
+    if kind.id == "market_overview" and asks_hours(question):
+        return "Show when the markets are open"
+    return kind.title
 
 
 #: The agent whose line answers a question about one thing, such as the RSI. It stands first then.

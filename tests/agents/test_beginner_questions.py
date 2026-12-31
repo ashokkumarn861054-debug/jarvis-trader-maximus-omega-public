@@ -18,9 +18,11 @@ from services.agents.glossary import _MEANINGS, how_to, is_priced, meaning_in, s
 from services.agents.market_facts import asks_contract, asks_hours, contract_lines, hours_lines, session_line
 from services.agents.planner import classify
 from services.agents.platform import Caller
+from services.agents.supervisor import Supervisor
 from services.markets import instruments
 from services.markets.listings import Kind, Listing
 from services.markets.names import nearly_named
+from tests.agents.test_supervisor import Model
 from tests.support.server import SHARE, Person, Server, running_server
 
 _people = itertools.count()
@@ -96,6 +98,16 @@ def test_a_word_with_a_price_gets_both(server: Server) -> None:
     lines = answer["answer"].splitlines()
     assert lines[0].startswith("The Nifty 50 is an index of 50")
     assert lines[1].startswith("NIFTY50 (Nifty 50) is at 25,100.00")
+
+
+@pytest.mark.parametrize("question", ["What is a stop loss?", "How do I start trading?", "When is the next holiday?"])
+def test_a_fixed_text_never_asks_a_model_that_costs_money(server: Server, question: str) -> None:
+    model = Model(plan=AssertionError("asked"), commentary=AssertionError("asked"))
+    supervisor = Supervisor(server.container.agent_runner, model)  # type: ignore[arg-type]
+    user = server.person("saver").user_id
+    data = server.container.agent_platform.session(Caller(user, "trader", ALL_SCOPES))
+    answer = supervisor.ask(data, question)
+    assert (answer["status"], answer["answer_by"], model.prompts) == ("ok", "rules", [])
 
 
 # First steps -----------------------------------------------------------------------------------------------------

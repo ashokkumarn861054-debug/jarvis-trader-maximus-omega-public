@@ -57,6 +57,25 @@ RELIANCE and previews a paper order from the command line.
 - **Voice**: hold the microphone button on any page and speak. A spoken order only fills in the form.
 - **Desktop companion**: a small hologram above your windows with states, alerts, and answers. It cannot trade.
 
+## What you can ask
+
+Type a question on the page Ask JARVIS, or in the search box of any page. No AI key is needed.
+
+| For example | What comes first |
+|---|---|
+| How is Nifty today? | The price and the change since the previous close, then the checks |
+| How is the market today? Top gainers today | The main markets, or your watchlist by its change |
+| Should I buy Reliance? | What speaks for it and against it, and at most a paper order to consider |
+| Which is better, TCS or Infosys? | Both with the same figures, side by side |
+| How far could Bitcoin move in a week? | A range, and how often such ranges held in the past |
+| What is the news on TCS? What did RBI announce? | The reports with their publishers, and the dates ahead |
+| When is the next holiday? Is the US market open? | The hours and the holidays, with the time in India |
+| When does the Nifty future expire? What is its lot size? | The contract that ends next, from the exchange's list |
+| How is my paper account doing? Did my order go through? | Your figures, or what became of the order |
+| What is a stop loss? How do I start? | A short explanation in plain words |
+
+A misspelled name is asked about and never guessed. The assistant cannot place an order, and it says so.
+
 ## What updates by itself
 
 While the program runs, nothing has to be clicked. Coming back to the page from another tab reads everything again at

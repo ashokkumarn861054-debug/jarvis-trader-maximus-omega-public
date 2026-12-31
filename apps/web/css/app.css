@@ -395,7 +395,9 @@ main .card, main .stats { animation: panel-in 0.28s ease-out backwards; }
 .gate form { display: grid; gap: 14px; margin: 18px 0; } .gate form > button { min-height: 44px; }
 
 /* Assistant, council, and orb ------------------------------------------------------------------------------- */
-.talk { display: grid; gap: 14px; }
+.talk, .talk .turn { display: grid; gap: 14px; } .talk .turn { min-width: 0; scroll-margin-top: 112px; } .talk .turn + .turn { padding-top: 16px; border-top: 1px solid var(--border); }
+.examples { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; }
+@media (max-width: 720px) { .examples { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; mask-image: linear-gradient(90deg, #000 88%, transparent); } .examples > * { flex: none; scroll-snap-align: start; white-space: nowrap; } }
 .talk .said { min-width: 0; padding: 13px 16px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); max-width: 88ch; justify-self: stretch; }
 .talk .said.you { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 26%, transparent); justify-self: end; }
 .talk .said p + p { margin-top: 8px; }

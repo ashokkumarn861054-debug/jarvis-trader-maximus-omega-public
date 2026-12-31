@@ -268,7 +268,8 @@ def test_a_question_without_an_instrument_asks_which(server: Server) -> None:
     assert ask(server, "Hello there")["status"] == "needs_instrument", "a question about nothing gets a question back"
     both = ask(server, f"Is {SHARE} better than Bitcoin?")
     assert (both["instrument"], both["also_named"]) == (SHARE, ["BTCUSD"])
-    assert both["answer"].endswith(f"This answer is only about {SHARE}. Ask about BTCUSD separately.")
+    assert "Side by side:" in both["answer"].splitlines()
+    assert both["answer"].endswith(f"The checks are only about {SHARE}. Ask about BTCUSD separately.")
     assert answer["agents"] == []
 
 

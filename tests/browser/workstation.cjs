@@ -408,6 +408,10 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     await page.waitForFunction(() => location.hash === "#/assistant");
     await page.locator(".talk .said.jarvis h3, .talk .said.jarvis .row").first().waitFor({ timeout: 60000 });
     check((await page.locator(".talk .said.you").innerText()).includes("Is the system healthy?"), "the question did not arrive");
+    await page.getByLabel("Your question").fill("What is a stop loss?");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await page.getByText("A stop loss is a price at which").waitFor({ timeout: 60000 });
+    check((await page.locator(".talk .said.you").first().innerText()).includes("What is a stop loss?"), "the newest question is not on top");
   });
 
   await step("an agent says what it may do, runs, and its health changes", async () => {

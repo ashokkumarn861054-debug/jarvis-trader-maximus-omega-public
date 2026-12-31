@@ -28,7 +28,7 @@ function answerView(answer, ctx) {
   const { view, data } = answer;
   const agents = answer.agents || [];
   return h("div", { class: "stack" },
-    h("div", { class: "row" }, h("strong", null, answer.task_title), answer.instrument ? chip(answer.instrument, "plain") : null, view && view.label !== "no_view" ? chip(LEAN[view.label], "plain") : null, evidence(answer.answer_by === "rules" ? "calculated" : "model")),
+    h("div", { class: "row" }, h("strong", null, answer.task_title), answer.instrument ? chip(answer.instrument, "plain") : null, view && view.label !== "no_view" ? chip(LEAN[view.label], "plain") : null, agents.length || answer.answer_by !== "rules" ? evidence(answer.answer_by === "rules" ? "calculated" : "model") : null),
     data?.real === false ? notice("warn", "Simulated prices", "This answer rests on made-up practice prices and says nothing about the market.") : null,
     data?.real === null && agents.length ? h("p", { class: "small muted" }, "No price was used for this answer.") : null,
     prose(answer.answer),
@@ -46,7 +46,7 @@ function answerView(answer, ctx) {
         { title: "Lean", cell: (a) => lean(a.stance, a.confidence) || "–" },
       ], agents, { caption: "Agents used" })) : null,
     data?.sources?.length ? h("details", { class: "small" }, h("summary", null, "Prices used"), sourcesTable(data.sources)) : null,
-    h("p", { class: "small muted" }, `Written by ${answer.answer_by === "rules" ? "fixed rules from the agent results" : answer.answer_by}. ${answer.disclaimer || ""}`));
+    h("p", { class: "small muted" }, `Written by ${answer.answer_by === "rules" ? `fixed rules${agents.length ? " from the agent results" : ""}` : answer.answer_by}. ${answer.disclaimer || ""}`));
 }
 
 export async function page(root, params, ctx) {
@@ -69,28 +69,33 @@ export async function page(root, params, ctx) {
   practiceNode.hidden = !options.simulation_enabled;
   const submit = h("button", { type: "submit", class: "primary" }, "Ask");
 
-  const say = (who, ...content) => {
-    const node = h("div", { class: `said ${who}` }, content);
-    talk.append(node);
-    node.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    return node;
+  // The newest question stands right under the form, so nobody has to scroll past the older ones to read it.
+  const turn = (text, ...content) => {
+    const reply = h("div", { class: "said jarvis" }, content);
+    const node = h("div", { class: "turn" }, h("div", { class: "said you" }, h("p", { class: "wrap" }, text)), reply);
+    talk.prepend(node);
+    const show = () => {
+      const { top, bottom } = node.getBoundingClientRect();
+      if (top < 100 || bottom > innerHeight - 70) node.scrollIntoView({ block: "start", behavior: "smooth" });
+    };
+    show();
+    return (...filled) => { put(reply, filled); show(); };
   };
 
   async function ask() {
     const text = question.value.trim();
     if (text.length < 3 || submit.disabled) return;
     submit.disabled = true;
-    say("you", h("p", { class: "wrap" }, text));
-    const reply = say("jarvis", h("div", { class: "loading" }), h("p", { class: "small muted" }, "Choosing agents and checking. This can take up to a minute."));
+    const reply = turn(text, h("div", { class: "loading" }), h("p", { class: "small muted" }, "Choosing agents and checking. This can take up to a minute."));
     mood("thinking", "Choosing agents and checking");
     try {
       const answer = await api.post("/assistant/ask", { question: text, instrument: instrument.value.trim() || null, timeframe: frame.value, simulated: practice.checked });
-      put(reply, answerView(answer, ctx));
+      reply(answerView(answer, ctx));
       question.value = "";
       mood("idle", "Ready");
       await showHistory();
     } catch (error) {
-      put(reply, problem(error));
+      reply(problem(error));
       mood("alert", "The last question failed");
     } finally {
       submit.disabled = false;
@@ -99,8 +104,7 @@ export async function page(root, params, ctx) {
 
   async function reopen(id) {
     const kept = await api.get(`/assistant/answers/${id}`);
-    say("you", h("p", { class: "wrap" }, kept.question));
-    say("jarvis", answerView(kept, ctx));
+    turn(kept.question, answerView(kept, ctx));
   }
 
   const showHistory = () => load(history, () => api.get("/assistant/answers?limit=25"), (rows) => rows.length ? h("ul", { class: "list tall" }, rows.map((r) => h("li", null,
@@ -119,7 +123,7 @@ export async function page(root, params, ctx) {
     question,
     h("div", { class: "fields" }, field("Instrument", instrumentBox), field("Bar size", frame)),
     practiceNode,
-    h("div", { class: "row" }, submit, EXAMPLES.map((text) => button(text, () => { question.value = text; return ask(); }, "small quiet"))));
+    h("div", { class: "row asking" }, submit, h("div", { class: "examples" }, EXAMPLES.map((text) => button(text, () => { question.value = text; return ask(); }, "small quiet")))));
   question.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); ask(); } });
 
   put(root,
