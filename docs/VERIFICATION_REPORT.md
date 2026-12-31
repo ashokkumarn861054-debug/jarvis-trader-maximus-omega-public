@@ -1,13 +1,13 @@
 # Verification report
 
-APEX-QUANTUM 5.0.0, checked on 2026-12-31 07:09 UTC at commit `a383e5cb4f75`. This page is made from the files in `docs/evidence` by `python scripts/build_verification_report.py`; no number is typed by hand.
+APEX-QUANTUM 5.0.0, checked on 2026-12-31 16:49 UTC at commit `8537bf170d12`. This page is made from the files in `docs/evidence` by `python scripts/build_verification_report.py`; no number is typed by hand.
 
 ## How far each kind of proof goes
 
 | Level | What it means | Result |
 |---|---|---|
-| L0 | Rules and calculations on their own, and checks of the files | 1,358 tests passed, and formatting, lint, types, and security rules are clean |
-| L1 | Parts working together, with stand-ins for everything outside | 1,424 tests passed |
+| L0 | Rules and calculations on their own, and checks of the files | 1,512 tests passed, and formatting, lint, types, and security rules are clean |
+| L1 | Parts working together, with stand-ins for everything outside | 1,433 tests passed |
 | L2 | A provider's practice or sandbox account | **Not reached.** No practice account was available |
 | L3 | Real outside services, reading only | 19 of 19 questions to real sources answered on 2026-12-30 |
 | L4 | Real orders with real money | **Never.** This software has not sent one real order |
@@ -18,23 +18,23 @@ A stand-in proves that our side is right. It does not prove that a broker or an 
 
 ## Commands and outcomes
 
-`python scripts/verify.py --parts 4 --save-times` runs them all, in 272 seconds on the computer below.
+`python scripts/verify.py --parts 4 --save-times` runs them all, in 515 seconds on the computer below.
 
 | Check | Command | Outcome | What it said |
 |---|---|---|---|
-| format | `ruff format --check .` | passed | 414 files already formatted |
+| format | `ruff format --check .` | passed | 419 files already formatted |
 | lint | `ruff check .` | passed | All checks passed! |
-| types | `mypy core services adapters infrastructure apps scripts start.py` | passed | Success: no issues found in 262 source files |
+| types | `mypy core services adapters infrastructure apps scripts start.py` | passed | Success: no issues found in 265 source files |
 | secrets in the files | `python -m scripts.security_scan` | passed | SECURITY_SCAN_PASS tracked_secrets=0 live_trading_enabled=False installed_packages=114 |
 | security rules | `bandit -q -r core services adapters infrastructure apps scripts` | passed | nothing found |
 | known vulnerabilities | `pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940` | passed | No known vulnerabilities found, 1 ignored |
 | web scripts | `node --check on every file of apps/web` | passed | 45 files |
 | migrations | `python -m scripts.migrate; alembic downgrade base; alembic upgrade head` | passed | up, down, and up again |
-| all tests together | `pytest` | passed | 2784 of 2784 tests ran, 0 failed, 2 skipped |
-| coverage | `coverage report` | passed | TOTAL 28924 1341 95% |
+| all tests together | `pytest` | passed | 2947 of 2947 tests ran, 0 failed, 2 skipped |
+| coverage | `coverage report` | passed | TOTAL 29462 1346 95% |
 | the running server | `python -m scripts.live_smoke_test` | passed | SMOKE_PASS version=5.0.0 agents_run=15 connection_tools=12 audit_events=4 |
 
-**Counts.** 2,784 tests: 2,782 passed, 0 failed, 2 left out.
+**Counts.** 2,947 tests: 2,945 passed, 0 failed, 2 left out.
 
 - Left out: `tests.companion.test_hologram::test_windows_reads_a_sentence_and_tells_each_word: the voices are a part of Windows`
 - Left out: `tests.companion.test_hologram::test_starting_with_windows_is_turned_on_and_off: this is about the sign-in of Windows`
@@ -48,7 +48,7 @@ A stand-in proves that our side is right. It does not prove that a broker or an 
 | Part | Version |
 |---|---|
 | Python | 3.11.18 |
-| system | Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39 |
+| system | Linux-6.18.44-fc-v5836-x86_64-with-glibc2.39 |
 | processors | 4 |
 | Node.js | v22.24.0 |
 | PostgreSQL | used |
