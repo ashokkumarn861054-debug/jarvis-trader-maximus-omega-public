@@ -1,13 +1,13 @@
 # Verification report
 
-APEX-QUANTUM 5.0.0, checked on 2026-12-31 06:08 UTC at commit `025eb54035e0`. This page is made from the files in `docs/evidence` by `python scripts/build_verification_report.py`; no number is typed by hand.
+APEX-QUANTUM 5.0.0, checked on 2026-12-31 06:27 UTC at commit `b4ecc8c15aa4`. This page is made from the files in `docs/evidence` by `python scripts/build_verification_report.py`; no number is typed by hand.
 
 ## How far each kind of proof goes
 
 | Level | What it means | Result |
 |---|---|---|
-| L0 | Rules and calculations on their own, and checks of the files | 1,356 tests passed, and formatting, lint, types, and security rules are clean |
-| L1 | Parts working together, with stand-ins for everything outside | 1,413 tests passed |
+| L0 | Rules and calculations on their own, and checks of the files | 1,357 tests passed, and formatting, lint, types, and security rules are clean |
+| L1 | Parts working together, with stand-ins for everything outside | 1,422 tests passed |
 | L2 | A provider's practice or sandbox account | **Not reached.** No practice account was available |
 | L3 | Real outside services, reading only | 19 of 19 questions to real sources answered on 2026-12-30 |
 | L4 | Real orders with real money | **Never.** This software has not sent one real order |
@@ -30,11 +30,11 @@ A stand-in proves that our side is right. It does not prove that a broker or an 
 | known vulnerabilities | `pip-audit -r requirements.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940` | passed | No known vulnerabilities found, 1 ignored |
 | web scripts | `node --check on every file of apps/web` | passed | 45 files |
 | migrations | `python -m scripts.migrate; alembic downgrade base; alembic upgrade head` | passed | up, down, and up again |
-| all tests together | `pytest` | passed | 2771 of 2771 tests ran, 0 failed, 2 skipped |
-| coverage | `coverage report` | passed | TOTAL 28830 1338 95% |
+| all tests together | `pytest` | passed | 2781 of 2781 tests ran, 0 failed, 2 skipped |
+| coverage | `coverage report` | passed | TOTAL 28876 1339 95% |
 | the running server | `python -m scripts.live_smoke_test` | passed | SMOKE_PASS version=5.0.0 agents_run=15 connection_tools=12 audit_events=4 |
 
-**Counts.** 2,771 tests: 2,769 passed, 0 failed, 2 left out.
+**Counts.** 2,781 tests: 2,779 passed, 0 failed, 2 left out.
 
 - Left out: `tests.companion.test_hologram::test_windows_reads_a_sentence_and_tells_each_word: the voices are a part of Windows`
 - Left out: `tests.companion.test_hologram::test_starting_with_windows_is_turned_on_and_off: this is about the sign-in of Windows`
