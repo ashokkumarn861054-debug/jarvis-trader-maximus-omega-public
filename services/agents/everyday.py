@@ -17,10 +17,10 @@ from core.contracts.vocabulary import DataClass, DataState, Timeframe
 from core.exceptions import ApexError
 from core.money import plain
 from core.observability import carry
+from services.agents.market_facts import ROOTS, asks_hours, day_name, hours_lines, session_line
 from services.agents.platform import PlatformData
 from services.agents.tools import counted, number
 from services.market_data.pulse import reading
-from services.markets.calendars import get_calendar
 from services.markets.compliance import effective_support
 from services.markets.instruments import (
     Instrument,
@@ -31,36 +31,8 @@ from services.markets.instruments import (
     get_instrument,
 )
 
-HELP = (
-    "I look at prices, charts, news, and your paper account, and I say what the evidence shows. You can ask, for "
-    "example:\n"
-    "- How is Nifty today?\n"
-    "- How is the market today?\n"
-    "- Should I buy Reliance?\n"
-    "- How far could Bitcoin move in a week?\n"
-    "- What is the news on TCS?\n"
-    "- How many shares of Infosys could I buy?\n"
-    "- How is my paper account doing?\n"
-    "- How risky is my portfolio?\n"
-    "- Which strategy worked on Reliance?\n"
-    "- Is the system healthy?\n"
-    "I never place, change, or cancel an order, and nobody can know where a price will go."
-)
-#: What to say first when somebody asks for a deed. The assistant has no way to do any of them.
-CANNOT = {
-    "order": "Nothing was bought or sold: I cannot place orders. You can, on the Paper trading page.",
-    "no order": "Nothing was bought or sold: I cannot place orders.",
-    "position": "Nothing was changed. I cannot close a position, move a stop, or cancel an order. You can: on the "
-    "Paper trading page every position has the buttons Close and Move stop, and every waiting order has Cancel.",
-    "alert": "I cannot set an alert. You can, on the Alerts page: choose the instrument, the condition, and the "
-    "price, and a notice comes when it happens while the application runs.",
-}
-#: Where the same metal or fuel has a price on an Indian exchange: a future, by what it follows, and a fund.
-_NEARBY = {
-    "XAUUSD": ("GOLD", "GOLDBEES.NS"), "GC": ("GOLD", "GOLDBEES.NS"), "XAGUSD": ("SILVER", "SILVERBEES.NS"),
-    "CL": ("CRUDEOIL", None), "BZ": ("CRUDEOIL", None), "CRUDEOIL.MCX": ("CRUDEOIL", None),
-    "NG": ("NATURALGAS", None), "HG": ("COPPER", None),
-}  # fmt: skip
+#: Funds on the NSE that hold the same metal. The future that follows it is found by its root.
+_METAL_FUNDS = {"XAUUSD": "GOLDBEES.NS", "GC": "GOLDBEES.NS", "XAGUSD": "SILVERBEES.NS"}
 #: Funds on the NSE that follow an index, which cannot be bought itself.
 _FUNDS = {
     "NIFTY50": "NIFTYBEES.NS", "BANKNIFTY": "BANKBEES.NS", "SENSEX": "SENSEXIETF.NS", "NDX": "MON100.NS",
@@ -70,6 +42,10 @@ _MARKETS = (
     (re.compile(r"\bforex\b|\bcurrenc\w+|\bfx\b"), ("USDINR", "EURUSD", "GBPUSD", "USDJPY")),
     (re.compile(r""), ("NIFTY50", "SENSEX", "BANKNIFTY", "USDINR", "BTCUSD")),
 )
+_MOVERS = re.compile(
+    r"\b(?:gainers?|losers?|movers?|performers?)\b|\b(?:which|what) (?:\w+ )?(?:shares?|stocks?|coins?)\b"
+)
+_FALLERS = re.compile(r"\b(?:losers?|worst|down|fall\w*|lost|losing|weak\w*)\b")
 _DAILY = (DataClass.END_OF_DAY, DataClass.HISTORICAL_FILE)
 
 
@@ -134,13 +110,13 @@ def price_line(data: PlatformData, symbol: str) -> str | None:
         return f"{who} last traded at {worth}{change}. Its market is closed now."
     if quote.data_class in _DAILY:
         day = quote.timestamp.astimezone(item.calendar.tz).date()
-        return f"{who} is at {worth}{change}. This is a daily price, of {_day(day)}."
+        return f"{who} is at {worth}{change}. This is a daily price, of {day_name(day)}."
     return f"{who} is at {worth}{change}." + (f" The price is from {_age(age)}." if age >= 90 else "")
 
 
 def nearby(symbol: str, today: date) -> str:
     """What has a price here and follows the same thing, as a suggestion and never as a substitute."""
-    root, fund = _NEARBY.get(symbol, (None, None))
+    root, fund = ROOTS.get(symbol), _METAL_FUNDS.get(symbol)
     future = front_contract(root, today) if root else None
     known = [i for i in (future, find_instrument(fund) if fund and future else None) if i is not None]
     if not known:
@@ -166,6 +142,33 @@ def not_tradable(data: PlatformData, symbol: str) -> str | None:
     return why if fund is None else f"{why} The fund {fund.symbol} ({fund.name}) follows it and can be bought on paper."
 
 
+def _beside(data: PlatformData, symbol: str) -> str:
+    item = get_instrument(symbol)
+    try:
+        quote = data.quote(symbol)
+    except ApexError as exc:
+        return f"- {item.symbol}: no price. {exc.message.removeprefix(f'No price for {item.symbol}. ')}"
+    seen, last = _seen(data, item, quote), quote.last if quote.last is not None else quote.mid
+    spans = (
+        ("today", seen["change_pct"]),
+        ("in one month", seen["returns_pct"].get("month")),
+        ("in one year", seen["returns_pct"].get("year")),
+    )
+    parts = [f"{share:+.2f}% {name}" for name, share in spans if share is not None]
+    swing = seen["volatility_pct"]
+    if swing is not None:
+        parts.append(f"swings of {number(swing, 0)}% a year")
+    return f"- {item.symbol} ({item.name}): {', '.join([_worth(item, quote, last), *parts])}"
+
+
+def side_by_side(data: PlatformData, symbols: list[str]) -> list[str]:
+    """The same figures for each instrument that a question names."""
+    chosen = symbols[:5]
+    with ThreadPoolExecutor(max_workers=len(chosen)) as pool:
+        rows = list(pool.map(carry(lambda symbol: _beside(data, symbol)), chosen))
+    return ["Side by side:", *rows, "None of this says which one will do better from here."]
+
+
 # The markets of today --------------------------------------------------------------------------------------
 
 
@@ -174,7 +177,7 @@ def _short(data: PlatformData, symbol: str) -> tuple[str, bool]:
     try:
         quote = data.quote(symbol)
     except ApexError as exc:
-        return f"- {item.name}: no price. {exc.message}", False
+        return f"- {item.name}: no price. {exc.message.removeprefix(f'No price for {item.symbol}. ')}", False
     last = quote.last if quote.last is not None else quote.mid
     seen = _seen(data, item, quote)
     share = seen["change_pct"]
@@ -185,29 +188,41 @@ def _short(data: PlatformData, symbol: str) -> tuple[str, bool]:
     return f"- {item.name}: {_worth(item, quote, last)}{moved}{note}", True
 
 
-def session_line(now: datetime) -> str:
-    """Whether the Indian exchanges are open, and when that changes."""
-    calendar = get_calendar("XNSE")
-    session = calendar.current_session(now)
-    if session is not None:
-        return f"The Indian share market is open until {_clock(session.close, calendar.tz)} India time."
-    opens = calendar.next_open(now)
-    if opens is None:
-        return "The Indian share market is closed."
-    local, today = opens.astimezone(calendar.tz), now.astimezone(calendar.tz).date()
-    day = {today: "today", today + timedelta(days=1): "tomorrow"}.get(
-        local.date(), f"on {local:%A}, {_day(local.date())}"
-    )
-    reason = calendar.holiday_name(today)
-    return (
-        f"The Indian share market is closed{f' today ({reason})' if reason else ''}. It opens {day} at "
-        f"{_clock(opens, calendar.tz)} India time."
-    )
+def _movers(data: PlatformData, *, falling: bool) -> tuple[list[str], bool | None]:
+    """The instruments that this person watches, by their change. Nothing here knows every share of a day."""
+    symbols = data.platform.accounts.preferences(data.caller.user_id)["watchlist"][:20]
+
+    def one(symbol: str) -> tuple[float | None, str]:
+        try:
+            quote = data.quote(symbol)
+        except ApexError:
+            return None, symbol
+        return _seen(data, get_instrument(symbol), quote)["change_pct"], _short(data, symbol)[0]
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        rows = list(pool.map(carry(one), symbols))
+    known = sorted(((share, text) for share, text in rows if share is not None), reverse=not falling)
+    lines = [
+        "I have no list of all winners and losers of the day; the exchange publishes one. This is your watchlist, "
+        f"{'the weakest' if falling else 'the strongest'} first:",
+        *(text for _, text in known),
+    ]
+    without = [text for share, text in rows if share is None]
+    if without:
+        lines.append(f"No change is known for {', '.join(w.removeprefix('- ') for w in without)}.")
+    return lines, not data.simulated if known else None
 
 
 def market_lines(data: PlatformData, question: str) -> tuple[list[str], bool | None]:
-    """The best-known prices of the market that is asked about, and whether they are real. ``None`` without any."""
+    """The best-known prices of the market that is asked about, and whether they are real. ``None`` without any.
+
+    A question about the hours or the holidays gets those, and no prices.
+    """
+    if asks_hours(question):
+        return hours_lines(data.platform.clock(), question), None
     text = question.lower()
+    if _MOVERS.search(text):
+        return _movers(data, falling=_FALLERS.search(text) is not None)
     symbols = next(names for form, names in _MARKETS if form.search(text))
     with ThreadPoolExecutor(max_workers=len(symbols)) as pool:
         rows = list(pool.map(carry(lambda symbol: _short(data, symbol)), symbols))
@@ -219,14 +234,6 @@ def market_lines(data: PlatformData, question: str) -> tuple[list[str], bool | N
 # News --------------------------------------------------------------------------------------------------------
 
 
-def _day(day: date) -> str:
-    return f"{day.day} {day:%B}"
-
-
-def _clock(at: datetime, zone: Any) -> str:
-    return at.astimezone(zone).strftime("%I:%M %p").lstrip("0")
-
-
 def _when(row: Mapping[str, Any]) -> datetime:
     at = row["time"]
     return at if isinstance(at, datetime) else datetime.fromisoformat(at)
@@ -236,7 +243,7 @@ def _headline(row: Mapping[str, Any], now: datetime) -> str:
     """A quotation with its publisher. The words are somebody else's."""
     title = row["title"] if len(row["title"]) <= 160 else f"{row['title'][:157]}..."
     day = row.get("day")
-    when = _day(date.fromisoformat(day)) if day else _age((now - _when(row)).total_seconds())
+    when = day_name(date.fromisoformat(day)) if day else _age((now - _when(row)).total_seconds())
     return f"- {title} ({row['source']}, {when}{', doubtful' if row.get('doubt') else ''})"
 
 
@@ -248,13 +255,52 @@ def _dates(rows: Iterable[Mapping[str, Any]], now: datetime, most: int) -> list[
     if not chosen:
         return []
     return ["Dates ahead:", *(
-        f"- {_day(date.fromisoformat(r['day']) if r.get('day') else _when(r).date())}: {r['title']} ({r['source']})"
+        f"- {day_name(date.fromisoformat(r['day']) if r.get('day') else _when(r).date())}: {r['title']} ({r['source']})"
         for r in chosen
     )]  # fmt: skip
 
 
-def headlines(data: PlatformData, most: int = 6) -> list[str]:
+#: Offices whose own reports are read, as people call them.
+_OFFICES = (
+    (re.compile(r"\brbi\b|\breserve bank of india\b"), "Reserve Bank of India"),
+    (re.compile(r"\bsebi\b|\bsecurities and exchange board\b"), "Securities and Exchange Board of India"),
+    (re.compile(r"\bfed\b(?! up)|\bfederal reserve\b|\bfomc\b"), "Federal Reserve Board"),
+    (re.compile(r"\becb\b|\beuropean central bank\b"), "European Central Bank"),
+    (re.compile(r"\bbank of england\b|\bboe\b"), "Bank of England"),
+    (re.compile(r"\bbureau of economic analysis\b|\bbea\b"), "US Bureau of Economic Analysis"),
+)
+
+
+_WHEN = re.compile(r"\bwhen\b|\bnext\b|\bdates?\b|\bcalendar\b|\bevents?\b|\bupcoming\b|\bschedule\b")
+
+
+def _of_office(data: PlatformData, office: str, *, dates_first: bool) -> list[str]:
+    """Everything that one office published lately, the everyday notices too, because it was asked for by name."""
+    now = data.platform.clock()
+    rows = data.platform.news.current(data.caller.user_id, ahead=timedelta(days=100))
+    rows = [r for r in rows if r["source"] == office]
+    news = [r for r in rows if r["kind"] == "news" and r["time"] <= now]
+    weighty = [r for r in news if r["impact"] != "low"]
+    shown = [*weighty, *(r for r in news if r["impact"] == "low")][: 3 if dates_first else 6]
+    if not shown:
+        lines = [f"No report of the {office} from the last week is here. The News page shows which sources are in use."]
+    else:
+        lines = [
+            f"The newest reports of the {office}{', the weighty ones first' if 0 < len(weighty) < len(shown) else ''}:",
+            *(_headline(r, now) for r in shown),
+        ]
+    dates = _dates((r for r in rows if r["kind"] == "event"), now, 3)
+    if dates_first and not dates:
+        dates = [f"No date of the {office} in the next 100 days is known here. Its own page has its calendar."]
+    return [*dates, *lines] if dates_first else [*lines, *dates]
+
+
+def headlines(data: PlatformData, question: str = "", most: int = 6) -> list[str]:
     """What the sources in use reported lately, without the everyday notices, and the next important dates."""
+    dates_first = _WHEN.search(question.lower()) is not None
+    office = next((name for form, name in _OFFICES if form.search(question.lower())), None)
+    if office is not None:
+        return _of_office(data, office, dates_first=dates_first)
     now = data.platform.clock()
     rows = data.platform.news.current(data.caller.user_id)
     news = [
@@ -264,7 +310,8 @@ def headlines(data: PlatformData, most: int = 6) -> list[str]:
     lines = ["The newest reports that matter:", *(_headline(r, now) for r in news[:most])] if news else [
         "The sources in use reported nothing of weight in the last week."
     ]  # fmt: skip
-    return [*lines, *_dates((r for r in rows if r["kind"] == "event"), now, 4)]
+    dates = _dates((r for r in rows if r["kind"] == "event"), now, 6 if dates_first else 4)
+    return [*dates, *lines] if dates_first else [*lines, *dates]
 
 
 def reports(data: PlatformData, symbol: str, *, why: bool) -> list[str]:
@@ -299,9 +346,36 @@ def _moved(value: float | None, currency: str) -> str:
     return f"{'up' if value > 0 else 'down'} {number(abs(value))} {currency}"
 
 
-def account_lines(data: PlatformData) -> tuple[list[str], bool | None]:
-    """The worth of the paper account, its positions, and what the closed trades brought. Then whether the prices in it
-    are real, or ``None`` when nothing is held."""
+def _newest_order(data: PlatformData) -> str:
+    """What became of the order that was sent last."""
+    row = next(iter(data.account.orders()), None)
+    if row is None:
+        return "You have sent no paper order yet."
+    what = f"{row['side'].lower()} {plain(row['initial_quantity'] or row['quantity_lots'])} {row['instrument']}"
+    age = _age((data.platform.clock() - datetime.fromisoformat(row["created_at"])).total_seconds())
+    price = f" at {number(row['fill_price'])}" if row["fill_price"] is not None else ""
+    became = {
+        "PENDING": "it waits for its price", "FILLED": f"it was filled{price}, and the position is open",
+        "CLOSED": f"it was filled{price}, and the position is closed again",
+        "REJECTED": f"it was refused. {row['rejection_reason'] or ''}".strip(), "CANCELLED": "it was cancelled",
+    }.get(row["status"], f"its state is {row['status'].lower()}")  # fmt: skip
+    return f"Your newest order, {what}, was sent {age}: {became.rstrip('.')}."
+
+
+def _win_rate(won: int, count: int) -> str:
+    if not count:
+        return "There is no win rate yet, because no trade is closed."
+    few = "" if count >= 30 else " That is too few trades to say anything about the next one."
+    share = number(100.0 * won / count, 0)
+    return f"Your win rate is {share}%: {won} of {counted(count, 'closed trade')} ended with a profit.{few}"
+
+
+def account_lines(data: PlatformData, question: str = "") -> tuple[list[str], bool | None]:
+    """The worth of the paper account, its positions, what the closed trades brought, and the newest order. A question
+    about orders or about the win rate gets that line first.
+
+    Then whether the prices in it are real, or ``None`` when nothing is held.
+    """
     book = data.account.portfolio()
     currency, start = str(book["currency"]), float(book["starting_balance"])
     if book["equity"] is None:
@@ -334,10 +408,15 @@ def account_lines(data: PlatformData) -> tuple[list[str], bool | None]:
     if waiting:
         lines.append(f"{counted(waiting, 'order')} {'waits' if waiting == 1 else 'wait'} for a price.")
     closed = data.account.analytics()
-    count = closed["total_closed_trades"]
+    count, won = closed["total_closed_trades"], closed["winning_trades"]
     if count:
         lines.append(
-            f"{counted(count, 'closed trade')}, {closed['winning_trades']} of them with a profit: "
+            f"{counted(count, 'closed trade')}, {won} of them with a profit: "
             f"{_moved(closed['net_result'], str(closed['currency']))} after charges."
         )
+    lines.append(_newest_order(data))
+    if re.search(r"\borders?\b", question.lower()):
+        lines.insert(0, lines.pop())
+    elif re.search(r"\bwin(?:ning)? rate\b", question.lower()):
+        lines.insert(0, _win_rate(won, count))
     return lines, DataClass.SIMULATED.value not in book["data_classes"] if held else None

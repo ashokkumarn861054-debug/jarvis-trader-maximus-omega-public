@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass
 
 from core.contracts.vocabulary import Timeframe
+from services.agents.glossary import how_to, is_priced, meaning_in
+from services.agents.market_facts import asks_hours
 from services.markets.instruments import Instrument, MarketCategory, get_instrument
 from services.markets.names import instrument_in
 
@@ -46,7 +48,7 @@ _HOW_FAR = re.compile(
 #: "What can you do?"
 _HELP = re.compile(
     r"^ (?:please )?help(?: me)?(?: please)?[ ?!.]*$|\bwhat (?:all |else )?(?:can|could|do) you do\b"
-    r"|\bwhat (?:can|could|should|may) i ask\b|\b(?:who|what) are you\b"
+    r"|\bwhat (?:can|could|should|may) i ask\b|\b(?:who|what) are you\b|\bwho (?:made|built|created) (?:you|this)\b"
     r"|\bhow (?:do|can|should) i (?:use|start) (?:this|you|it)\b|\bhow (?:do|does) (?:this|you|it|the app) work\b"
 )
 #: "How much have I made?", "How is my TCS position doing?", "What do I own?"
@@ -54,11 +56,31 @@ _OWN = re.compile(
     r"\bhow much (?:money |cash |profit )?(?:have|did|do|am) i\b"
     r"|\bwhat (?:do|am|did) i (?:own|hold|holding|have|make|earn)\b"
     r"|\bhow (?:is|are|was|were) my\b.*\b(?:doing|going|performing)\b|\bam i (?:in|up|down|making|losing|winning)\b"
+    r"|\bmy (?:\w+ )?(?:orders?|win(?:ning)? rate|results?|performance|money)\b|\bpaper account\b"
+)
+#: "Is it a good time to buy gold?", "Best stock to buy today", "Give me an intraday tip"
+_ADVICE = re.compile(
+    r"^ (?:buy|sell)\b.*\?"
+    r"|\b(?:good|right|best|bad) (?:time|moment|day|price|level) to (?:buy|sell|invest|enter|exit)\b"
+    r"|\b(?:good|bad|safe|worth) (?:a )?(?:buy|buying|investment)\b"
+    r"|\b(?:shares?|stocks?|coins?|funds?|crypto) to (?:buy|sell)\b"
+    r"|\b(?:best|top|safest|hottest) (?:\w+ )?(?:shares?|stocks?|coins?|crypto|funds?)\b"
+    r"|\b(?:tips?|multibaggers?)\b|\bshould i (?:hold|keep|wait|book)\b"
+)
+#: "Top gainers today", "Which stocks are going up?", "What happened today?"
+_TODAY = re.compile(
+    r"\b(?:top|biggest|best|worst|todays?|today's) (?:gainers?|losers?|movers?|performers?)\b"
+    r"|\b(?:gainers|losers|movers)\b"
+    r"|\b(?:which|what) (?:\w+ )?(?:shares?|stocks?|coins?)\b.*"
+    r"\b(?:up|down|rising|falling|gain\w*|los(?:t|ing)|moving)\b"
+    r"|\bwhat(?: is|'s|s)? (?:happen(?:ed|ing|s)|going on|new|up) ?(?:today|now|in the world|right now)?(?: \?)? $"
 )
 #: "Why is TCS up today?" What was reported is all that can be said about it.
-_WHY = re.compile(
+_REPORTED = re.compile(
     r"\bwhy (?:is|are|was|were|has|have|did|does|do)\b.*\b(?:up|down|high|low|higher|lower|red|green|ris\w+|rose|"
     r"fall\w*|fell|drop\w*|crash\w*|jump\w*|gain\w*|los(?:e|t|ing)|mov\w+|surg\w+|plung\w+|climb\w*|sink\w*|sank)\b"
+    r"|\b(?:rbi|sebi|fomc|fed(?! up)|federal reserve|reserve bank|ecb|european central bank|bank of england)\b"
+    r"|\b(?:events?|(?:economic|news|event) calendar|important dates?)\b"
 )
 
 _ANALYSIS = (
@@ -220,6 +242,12 @@ TASKS: tuple[TaskKind, ...] = (
         (
             "how should i buy",
             "how should i sell",
+            "how do i buy",
+            "how do i sell",
+            "how can i buy",
+            "how can i sell",
+            "how to buy",
+            "how to sell",
             "execute",
             "vwap",
             "twap",
@@ -267,7 +295,7 @@ TASKS: tuple[TaskKind, ...] = (
             "market_order_safeguards",
         ),
         ("should i buy", "should i sell", "buy or sell", "trade", "entry", "enter", "go long", "go short", "invest"),
-        re.compile(r"^ (?:buy|sell)\b.*\?"),
+        _ADVICE,
     ),  # fmt: skip
     TaskKind(
         "news",
@@ -275,10 +303,10 @@ TASKS: tuple[TaskKind, ...] = (
         False,
         ("news_and_events", "anomaly_detection"),
         ("news", "headline", "announce", "press release"),
-        _WHY,
+        _REPORTED,
     ),
     # Chosen when a question is about "the market" and names no instrument.
-    TaskKind("market_overview", "Show the markets of today", False, ("global_market_monitoring",), ()),
+    TaskKind("market_overview", "Show the markets of today", False, ("global_market_monitoring",), (), _TODAY),
     TaskKind(
         "market_analysis",
         "Describe what a market is doing",
@@ -366,8 +394,15 @@ _OF_A_DEED = {"order": "execution", "position": "account", "alert": "help"}
 
 def classify(question: str, instrument: str | None = None) -> str:
     """The first kind of task whose words or form the question has, or else a look at the market."""
-    text = f" {' '.join(question.lower().split())} "
-    kind = _OF_A_DEED.get(deed_in(question) or "") or _kind_of(text)
+    text = f" {' '.join(re.sub('[?!.,]+(?= |$)', ' ', question.lower()).split())}{' ?' if '?' in question else ''} "
+    deed = deed_in(question)
+    if deed is None and (
+        (meaning_in(question) and not is_priced(question)) or (how_to(question) and not _names(question))
+    ):
+        return "help"
+    if deed is None and asks_hours(question):
+        return "market_overview"
+    kind = _OF_A_DEED.get(deed or "") or _kind_of(text)
     if instrument is None and task(kind).needs_instrument and re.search(r"\bmarkets?\b", text) and not _names(question):
         return "market_overview"
     return kind

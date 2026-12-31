@@ -250,7 +250,8 @@ def test_the_best_match_comes_first_and_a_question_can_name_any_share(book: List
     assert instruments_in("should I buy now") == []
 
 
-def test_a_question_about_a_contract_finds_that_contract(book: ListingBook) -> None:
+def test_a_question_about_a_contract_finds_that_contract(book: ListingBook, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("services.markets.names._today", lambda: date(2026, 12, 30))
     book.refresh()
     for symbol in (
         "NIFTY-25JAN27.FUT",

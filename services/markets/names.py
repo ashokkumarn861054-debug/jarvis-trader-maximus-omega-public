@@ -6,6 +6,7 @@ Oil, so it finds nothing: a question back is better than an answer about the wro
 
 from __future__ import annotations
 
+import difflib
 import re
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
@@ -66,6 +67,11 @@ _BEFORE = re.compile(rf"{_NUMBER}\s*(?:{_PIECES}\s+(?:of\s+)?(?:the\s+)?)?$")
 _ANYWHERE = re.compile(rf"{_NUMBER}\s*{_PIECES}\b")
 #: A symbol that is also an ordinary word.
 _PLAIN_WORDS = {"event"}
+#: Words of ordinary questions. None of them is taken for a misspelled name.
+_COMMON = frozenset(
+    "applied applies apply bound bounds either enter europe external finance found hello internal metal metals neither "
+    "other replace round sell selling sells sold sound spot teach their there together whether zeros".split()
+)
 #: "Reliance futures" and "a Nifty option" are contracts, and neither the share nor the index.
 _CONTRACT = re.compile(r"(?:'s)?\s+(?:index\s+|stock\s+|share\s+)?(futures?|futs?|options?)\b")
 #: The general name of a contract, for when the exchange's list with every single one was not read.
@@ -278,6 +284,17 @@ def unknown_symbol(text: str) -> str | None:
     """A complete symbol in a text that no list here has, for example a contract that has ended."""
     words = re.findall(rf"(?<![a-z0-9&]){_SYMBOL}(?![a-z0-9&])", text.lower())
     return next((word.upper() for word in words if find_instrument(word) is None), None)
+
+
+def nearly_named(text: str) -> list[str]:
+    """Instruments whose name a text may have misspelled. For a question back, and never to be used unasked."""
+    coins = {word: f"{code}USD" for word, code in _MONEY.items() if find_instrument(f"{code}USD") is not None}
+    known = {name: symbol for name, symbol in {**coins, **_NAMES}.items() if len(name) >= 4 and " " not in name}
+    found: list[str] = []
+    for word in re.findall(r"[a-z]{4,}", text.lower()):
+        if word not in _COMMON:
+            found += [known[near] for near in difflib.get_close_matches(word, known, 1, 0.8)]
+    return list(dict.fromkeys(found))[:3]
 
 
 def quantity_in(text: str) -> float | None:

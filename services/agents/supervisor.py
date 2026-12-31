@@ -24,8 +24,6 @@ from core.exceptions import ApexError, InvalidRequestError, ProviderUnavailableE
 from core.money import plain
 from infrastructure.database.models import AnalysisRecord
 from services.agents.everyday import (
-    CANNOT,
-    HELP,
     account_lines,
     headlines,
     market_lines,
@@ -33,8 +31,11 @@ from services.agents.everyday import (
     not_tradable,
     price_line,
     reports,
+    side_by_side,
 )
 from services.agents.framework import AGENTS, AgentRequest, AgentResult, AgentStatus, Need
+from services.agents.glossary import CANNOT, HELP, how_to, meaning_in, small_talk
+from services.agents.market_facts import asks_contract, asks_hours, contract_lines
 from services.agents.planner import TASKS, agents_for, classify, deed_in, horizon, side_in, task
 from services.agents.platform import Caller, PlatformData
 from services.agents.runner import AgentRunner
@@ -53,7 +54,7 @@ from services.ai_gateway.contracts import AIRequest, AITask
 from services.ai_gateway.gateway import AIGateway
 from services.ai_gateway.verification import problems_in
 from services.markets.instruments import Instrument, MarketCategory, find_instrument, get_instrument
-from services.markets.names import contract_not_here, instruments_in, quantity_in, unknown_symbol
+from services.markets.names import contract_not_here, instruments_in, nearly_named, quantity_in, unknown_symbol
 from services.quantitative.portfolio import round_down
 
 log = logging.getLogger(__name__)
@@ -67,6 +68,8 @@ _WHICH = (
     "Which instrument do you mean? Use its name or symbol, such as Bitcoin, Nifty, or RELIANCE.NS. For any other share "
     "on the NSE, add .NS to its symbol. You can also ask about the market of today, your paper account, or the system."
 )
+_ASKS_CHART = re.compile(r"\b(?:show|open|draw|see|give|display|plot)\b.*\bcharts?\b|^charts?\b|\bcharts?\W*$")
+_CHART = "I cannot draw here. The Charts page shows the chart of {}, with the lines and patterns you choose."
 #: Kinds of task whose answer starts with the price of the instrument.
 _PRICED = ("market_analysis", "trade_idea", "strategy_research", "execution", "news")
 
@@ -128,6 +131,8 @@ class Supervisor:
         if kind.needs_instrument and chosen is None:
             answer.update(status="needs_instrument", answer=_which(question, kind.id), agents=[], answer_by="rules")
             return answer
+        if kind.id == "market_overview" and asks_hours(question):
+            plan.agents = []  # the calendar alone answers it
         barred = not_tradable(data, chosen) if chosen is not None and kind.id in ("execution", "trade_idea") else None
         if barred is not None and chosen is not None and get_instrument(chosen).category is MarketCategory.INDICES:
             plan.agents = [] if kind.id == "execution" else plan.agents  # there is no order to plan
@@ -202,7 +207,7 @@ class Supervisor:
                 f"\nThis answer is only about {chosen}. Ask about {', '.join(answer['also_named'])} separately."
             )
         answer.update(answer=rules_text, answer_by="rules", against=arguments_against(results, view))
-        if kind.id != "help":
+        if kind.id != "help" and results:
             self._write(question, answer, results, data.caller)
         # What was not done, and what the answer is not about, stands above it, whoever wrote it.
         first = [CANNOT["no order" if deed == "order" and barred is not None else deed]] if deed is not None else []
@@ -219,15 +224,25 @@ class Supervisor:
     ) -> tuple[list[str], bool | None]:  # fmt: skip
         """The direct answer to an everyday question, and whether its prices are real. ``None`` without a price."""
         if kind == "help":
-            return ([] if deed_in(question) else [HELP]), None
+            return ([] if deed_in(question) else [meaning_in(question) or how_to(question) or HELP]), None
         if kind == "market_overview":
             return market_lines(data, question)
         if kind in ("account", "portfolio_risk"):
-            return account_lines(data)
+            return account_lines(data, question)
         if symbol is None:
-            return (headlines(data) if kind == "news" else []), None
+            return (headlines(data, question) if kind == "news" else []), None
         line, today = price_line(data, symbol) if kind in _PRICED else None, data.platform.clock().date()
         lines = [line]
+        if kind in ("market_analysis", "trade_idea"):
+            named = instruments_in(question)
+            lines = [
+                meaning_in(question),
+                *(contract_lines(symbol, data.platform.clock()) if asks_contract(question) else []),
+                line,
+                *_asked_first(question, results),
+                _CHART.format(symbol) if _ASKS_CHART.search(question.lower()) else None,
+                *(side_by_side(data, named) if len(named) > 1 and symbol in named else []),
+            ]
         if kind == "execution":
             plan = _order_sentence(order) if order is not None and _has_prices(results) else None
             lines = [not_tradable(data, symbol), plan, line]
@@ -463,13 +478,40 @@ def _range_sentence(symbol: str, frame: Timeframe, ahead: int, results: list[Age
     )
 
 
+#: The agent whose line answers a question about one thing, such as the RSI. It stands first then.
+_ASKED = (
+    (re.compile(r"\bsupports?\b|\bresistances?\b|\blevels?\b"), "support_resistance"),
+    (re.compile(r"\brsi\b|\bmacd\b|\bmomentum\b"), "momentum"),
+    (re.compile(r"\bvolatil\w+|\batr\b"), "volatility"),
+    (re.compile(r"\bvolumes?\b"), "volume"),
+    (re.compile(r"\btrends?\b|\badx\b|\bsupertrend\b|\bmoving averages?\b"), "trend"),
+)
+
+
+def _asked_first(question: str, results: list[AgentResult]) -> list[str]:
+    wanted = [agent for form, agent in _ASKED if form.search(question.lower())]
+    by_id = {r.agent_id: r for r in results if r.status is AgentStatus.OK}
+    return [f"{by_id[agent].title}: {by_id[agent].summary}" for agent in wanted if agent in by_id]
+
+
 def _which(question: str, kind: str) -> str:
     """What to say when an instrument is needed and none was recognized."""
+    talk = small_talk(question)
+    if talk is not None:
+        return talk
     unknown = unknown_symbol(question)
     if unknown is not None:
         return (
             f"No list here has the symbol {unknown}. It may have ended, or it is written differently. The search on "
             "the Markets page finds every instrument by its name."
+        )
+    near = [get_instrument(symbol) for symbol in nearly_named(question)]
+    if near:
+        return f"Did you mean {' or '.join(f'{i.name} ({i.symbol})' for i in near)}? Ask again with that name."
+    if kind == "strategy_research":
+        return (
+            "That depends on the instrument, so name one, for example “Which strategy worked on Reliance?”. The "
+            "Strategy lab compares all of them on it after charges. What worked before may not work again."
         )
     if kind == "trade_idea":
         return (

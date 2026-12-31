@@ -11,8 +11,9 @@ from typing import Any
 import pytest
 
 from core.contracts.vocabulary import DataClass, Timeframe
-from services.agents.everyday import CANNOT, HELP, nearby, session_line
+from services.agents.everyday import nearby, session_line
 from services.agents.framework import AGENTS, AgentResult, AgentStatus
+from services.agents.glossary import CANNOT, HELP
 from services.agents.planner import agents_for, classify, deed_in
 from services.agents.platform import Caller
 from services.agents.supervisor import Commentary, Plan, Supervisor, _young
