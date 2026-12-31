@@ -4,7 +4,7 @@ import { brokerAccounts, releaseStop, stopNow, stopTitle } from "./brokerage.js"
 import { spark } from "./charts.js";
 import { icon } from "./icons.js";
 import { palette } from "./palette.js";
-import { ago, button, confirm, dialog, facts, h, num, price, put, sourceName, STATES, toast } from "./ui.js";
+import { ago, button, confirm, dialog, facts, h, num, price, put, repeat, sourceName, STATES, toast } from "./ui.js";
 
 /** Groups of [id, title, words that the search also understands]. Only pages that exist are listed. */
 export const PAGES = [
@@ -246,7 +246,8 @@ export function frame(app, ctx) {
   const moneyChanged = () => { showMode(); money().then(health); };
 
   tick();
-  const timers = [setInterval(tick, 1000), setInterval(() => { if (!document.hidden) { health(); openings(); account(); money(); ctx.refreshCounts(); } }, 60000), setInterval(() => { if (!document.hidden) prices(); }, 45000)];
+  const second = setInterval(tick, 1000);
+  const ends = [repeat(() => { health(); openings(); account(); money(); ctx.refreshCounts(); }, 60), repeat(() => prices(), 45)];
   money().then(health); openings(); prices(); account();
   window.addEventListener("watchlistchange", prices);
   window.addEventListener("brokerchange", moneyChanged);
@@ -258,7 +259,7 @@ export function frame(app, ctx) {
       menu.setAttribute("aria-expanded", "false");
       for (const map of [links, dockLinks]) for (const [key, link] of map) { if (key === id) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); }
     },
-    stop() { timers.forEach(clearInterval); document.removeEventListener("keydown", keys); document.removeEventListener("keyup", keyUp); window.removeEventListener("pointerup", releaseTalk); window.removeEventListener("pointercancel", releaseTalk); voice?.then((v) => v.stop()); window.removeEventListener("watchlistchange", prices); window.removeEventListener("brokerchange", moneyChanged); },
+    stop() { clearInterval(second); for (const end of ends) end(); document.removeEventListener("keydown", keys); document.removeEventListener("keyup", keyUp); window.removeEventListener("pointerup", releaseTalk); window.removeEventListener("pointercancel", releaseTalk); voice?.then((v) => v.stop()); window.removeEventListener("watchlistchange", prices); window.removeEventListener("brokerchange", moneyChanged); },
   };
 }
 

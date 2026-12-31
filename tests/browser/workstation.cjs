@@ -289,6 +289,42 @@ const PAGES = ["dashboard", "markets", "markets/RELIANCE.NS", "charts", "trade",
     check(await page.locator(".gauge").count() === 4, "the risk limits are not shown");
   });
 
+  await step("coming back to the page after an hour brings it up to date at once", async () => {
+    const asked = [], opened = [];
+    const note = (r) => asked.push(new URL(r.url()).pathname.replace("/api/v1", ""));
+    const line = (s) => opened.push(s.url());
+    page.on("request", note);
+    page.on("websocket", line);
+    const away = () => page.evaluate(() => {
+      const now = Date.now;
+      window.isAway = true;
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => window.isAway });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Date.now = () => now.call(Date) + 3600000;
+      window.endAway = () => { delete document.hidden; Date.now = now; };
+    });
+    const back = () => page.evaluate(() => { window.isAway = false; document.dispatchEvent(new Event("visibilitychange")); });
+    for (const [hash, needed] of [["#/charts", ["/markets/ohlcv/", "/markets/pulse"]], ["#/news", ["/news"]]]) {
+      await go(hash);
+      await away();
+      asked.length = 0;
+      await back();
+      await page.waitForTimeout(400);
+      for (const path of needed) check(asked.some((a) => a.startsWith(path)), `${hash} did not ask for ${path} at once: ${asked}`);
+      await page.evaluate(() => window.endAway());
+    }
+    // A price connection that says nothing for 45 seconds, as after the computer slept, is opened again.
+    await go("#/charts");
+    opened.length = 0;
+    await away();
+    await back();
+    for (let i = 0; i < 40 && !opened.length; i += 1) await page.waitForTimeout(250);
+    check(opened.some((url) => url.includes("/ws/stream/")), "a silent price connection was not opened again");
+    await page.evaluate(() => window.endAway());
+    page.off("request", note);
+    page.off("websocket", line);
+  });
+
   await step("the size of an order can follow the risk", async () => {
     await go("#/markets/RELIANCE.NS");
     const form = card("New order");

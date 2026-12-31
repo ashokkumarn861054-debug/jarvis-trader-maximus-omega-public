@@ -3,7 +3,7 @@
 import { api, query, streamPrice } from "./api.js";
 import { icon } from "./icons.js";
 import { priceChart, TOOLS } from "./pricechart.js";
-import { day, h, input, num, price, problem, put, select, sourceName, state, tabs, toast, when } from "./ui.js";
+import { day, h, input, num, price, problem, put, repeat, select, sourceName, state, tabs, toast, when } from "./ui.js";
 
 export const FRAMES = [["M1", "1m"], ["M5", "5m"], ["M15", "15m"], ["H1", "1h"], ["H4", "4h"], ["D1", "Day"], ["W1", "Week"]];
 const STYLES = [["candles", "Candles"], ["bars", "Bars"], ["heikin", "Heikin-Ashi"], ["line", "Line"], ["area", "Area"]];
@@ -184,7 +184,7 @@ export function chartPane(ctx, { symbol, settings = {}, height = 460, changed = 
   const accountChanged = () => loadTrades();
   window.addEventListener("accountchange", accountChanged);
   // New bars arrive about as often as a bar ends, but no more than once a minute.
-  const timer = setInterval(() => { if (!document.hidden) loadBars(true); }, 60000);
+  const endRepeat = repeat(() => loadBars(true), 60);
   loadBars();
   loadTrades();
 
@@ -192,7 +192,7 @@ export function chartPane(ctx, { symbol, settings = {}, height = 460, changed = 
     node: whole_, chart, reload: loadBars,
     /** Lines of an order that is being written, before it is sent. */
     preview(levels) { preview = levels; dress(); },
-    stop() { gone = true; clearInterval(timer); stopStream(); menu.stop(); chart.stop(); window.removeEventListener("accountchange", accountChanged); },
+    stop() { gone = true; endRepeat(); stopStream(); menu.stop(); chart.stop(); window.removeEventListener("accountchange", accountChanged); },
   };
 }
 

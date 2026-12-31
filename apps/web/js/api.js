@@ -71,26 +71,43 @@ export function streamPrice(symbol, listener) {
   let timer = null;
   let stopped = false;
   let failures = 0;
+  let heard = 0;
+  const lost = () => {
+    if (stopped) return;
+    failures += 1;
+    listener({ type: "status", state: "reconnecting", detail: "The live connection was lost. Trying again." });
+    timer = setTimeout(open, Math.min(30000, 500 * 2 ** failures));
+  };
   const open = () => {
+    clearTimeout(timer);
+    timer = null;
+    heard = Date.now();
     const scheme = location.protocol === "https:" ? "wss:" : "ws:";
     socket = new WebSocket(`${scheme}//${location.host}/api/v1/ws/stream/${encodeURIComponent(symbol)}`);
     socket.onmessage = (message) => {
       failures = 0;
+      heard = Date.now();
       const event = JSON.parse(message.data);
       if (event.type !== "heartbeat") listener(event);
       if (event.type === "error") stopped = true;
     };
-    socket.onclose = () => {
-      if (stopped) return;
-      failures += 1;
-      listener({ type: "status", state: "reconnecting", detail: "The live connection was lost. Trying again." });
-      timer = setTimeout(open, Math.min(30000, 500 * 2 ** failures));
-    };
+    socket.onclose = lost;
   };
+  // The server says something every 15 seconds. A silent connection, as after the computer slept, is opened again.
+  const silence = setInterval(() => {
+    if (stopped || timer !== null || Date.now() - heard < 45000) return;
+    socket.onclose = null;
+    socket.close();
+    lost();
+  }, 5000);
+  const back = () => { if (!document.hidden && !stopped && timer !== null) open(); };
+  document.addEventListener("visibilitychange", back);
   open();
   return () => {
     stopped = true;
     clearTimeout(timer);
+    clearInterval(silence);
+    document.removeEventListener("visibilitychange", back);
     socket?.close();
   };
 }

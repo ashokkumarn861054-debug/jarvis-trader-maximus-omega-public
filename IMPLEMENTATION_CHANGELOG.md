@@ -177,6 +177,9 @@ Two weaknesses showed when the price ranges were measured on real history:
 - A request with a field that does not exist was accepted, and the field was left out in silence. An order from another
   program with a misspelled "stoploss" would so have gone on without its stop. Every such request is refused now, with
   the name of the field. The pages of this program never sent one.
+- Pages rest while another tab is in front. Coming back, a chart could show old candles for up to a minute, and the
+  news for up to five. Everything is now read again at once, and a price connection that went silent, as after the
+  computer slept, is opened again within seconds.
 - News about a company came only when somebody looked at the share. With a real Upstox account signed in, the Indian
   shares on the watchlist are now read by themselves about every 15 minutes, as the official feeds are.
 - The hours below the line of an intraday back-test ran into each other. They have more room now.

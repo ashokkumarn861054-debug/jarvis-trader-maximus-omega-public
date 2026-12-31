@@ -1,7 +1,7 @@
 import { api, query } from "../api.js";
 import { heatmap } from "../charts.js";
 import { change, moves, pulse, quoteTable } from "../quotes.js";
-import { button, card, chip, h, input, legend, load, num, pageHead, put, select, sourceName, table, tabs, toast, when, words } from "../ui.js";
+import { button, card, chip, h, input, legend, load, num, pageHead, put, repeat, select, sourceName, table, tabs, toast, when, words } from "../ui.js";
 
 const SUPPORT = {
   live_verified: ["good", "Live"], paper_trading: ["good", "Paper trading"], data_only: ["fact", "Prices only"],
@@ -90,6 +90,5 @@ export async function page(root, _params, ctx) {
     h("div", { class: "row" }, Object.keys(c.support_states).map(supportChip)),
     h("dl", { class: "facts" }, [["Prices from", c.data_providers.map(sourceName).join(", ") || "None"], ["History", c.history], ["Delay", c.latency], ["Terms", c.licensing], ["Cost", c.api_cost], ["Broker", c.broker_availability], ["Rules", c.regional_restrictions]].flatMap(([k, v]) => [h("dt", null, k), h("dd", null, v)])))));
   await Promise.all([quotes(), find(), showMap(), api.get("/markets/listings").then(showBook)]);
-  const timer = setInterval(() => { if (!document.hidden) { quotes(); showMap(); } }, 45000);
-  return () => clearInterval(timer);
+  return repeat(() => { quotes(); showMap(); }, 45);
 }

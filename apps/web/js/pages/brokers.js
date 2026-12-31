@@ -3,7 +3,7 @@ import { brokerAccounts, brokersChanged, listOrders, MODES, modeBadge, orderTabl
 import { lineChart } from "../charts.js";
 import { icon } from "../icons.js";
 import { askProof, proof } from "../proof.js";
-import { ago, amount, button, card, check, chip, clock, confirm, dialog, facts, field, formDialog, h, input, keepFresh, load, money, notice, num, pageHead, price, put, select, signed, stat, stats, table, tabs, toast, when, words } from "../ui.js";
+import { ago, amount, button, card, check, chip, clock, confirm, dialog, facts, field, formDialog, h, input, keepFresh, load, money, notice, num, pageHead, price, put, repeat, select, signed, stat, stats, table, tabs, toast, when, words } from "../ui.js";
 
 const cash = (account, value, digits = 2) => money(value, account.balances?.currency || account.currency || "INR", digits);
 const DOING = {
@@ -241,6 +241,5 @@ async function one(root, id, ctx) {
   }
 
   await refresh();
-  const timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open]")) refresh(); }, 15000);
-  return () => clearInterval(timer);
+  return repeat(() => { if (!document.querySelector("dialog[open]")) refresh(); }, 15);
 }

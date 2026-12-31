@@ -323,14 +323,24 @@ export async function load(box, fetcher, draw, { keep = false } = {}) {
   }
 }
 
+/** Do this every so many seconds while the page is in view, and at once when the person comes back to it later. */
+export function repeat(run, seconds) {
+  let last = Date.now();
+  const turn = () => { if (!document.hidden) { last = Date.now(); run(); } };
+  const back = () => { if (Date.now() - last >= seconds * 1000) turn(); };
+  const timer = setInterval(turn, seconds * 1000);
+  document.addEventListener("visibilitychange", back);
+  return () => { clearInterval(timer); document.removeEventListener("visibilitychange", back); };
+}
+
 /**
  * Show a page, and show it again after a change and every so many seconds. Gives back what ends this.
  * It listens before the first answer is there, so a change that happens while the page loads is not missed.
  */
 export async function keepFresh(refresh, { event, seconds, first = refresh, every = refresh }) {
   window.addEventListener(event, refresh);
-  const timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open]")) every(); }, seconds * 1000);
-  const stop = () => { clearInterval(timer); window.removeEventListener(event, refresh); };
+  const end = repeat(() => { if (!document.querySelector("dialog[open]")) every(); }, seconds);
+  const stop = () => { end(); window.removeEventListener(event, refresh); };
   try { await first(); } catch (error) { stop(); throw error; }
   return stop;
 }
