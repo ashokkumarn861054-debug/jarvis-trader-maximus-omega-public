@@ -6,7 +6,7 @@ price: the scale beside the chart is read in ``services.vision.scale``.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import cv2
@@ -21,6 +21,8 @@ Boxes = npt.NDArray[np.int64]
 FEWEST = 12
 #: With at least this many pixels between two candles a line can be followed from one gap to the next.
 GAP = 0.9
+#: So many distances between the candles are looked at, for each way of finding them.
+_MOST_RHYTHMS = 6
 
 
 @dataclass(frozen=True)
@@ -59,6 +61,8 @@ class PictureCandles:
     #: The candles touch each other and such a thing lies a few places away, so it may hide at this candle too.
     beside: Mask
     pixels: Pixels = field(repr=False)
+    #: How well the candles stand out, from 0 to 1. Little means grain, blur, or a wrong distance between them.
+    clear: float
 
     @property
     def seen(self) -> Mask:
@@ -160,30 +164,81 @@ class _Rhythm:
     score: float
     #: Places where something stands.
     filled: int = 0
+    #: How much more alike the two halves of the places are than those of what lies between them, from 0 to 1.
+    clear: float = 0.0
 
 
-def _rhythm(centres: FloatArray, weights: FloatArray) -> _Rhythm | None:
-    """The even distance at which most of the weight lies."""
+def _rhythms(centres: FloatArray, weights: FloatArray) -> list[_Rhythm]:
+    """The even distances at which much of the weight lies, the most regular first."""
     length = float(np.ptp(centres)) if len(centres) else 0.0
     if len(centres) < FEWEST or length < 40:
-        return None
+        return []
     weights = np.minimum(weights, np.percentile(weights, 90)).astype(np.float64)
     rates = np.arange(max(1 / 90, 3 / length), 0.4, 1 / (8 * length))
     waves = np.exp(2j * np.pi * np.outer(rates, centres)) @ weights / weights.sum()
     score = np.abs(waves)
-    # Half the distance fits as well as the distance itself, so the longest that fits is taken.
-    best = int(np.flatnonzero(score >= 0.85 * score.max())[0])
-    while best + 1 < len(score) and score[best + 1] > score[best]:
-        best += 1
-    spacing = float(1 / rates[best])
-    start = float(np.angle(waves[best]) / (2 * np.pi) * spacing)
-    steps = np.round((centres - start) / spacing)
-    near = np.abs(centres - start - steps * spacing) < 0.25 * spacing
-    if near.sum() >= FEWEST and len(set(steps[near])) > 2:
-        spacing, start = (float(v) for v in np.polyfit(steps[near], centres[near], 1, w=np.sqrt(weights[near])))
-    steps = np.round((centres - start) / spacing)
-    near = np.abs(centres - start - steps * spacing) < 0.25 * spacing
-    return _Rhythm(spacing, start, float(score[best]), len(set(steps[near])))
+    around = np.pad(score, 1, constant_values=-1.0)
+    peaks = np.flatnonzero((score >= around[:-2]) & (score > around[2:]) & (score >= 0.6 * score.max()))
+    found = []
+    # What is even at one distance is just as even at every whole part of it, so of like ones the long go first.
+    order = np.lexsort((rates[peaks], -np.round(score[peaks], 1)))
+    for best in peaks[order][:_MOST_RHYTHMS]:
+        spacing = float(1 / rates[best])
+        start = float(np.angle(waves[best]) / (2 * np.pi) * spacing)
+        steps = np.round((centres - start) / spacing)
+        near = np.abs(centres - start - steps * spacing) < 0.25 * spacing
+        if near.sum() >= FEWEST and len(set(steps[near])) > 2:
+            spacing, start = (float(v) for v in np.polyfit(steps[near], centres[near], 1, w=np.sqrt(weights[near])))
+        steps = np.round((centres - start) / spacing)
+        near = np.abs(centres - start - steps * spacing) < 0.25 * spacing
+        found.append(_Rhythm(spacing, start, float(score[best]), len(set(steps[near]))))
+    return found
+
+
+def _evenness(view: Mask, spacing: float, start: float) -> float:
+    """How far the left and the right half of what stands at each place are alike, from 0 to 1."""
+    half = int(spacing / 2)
+    first, last = (int(np.ceil((edge - start) / spacing)) for edge in (0, view.shape[1]))
+    if half < 1 or last - first < FEWEST:
+        return 0.0
+    middles = np.round(2 * (start + np.arange(first, last) * spacing)).astype(np.int64)[:, None]
+    aside = np.arange(half)
+    wide = np.pad(view, ((0, 0), (half + 2, half + 2)))
+    apart, whole = [], []
+    for shift in (-1, 0, 1):  # In half pixels, because a candle is drawn on whole ones.
+        left, right = (middles + shift - 1) // 2 - aside, (middles + shift + 2) // 2 + aside
+        one, other = (wide[:, np.clip(side + half + 2, 0, wide.shape[1] - 1)] for side in (left, right))
+        apart.append((one ^ other).sum(axis=(0, 2)))
+        whole.append((one | other).sum(axis=(0, 2)))
+    unlike, both = np.array(apart, dtype=np.float64), np.array(whole, dtype=np.float64)
+    best = (unlike / np.maximum(both, 1)).argmin(axis=0), np.arange(unlike.shape[1])
+    return 1.0 - float(unlike[best].sum() / max(1.0, both[best].sum()))
+
+
+def _clearest(view: Mask, found: list[_Rhythm], left: int) -> _Rhythm | None:
+    """The distance at which the places look most like candles.
+
+    A candle has two like halves, and half a distance further the halves belong to two different candles. At a wrong
+    distance the one is less so, or the other more.
+    """
+
+    def judged(rhythm: _Rhythm) -> _Rhythm:
+        here, between = rhythm.start, rhythm.start + rhythm.spacing / 2
+        even = [_evenness(view, rhythm.spacing, start - left) for start in (here, between)]
+        # Two candles that touch are one piece with its middle between them.
+        return replace(rhythm, start=here if even[0] >= even[1] else between, clear=abs(even[0] - even[1]))
+
+    likely = sorted(map(judged, found), key=lambda r: -r.clear)
+    # Pieces of two or three candles show only a part of the right distance.
+    likely += [
+        judged(replace(r, spacing=r.spacing * halves / 2, start=r.start + aside * r.spacing / 2))
+        for r in likely[:3]
+        for halves, places in ((3, 3), (4, 2), (6, 3))
+        for aside in range(places)
+    ]
+    # In an enlarged picture the points themselves are even as well, at a very short distance.
+    enough = 0.85 * max((r.clear for r in likely), default=0.0)
+    return max((r for r in likely if r.clear >= enough), key=lambda r: (round(r.spacing, 1), r.clear), default=None)
 
 
 def _wick_columns(mask: Mask, box: tuple[int, int, int, int]) -> tuple[FloatArray, FloatArray]:
@@ -274,14 +329,18 @@ def _charts(mask: Mask) -> list[_Chart]:
             continue
         bars = part[keep]
         whole = _Chart(bars, part[~keep], _Rhythm(1.0, 0.0, 0.0))
-        rhythm = _rhythm(*_wick_columns(mask, whole.edges))
-        single = bars[bars[:, 2] <= max(24, width // 25)]
-        pieces = _rhythm(single[:, 0] + (single[:, 2] - 1) / 2, single[:, 3].astype(np.float64))
-        alike = float((np.abs(bars[:, 2] - np.median(bars[:, 2])) <= 1.5).mean())
-        if rhythm is None or rhythm.score < 0.7 or (pieces is not None and pieces.score >= 0.6 and alike >= 0.6):
-            # Candles that stand apart are the best measure. Outlined ones have thin lines at their sides as well.
-            rhythm = pieces or rhythm
-        if rhythm is not None and rhythm.score >= 0.4 and rhythm.spacing >= 3:
+        left, top, right, bottom = whole.edges
+        # Candles that touch are one piece, whose middle is not where a candle stands. Their wicks still tell.
+        usual = int(np.convolve(np.bincount(bars[:, 2]), [1, 1, 1], "same").argmax())
+        single = bars[bars[:, 2] <= 1.35 * usual + 1]
+        found = _rhythms(*_wick_columns(mask, whole.edges)) + _rhythms(
+            single[:, 0] + (single[:, 2] - 1) / 2, single[:, 3].astype(np.float64)
+        )
+        every = max(1, (bottom - top) // 400)
+        rhythm = _clearest(
+            mask[top:bottom:every, left:right], [r for r in found if r.score >= 0.4 and r.spacing >= 3], left
+        )
+        if rhythm is not None:
             charts.append(_Chart(bars, part[~keep], rhythm))
     charts.sort(key=lambda c: -c.rhythm.filled)
     # Of charts of about the same size the one on the left comes first, as in reading.
@@ -364,6 +423,7 @@ def read_candles(bgr: npt.NDArray[np.uint8]) -> PictureCandles | None:
     return PictureCandles(
         x[inside], top[inside], bottom[inside], first[inside], last[inside], spacing, ends_at, len(others),
         doubtful[inside], beside[inside], Pixels(upper, whole_pale, lines, _other_colours(bgr[upper:lower]), width),
+        chart.rhythm.clear,
     )  # fmt: skip
 
 
@@ -415,7 +475,8 @@ def _lines_between(view: Mask, x: FloatArray, spacing: float, width: float) -> M
     out = np.zeros_like(view)
     if spacing - width < GAP or len(x) < 3:
         return out  # The candles touch each other, so there are no gaps to look into.
-    middle = np.clip(x[:-1] + spacing / 2, 0, view.shape[1] - 1)
+    # Here and below a thousandth of a pixel more must not lead to the next column or row.
+    middle = np.clip(np.round(x[:-1] + spacing / 2, 1), 0, view.shape[1] - 1)
     either = np.stack([np.floor(middle), np.ceil(middle)]).astype(np.int64)
     gaps = np.where(view[:, either[0]].sum(axis=0) <= view[:, either[1]].sum(axis=0), either[0], either[1])
     runs = [[r for r in _runs(view[:, gap], 0, 1) if r[1] - r[0] < 4 * spacing] for gap in gaps]
@@ -437,7 +498,8 @@ def _lines_between(view: Mask, x: FloatArray, spacing: float, width: float) -> M
             turn = float(np.mean(guesses)) if guesses else (here + there) / 2
             rows = np.interp(columns, [columns[0], x[i], columns[-1]], [here, turn, there])
             half = np.interp(columns, [columns[0], columns[-1]], [run[1] - run[0], other[1] - other[0]]) / 2
-            for column, top, bottom in zip(columns, np.floor(rows - half), np.ceil(rows + half), strict=True):
+            upper, lower = np.floor(np.round(rows - half, 2)), np.ceil(np.round(rows + half, 2))
+            for column, top, bottom in zip(columns, upper, lower, strict=True):
                 out[max(0, int(top) - 1) : int(bottom) + 2, column] = True
     return out
 

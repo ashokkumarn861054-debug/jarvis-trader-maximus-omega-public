@@ -8,7 +8,7 @@ every pixel, and the candles that were not like this at the source.
 from __future__ import annotations
 
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import numpy.typing as npt
@@ -23,6 +23,9 @@ BEYOND_CHANCE, LEAD, LEAST = 6.0, 0.15, 0.55
 MOST = 4.0
 #: Newer candles than the source has finished may stand at the right edge of a picture.
 AHEAD = 3
+#: The usual candle of a true fit lies this close to its real bar, as a share of the chart's height and in rows. If the
+#: changes are at least so alike and the candles still lie off, the picture is tilted or bent.
+CLOSE, CLOSE_ROWS, SAME_MOVES = 0.02, 3.0, 0.9
 
 
 @dataclass(frozen=True)
@@ -37,6 +40,10 @@ class Match:
     logarithmic: bool
     #: Per place: how many rows high, low, open, and close lie below the rows of the real bar.
     off: FloatArray
+    #: So many rows the picture sinks from one candle to the next because it is tilted.
+    drift: float = 0.0
+    #: The candles move like the real bars and do not lie on them.
+    bent: bool = False
 
     @property
     def distance(self) -> FloatArray:
@@ -86,6 +93,7 @@ def find_match(seen: PictureCandles, series: CandleSeries) -> Match | None:
     before = max(0, n - len(real))
     padded = np.vstack([np.full((before, 4), np.nan), real, gap])
     found: list[tuple[float, Match]] = []
+    height = float(np.nanmax(rows) - np.nanmin(rows))
     for logarithmic in (False, True):
         values = np.log(padded) if logarithmic else padded
         windows = np.lib.stride_tricks.sliding_window_view(_changes(values), n - 1, axis=0).transpose(0, 2, 1)
@@ -97,11 +105,13 @@ def find_match(seen: PictureCandles, series: CandleSeries) -> Match | None:
         here, count = float(likeness[place]), int(compared[place]) + 1
         if here - second < LEAD or here < _needed(count):
             continue
-        slope, offset, off = _fit(rows, values[place : place + n])
-        if slope < 0:
+        slope, offset, drift, off = _fit(rows, values[place : place + n])
+        match = Match(place - before, here, count, slope, offset, logarithmic, off, drift)
+        bent = float(np.nanmedian(match.distance)) > max(CLOSE_ROWS, CLOSE * height)
+        if slope < 0 and (not bent or here >= SAME_MOVES):
             # Over a small range both scales run alike, and the one on which the candles lie better is right.
             wrong = float(np.nanmedian(np.abs(off))) + (0.05 if logarithmic else 0.0)
-            found.append((wrong, Match(place - before, here, count, slope, offset, logarithmic, off)))
+            found.append((wrong, replace(match, bent=bent)))
     return min(found, key=lambda f: f[0])[1] if found else None
 
 
@@ -113,18 +123,34 @@ def _needed(candles: int) -> float:
     return max(LEAST, float(np.tanh(BEYOND_CHANCE / np.sqrt(max(1.0, 1.5 * candles - 3)))))
 
 
-def _fit(rows: FloatArray, prices: FloatArray) -> tuple[float, float, FloatArray]:
-    """The line from price to row through most candles, and what lies off it. Changed candles do not bend it."""
+def _fit(rows: FloatArray, prices: FloatArray) -> tuple[float, float, float, FloatArray]:
+    """The line from price to row through most candles, and what lies off it. Changed candles do not bend it.
+
+    In a tilted picture the row also depends on the place, so many rows for each. That is looked for only where the
+    line alone leaves the candles off.
+    """
     valid = np.isfinite(rows) & np.isfinite(prices)
-    y, p = rows[valid], prices[valid]
+    places = np.broadcast_to((np.arange(len(rows)) - (len(rows) - 1) / 2)[:, None], rows.shape)
+    y, p, x = rows[valid], prices[valid], places[valid]
     # A first line from the slopes between far prices. Up to a quarter of the candles may be wrong for it.
     order = np.argsort(p)
     low, high = order[: len(order) // 2], order[-(len(order) // 2) :]
     apart = p[high] > p[low]
     slope = float(np.median((y[high] - y[low])[apart] / (p[high] - p[low])[apart])) if apart.any() else 0.0
-    offset = float(np.median(y - slope * p))
-    for _ in range(6):
-        off = np.abs(y - slope * p - offset)
-        use = off <= max(1.5, 3 * float(np.median(off)))
-        slope, offset = (float(v) for v in np.polyfit(p[use], y[use], 1))
-    return slope, offset, rows - slope * prices - offset
+    line = np.array([slope, float(np.median(y - slope * p)), 0.0])
+    known = np.column_stack([p, np.ones_like(p), x])
+
+    def closer(line: FloatArray, terms: int) -> tuple[FloatArray, float]:
+        for _ in range(6):
+            off = np.abs(y - known @ line)
+            use = off <= max(1.5, 3 * float(np.median(off)))
+            line = np.append(np.linalg.lstsq(known[use, :terms], y[use], rcond=None)[0], np.zeros(3 - terms))
+        return line, float(np.median(np.abs(y - known @ line)))
+
+    line, usual = closer(line, 2)
+    if usual > 1.0:
+        tilted, left = closer(line, 3)
+        if left < 0.5 * usual:
+            line = tilted
+    slope, offset, drift = (float(v) for v in line)
+    return slope, offset, drift, rows - slope * prices - offset - drift * places

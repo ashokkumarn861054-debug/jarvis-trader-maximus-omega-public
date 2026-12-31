@@ -156,6 +156,11 @@ Two weaknesses showed when the price ranges were measured on real history:
 - The first version of that reader called real candles different where a band in their color ran over them, and it took
   a Bitcoin chart full of lines for a changed one. A second look at the pixels cured both
   ([figures](docs/VERIFICATION_REPORT.md#reading-chart-pictures)).
+- Some thousand strange pictures showed more. The distance between candles that touch was measured wrongly in 1 of 11
+  difficult charts, and a real chart was then called different. A chart turned upside down was accepted as a real one,
+  because a loose fit was enough. In very grainy pictures the text reader saw prices that were not there, took 20
+  seconds, and once this ended in an error. A title that began left of the first candle was read only half, which gives
+  another name. All of it is corrected, and each fault has a test.
 - For some hours after midnight Upstox answers from copies it made before the last close was added. The watchlist then
   showed the close before, while a chart of the same share had the new one. A newer close that is already stored is now
   used.

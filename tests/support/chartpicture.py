@@ -32,6 +32,8 @@ class Style:
     title: str = ""
     spacing: float = 11.0
     size: tuple[int, int] = (1280, 720)
+    #: How thick thin lines are. Phones and sharp screens draw them two or three pixels wide.
+    thin: int = 1
     scale_numbers: bool = True
     #: Factor for the numbers beside the chart, to pretend another price.
     pretend: float = 1.0
@@ -120,12 +122,13 @@ def draw(
         x, rising = round(centre[i]), closed >= opened
         colour = style.up if rising else style.down
         a, b = sorted((round(row(opened)), round(row(closed))))
+        beside = (style.thin - 1) // 2, style.thin // 2
+        ends = [(row(highest), a), (b, row(lowest))] if style.hollow and rising else [(row(highest), row(lowest))]
+        for upper, lower in ends:
+            pen.rectangle((x - beside[0], round(upper), x + beside[1], round(lower)), fill=colour)
         if style.hollow and rising:
-            pen.line((x, round(row(highest)), x, a), fill=colour)
-            pen.line((x, b, x, round(row(lowest))), fill=colour)
-            pen.rectangle((x - half, a, x + half, b), outline=colour, fill=style.paper)
+            pen.rectangle((x - half, a, x + half, b), outline=colour, fill=style.paper, width=style.thin)
         else:
-            pen.line((x, round(row(highest)), x, round(row(lowest))), fill=colour)
             pen.rectangle((x - half, a, x + half, b), fill=colour)
     for length, colour in style.averages:
         closes = prices[:, 3]

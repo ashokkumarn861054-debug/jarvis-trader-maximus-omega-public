@@ -86,7 +86,9 @@ def number_in(text: str) -> float | None:
     return value if value > 0 else None
 
 
-def read_scale(words: Iterable[Word], upper: int, lower: int, *, leftwards: bool = False) -> PriceScale | None:
+def read_scale(
+    words: Iterable[Word], upper: int, lower: int, *, leftwards: bool = False, least_sure: float = 0.2
+) -> PriceScale | None:
     """The scale beside a chart, or None if no three numbers agree on one.
 
     The numbers of a scale stand below each other. Of several such columns the nearest one belongs to the chart: the
@@ -97,7 +99,7 @@ def read_scale(words: Iterable[Word], upper: int, lower: int, *, leftwards: bool
         (word, value)
         for word in words
         if (value := number_in(word.text)) is not None
-        and word.confidence > 0.2
+        and word.confidence > least_sure
         and upper - margin <= word.middle <= lower + margin
     ]
     columns: list[list[tuple[Word, float]]] = []

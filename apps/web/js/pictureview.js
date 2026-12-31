@@ -76,7 +76,9 @@ function realPrices(found) {
   const looked = m.tried.filter((t) => "bars" in t);
   if (!("likeness" in m)) {
     if (!looked.length) return h("p", null, "No real prices were looked through.");
-    return h("div", { class: "stack" }, h("p", null, "These real prices were looked through, and none of them runs like the picture."), table([
+    return h("div", { class: "stack" }, h("p", null, m.state === "differs"
+      ? "These real prices were looked through, and none of them runs like the picture."
+      : "These real prices were looked through, but the picture does not allow a comparison."), table([
       { title: "Instrument", cell: (t) => t.instrument }, { title: "Bar size", cell: (t) => SIZE[t.timeframe] || t.timeframe },
       { title: "Bars", right: true, cell: (t) => num(t.bars, 0) }, { title: "From", cell: (t) => (t.from ? within(t.timeframe, t.from) : "") },
     ], looked, { caption: "Real prices that were compared with the picture" }));

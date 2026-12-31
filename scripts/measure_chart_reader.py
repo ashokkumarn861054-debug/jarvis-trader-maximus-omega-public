@@ -1,7 +1,7 @@
 """Measure how well chart pictures are read: unchanged charts, and the same charts with one changed candle.
 
 Charts of made-up prices are drawn in the manner of common charting programs, read back, and compared with the prices
-they were drawn from. Nothing is asked of any price source. It takes about a minute.
+they were drawn from. Nothing is asked of any price source. It takes about two minutes.
 
     python scripts/measure_chart_reader.py
     python scripts/measure_chart_reader.py --charts 30 --json out.json
@@ -56,6 +56,11 @@ def _scaled(factor: float) -> Callable[[Drawing], Any]:
     return lambda d: cv2.resize(d.bgr, None, fx=factor, fy=factor, interpolation=how)
 
 
+def _blurred(width: float, grain: float) -> Callable[[Drawing], Any]:
+    noise = np.random.default_rng(1).normal(0, grain, (LIGHT.size[1], LIGHT.size[0], 3))
+    return lambda d: np.clip(cv2.GaussianBlur(d.bgr, (0, 0), width) + noise, 0, 255).astype(np.uint8)
+
+
 def _band(style: Style, **more: Any) -> Style:
     """A band in the color of the rising candles, as some programs draw it from the start."""
     return replace(style, band=(20, 2.0, style.up), **more)
@@ -79,6 +84,9 @@ KINDS = {
     "The same, compressed (JPEG 85)": Kind(_band(LIGHT), _compressed(85)),
     "The same, made larger (150%)": Kind(_band(LIGHT, spacing=8.0), _scaled(1.5)),
     "The same, candles that touch each other": Kind(_band(LIGHT, spacing=5.0)),
+    "Uneven distances of 7 or 8 points, outlined": Kind(replace(CLASSIC, spacing=7.51)),
+    "Blurred and grainy": Kind(replace(DARK, spacing=10.7), _blurred(1.0, 10.0)),
+    "Lines two points thick, as on a phone": Kind(replace(CLASSIC, thin=2, spacing=15.0)),
 }
 
 

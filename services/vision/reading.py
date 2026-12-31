@@ -13,6 +13,7 @@ from itertools import product
 from time import monotonic
 from typing import Any
 
+import cv2
 import numpy as np
 import numpy.typing as npt
 
@@ -45,6 +46,12 @@ HISTORY = 1_000
 MOST_TRIES, PATIENCE_SECONDS = 9, 15.0
 #: A candle whose ends lie further off than this many pixels, or this share of the chart's height, is another one.
 CLOSE_ENOUGH, CLOSE_SHARE = 3.0, 0.012
+#: How well the candles have to stand out before it is said that they are not in the real prices.
+CLEAR = 0.5
+#: In a picture that is tilted by more degrees than this, single candles are not judged.
+UPRIGHT = 0.5
+#: A picture is grainy if a quarter of its points differ from their neighbours by at least this, of 255.
+GRAIN = 14.0
 _SIZE = {
     "M1": "1-minute", "M3": "3-minute", "M5": "5-minute", "M15": "15-minute", "M30": "30-minute", "H1": "hourly",
     "H2": "2-hour", "H4": "4-hour", "H8": "8-hour", "H12": "12-hour", "D1": "daily", "W1": "weekly", "MN1": "monthly",
@@ -88,6 +95,8 @@ class _Fit:
         high, low, _, close = match.off.T
         shorter = (np.abs(close) <= limit) & (high >= -limit) & (low <= limit)
         unclear = off & (covered | shorter | (candles.beside & (distance <= 5 * limit)))
+        if _tilt(match, candles) > UPRIGHT:
+            unclear = off  # Leaning wicks reach into the place of the next candle.
         look = SecondLook(candles, limit)
         for i in np.flatnonzero(off & ~unclear):
             unclear[i] = look.fits(int(i), match.off[i])
@@ -98,25 +107,44 @@ class _Fit:
         return int((self.checked & ~self.unclear & ~self.different).sum())
 
 
+def _tilt(match: Match, candles: PictureCandles) -> float:
+    """By how many degrees the picture is turned against the real prices."""
+    return abs(float(np.degrees(np.arctan(match.drift / candles.spacing))))
+
+
+def _without_grain(bgr: npt.NDArray[np.uint8]) -> npt.NDArray[np.uint8]:
+    """A smoother copy of a grainy picture. In the grain the text reader looks for letters for a long time."""
+    grain = float(np.percentile(np.abs(bgr.astype(np.int16) - cv2.medianBlur(bgr, 3)), 75))
+    return np.asarray(cv2.GaussianBlur(bgr, (0, 0), 1.0), dtype=np.uint8) if grain >= GRAIN else bgr
+
+
 def read_chart(bgr: npt.NDArray[np.uint8]) -> ChartReading:
     candles = read_candles(bgr)
     if candles is None:
         return ChartReading(None)
+    page = _without_grain(bgr)
     enlarge = 3.0 if bgr.shape[1] < 1_700 else 2.0 if bgr.shape[1] < 2_600 else 1.5
     left, upper, right, lower = candles.box
     margin = max(20, (lower - upper) // 4)
     rows = (max(0, upper - margin), min(bgr.shape[0], lower + margin))
-    scale = read_scale(words_in(bgr, (right, rows[0], candles.ends_at, rows[1]), enlarge), upper, lower)
+    # In grain the text reader sees numbers everywhere, and some of them lie on a line.
+    sure = 0.2 if candles.clear >= CLEAR else 0.7
+    beside = words_in(page, (right, rows[0], candles.ends_at, rows[1]), enlarge)
+    scale = read_scale(beside, upper, lower, least_sure=sure)
     if scale is None and left > 40:
-        scale = read_scale(
-            words_in(bgr, (max(0, left - 160), rows[0], left, rows[1]), enlarge), upper, lower, leftwards=True
-        )
+        beside = words_in(page, (max(0, left - 160), rows[0], left, rows[1]), enlarge)
+        scale = read_scale(beside, upper, lower, leftwards=True, least_sure=sure)
     if scale is not None:
         scale = on_grid_lines(scale, bgr, left, right)
-    above = max(0, upper - (lower - upper))
-    words = words_in(bgr, (max(0, left - 20), above, candles.ends_at, lower), enlarge * 2 / 3)
+    above, small = max(0, upper - (lower - upper)), enlarge * 2 / 3
+    # A title may begin to the left of the candles, and half a name is another name.
+    words = words_in(page, (max(0, left - 240), above, candles.ends_at, lower), small)
+    words = [word for word in words if word.left + word.width > left - 20]
+    names = _names(words, upper)
+    if not names and left > 240:  # A few candles at the right edge, and the title far to the left of them.
+        names = _names(words_in(page, (0, above, left, upper + (lower - upper) // 4), small), upper)
     lines = tuple(read_lines(bgr, candles))
-    return ChartReading(candles, scale, lines, _covered(candles, words), _names(words, upper))
+    return ChartReading(candles, scale, lines, _covered(candles, words), names)
 
 
 def _names(words: Sequence[Word], upper: int) -> tuple[str, ...]:
@@ -307,8 +335,10 @@ class ChartReader:
             outcome |= {"bars": len(series), "from": series.start.isoformat() if series.start else None}
             whole = replace(series, candles=(*series.candles, series.forming)) if series.forming else series
             match = find_match(candles, whole)
-            outcome["fits"] = match is not None
-            if match is not None:
+            outcome["fits"] = match is not None and not match.bent
+            if match is not None and match.bent:
+                outcome["bent"] = True
+            elif match is not None:
                 return _Fit.of(match, whole, len(series), candles, covered), tried
         return None, tried
 
@@ -350,9 +380,20 @@ class ChartReader:
             if not looked:
                 reason = next((t["problem"] for t in tried if "problem" in t), "No price source is set up.")
                 return _not_compared(f"No real prices could be read. {reason}", tried)
+            bent = next((t["instrument"] for t in looked if t.get("bent")), None)
+            if bent is not None:
+                return _not_compared(
+                    f"The candles move like those of {bent} but do not lie where its prices are. The picture seems to "
+                    "be tilted or bent, as photos of a screen often are. A screenshot can be compared.", tried,
+                )  # fmt: skip
             where = " and ".join(dict.fromkeys(t["instrument"] for t in looked))
             if candles.share_seen < 0.85 or candles.seen.sum() < 25:
                 return _not_compared("Too few candles were read clearly to find them among the real prices.", tried)
+            if candles.clear < CLEAR:
+                return _not_compared(
+                    "Grain, blur, or strong compression hides the candles, so it cannot be said whether they are in "
+                    "the real prices. A saved picture or a screenshot works better than a photo of the screen.", tried,
+                )  # fmt: skip
             if (candles.doubtful | candles.beside).mean() > 0.2:
                 return _not_compared("Lines in the colors of the candles hide too much of them to find them.", tried)
             return {
@@ -378,7 +419,8 @@ def _average(line: PictureLine, fit: _Fit) -> str | None:
         real = rule(closes, period)[start : match.start + len(line.rows)]
         rows = line.rows[start - match.start :][: len(real)]
         value = np.log(real) if match.logarithmic else real
-        off = np.abs(match.slope * value + match.offset - rows)
+        places = np.arange(len(real)) + start - match.start - (len(line.rows) - 1) / 2
+        off = np.abs(match.slope * value + match.offset + match.drift * places - rows)
         off = off[np.isfinite(off)]
         if len(off) >= FEWEST and (best is None or np.median(off) < best[0]):
             best = (float(np.median(off)), f"{name} {period}")
@@ -396,9 +438,11 @@ def _zone_rows(
             return lowest - price
         return line.slope * (float(np.log(price)) if line.logarithmic else price) + line.offset
 
+    logarithmic = line is not None and line.logarithmic
     return [
         {**zone, "rows": [round(row(zone["high"])), round(row(zone["low"]))], "has_price": line is not None}
         for zone in zones_of(bars)
+        if zone["low"] > 0 or not logarithmic  # A logarithmic scale has no place for zero.
     ]
 
 
@@ -450,7 +494,12 @@ def _comparison(
     notes, state = [], "agrees"
     if different.sum() > 0.1 * max(1, alike):
         state = "changed"
-        notes.append("Many candles differ from the real ones. Do not rely on this picture.")
+        notes.append(
+            "Many candles differ from the real ones. Do not rely on this picture."
+            if candles.clear >= CLEAR
+            else "Many candles do not lie where the real prices are. The picture was changed, or it is bent or "
+            "unclear, as photos of a screen often are. Do not rely on it."
+        )
     elif different.any():
         state = "partly"
         notes.append(
@@ -462,6 +511,11 @@ def _comparison(
         notes.append(
             f"The numbers beside the chart are {ratio:.3g} times the real prices. A share split, another currency, or "
             "a change to the picture can be the reason."
+        )
+    if (tilt := _tilt(match, candles)) > UPRIGHT:
+        notes.append(
+            f"The picture is tilted by about {tilt:.1f} degrees, so a changed candle cannot be told from one that was "
+            "read wrongly. A screenshot can be checked candle by candle."
         )
     if frame_read is not None and frame_read != series.timeframe.value:
         notes.append(f"The words in the picture say {_SIZE.get(frame_read, frame_read)}, but {size} bars fit.")

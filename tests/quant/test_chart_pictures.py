@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import re
 from collections.abc import Callable
 from dataclasses import replace
@@ -22,8 +23,8 @@ from services.ocr.extractor import ChartOCRExtractor, Word
 from services.vision.annotator import render_annotated_chart
 from services.vision.candles import read_candles
 from services.vision.compare import find_match
-from services.vision.reading import USUAL, ChartReader, interpretation, read_chart
-from services.vision.scale import number_in, read_scale
+from services.vision.reading import CLEAR, USUAL, ChartReader, ChartReading, interpretation, read_chart
+from services.vision.scale import PriceScale, number_in, read_scale
 from tests.support.chartpicture import CLASSIC, DARK, LIGHT, Style, draw
 from tests.support.series import from_closes, walk_series
 
@@ -56,6 +57,17 @@ def compressed(raw: bytes) -> np.ndarray:
     return cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
 
 
+def grainy(bgr: np.ndarray, strength: float) -> np.ndarray:
+    grain = np.random.default_rng(4).normal(0, strength, bgr.shape)
+    return np.clip(bgr + grain, 0, 255).astype(np.uint8)
+
+
+def turned(bgr: np.ndarray, degrees: float) -> np.ndarray:
+    height, width = bgr.shape[:2]
+    turn = cv2.getRotationMatrix2D((width / 2, height / 2), degrees, 1)
+    return cv2.warpAffine(bgr, turn, (width, height), flags=cv2.INTER_CUBIC, borderValue=[int(v) for v in bgr[0, 0]])
+
+
 PICTURES = {
     "light": lambda: draw(SHOWN, LIGHT).bgr,
     "dark with volume, level line, and averages": lambda: (
@@ -72,6 +84,7 @@ PICTURES = {
     "larger": lambda: shrunk(draw(SHOWN, LIGHT).bgr, 1.5),
     "without numbers": lambda: draw(SHOWN, replace(LIGHT, scale_numbers=False)).bgr,
     "few": lambda: draw(REAL.slice(376, 400), LIGHT).bgr,
+    "outlined with thick lines": lambda: draw(SHOWN, replace(CLASSIC, thin=2, spacing=22.0, size=(2560, 1440))).bgr,
 }
 
 
@@ -105,6 +118,65 @@ def test_an_average_is_named_only_after_the_real_closes_confirm_it() -> None:
     assert lines == {"blue": "SMA 20", "orange": "SMA 50"}
     alone = ChartReader(None).report(read_chart(bgr), [], [])
     assert {line["is"] for line in alone["shows"]["lines"]} == {None}
+
+
+WAYS: dict[str, tuple[float, Callable[[np.ndarray], np.ndarray]]] = {
+    "as drawn": (1.0, lambda bgr: bgr),
+    "grainy": (1.0, lambda bgr: grainy(bgr, 10)),
+    "blurred": (1.0, lambda bgr: cv2.GaussianBlur(bgr, (0, 0), 1.2)),
+    "every point four times": (2.0, lambda bgr: bgr.repeat(2, axis=0).repeat(2, axis=1)),
+    "strongly compressed": (1.0, lambda bgr: cv2.imdecode(cv2.imencode(".jpg", bgr, [1, 60])[1], cv2.IMREAD_COLOR)),
+}
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_the_distance_between_the_candles_is_measured_right(way: str) -> None:
+    factor, change = WAYS[way]
+    for style, spacing in ((CLASSIC, 7.5), (LIGHT, 5.27), (DARK, 7.43), (CLASSIC, 5.68), (LIGHT, 17.9)):
+        shown = REAL.slice(200, 200 + min(140, int(1_000 / spacing)))
+        candles = read_candles(change(draw(shown, replace(style, spacing=spacing)).bgr))
+        assert candles is not None
+        assert candles.spacing == pytest.approx(spacing * factor, rel=0.01), spacing
+        assert candles.clear > CLEAR
+
+
+def test_a_picture_that_grain_hides_is_not_called_different() -> None:
+    drawing = draw(SHOWN, replace(DARK, spacing=10.7))
+    bgr = grainy(drawing.bgr, 32)
+    market = compare(bgr)["market"]
+    assert market["state"] == "not_compared" and "Grain" in market["statement"]
+    scale = read_chart(bgr).scale
+    assert scale is None or scale.price_at(drawing.row(1_600.0)) == pytest.approx(1_600, abs=8), "seen in the grain"
+
+
+def test_a_zone_below_zero_has_no_place_on_a_logarithmic_scale() -> None:
+    """Numbers that were read wrongly can give a scale on which the lowest zone would reach below zero."""
+    scale = PriceScale(slope=-60.0, offset=425.0, logarithmic=True, labels=((58.5, 235.0), (317.0, 5.0)), error=0.5)
+    reading = ChartReading(read_candles(draw(REAL.slice(60, 160), LIGHT).bgr), scale)
+    report = ChartReader(None).report(reading, [], [])
+    json.dumps(report, allow_nan=False)
+    assert all(zone["low"] > 0 for zone in report["zones"])
+
+
+def test_a_tilted_picture_is_found_and_its_single_candles_are_not_judged() -> None:
+    market = compare(turned(draw(SHOWN, LIGHT).bgr, 1.0))["market"]
+    assert (market["state"], market["different"], market["instrument"]) == ("agrees", [], "RELIANCE.NS")
+    assert "tilted by about 1.0 degrees" in " ".join(market["notes"])
+    assert "tilted" not in " ".join(compare(turned(draw(SHOWN, LIGHT).bgr, 0.2))["market"]["notes"])
+
+
+def test_a_bent_picture_is_not_compared() -> None:
+    """The moves are the real ones, but on the right they are drawn twice as large as on the left."""
+    seen = read_candles(draw(SHOWN, LIGHT).bgr)
+    assert seen is not None
+    middle, larger = float(np.nanmean(seen.last)), np.linspace(0.6, 1.4, len(seen.x))
+    parts = {name: middle + (getattr(seen, name) - middle) * larger for name in ("top", "bottom", "first", "last")}
+    pulled = replace(seen, **parts)
+    match = find_match(pulled, REAL)
+    assert match is not None and match.bent and match.likeness >= 0.9
+    reading = ChartReading(pulled, covered=np.zeros(len(seen.x), dtype=bool))
+    market = ChartReader(source(REAL)).report(reading, ["RELIANCE.NS"], USUAL)["market"]
+    assert market["state"] == "not_compared" and "tilted or bent" in market["statement"]
 
 
 def test_changed_candles_are_named_and_the_others_still_fit() -> None:
@@ -218,6 +290,12 @@ def test_a_picture_of_something_else_is_never_found() -> None:
     assert report["market"]["state"] == "differs"
     assert "likeness" not in report["market"] and report["question"].startswith("Is the instrument right?")
     assert {"hourly", "H1"}.isdisjoint(report["market"]["statement"].split())
+
+
+def test_a_chart_turned_round_is_not_taken_for_a_loose_fit() -> None:
+    """Its moves are a little like those of another time, but its candles lie far off."""
+    bgr = draw(REAL.slice(238, 276), replace(DARK, spacing=18.59)).bgr[::-1, ::-1].copy()
+    assert compare(bgr)["market"]["state"] == "differs"
 
 
 def test_the_bar_size_is_found_when_the_picture_does_not_say_it() -> None:
@@ -378,6 +456,13 @@ def test_the_high_of_a_candle_is_not_an_hourly_chart(
     monkeypatch.setattr(extractor, "text_reader", lambda: "/usr/bin/reader")
     monkeypatch.setattr(extractor, "_read", lambda program, picture, *how: text)
     assert ChartOCRExtractor().extract(np.full((300, 500, 3), 255, np.uint8)).detected_timeframe == size
+
+
+@needs_text_reader
+@pytest.mark.parametrize("count", [97, 24])
+def test_the_title_is_read_whole_wherever_the_candles_begin(count: int) -> None:
+    bgr = draw(REAL.slice(400 - count, 400), replace(LIGHT, title="RELIANCE.NS 1D")).bgr
+    assert read_chart(bgr).names == ("RELIANCE.NS",)
 
 
 def test_the_name_nearest_to_the_chart_comes_first(monkeypatch: pytest.MonkeyPatch) -> None:

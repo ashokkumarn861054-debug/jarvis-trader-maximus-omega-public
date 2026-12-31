@@ -82,7 +82,8 @@ What this application does not do, does only roughly, or has not been checked. R
 - A picture of a chart is read only if its candles are green and red. Pictures from other programs were not tried, only
   drawn charts that imitate them and this program's own. Where lines have the color of the candles, some candles are
   "not clear", and in compressed pictures about 1 in 100 real ones is wrongly called different
-  ([figures](docs/VERIFICATION_REPORT.md#reading-chart-pictures)). It never gives a direction.
+  ([figures](docs/VERIFICATION_REPORT.md#reading-chart-pictures)). Use a screenshot: in a photo of a screen, tilt, grain,
+  and perspective hide what matters. It never gives a direction.
 - An agent that runs out of time is reported as timed out, but its calculation stops only when it next checks.
 
 ## Broker accounts

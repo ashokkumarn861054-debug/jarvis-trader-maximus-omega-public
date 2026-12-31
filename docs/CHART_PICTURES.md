@@ -17,9 +17,11 @@ What was read is drawn over your picture. Point at a candle to see its date and 
 
 ## How a picture is compared
 
-1. The candles are found by their even distance, then their ends, open, and close.
+1. The candles are found by their even distance, then their ends, open, and close. The distance is right where the left
+   and the right half of every candle are alike.
 2. The changes from candle to candle are looked for in the real prices of the instruments that the picture names, or of
-   the one you chose. A chart counts as found only if no other place in the history fits nearly as well.
+   the one you chose. A chart counts as found only if no other place in the history fits nearly as well, and if its
+   candles lie on the real ones.
 3. Each candle is compared with the real one. A candle that differs is looked at a second time, because an average, a
    band, or a label can lie over it. What cannot be decided is called "not clear" and not "different".
 4. The numbers beside the chart are compared with the real prices. Another currency, a share split, or a changed picture
@@ -29,12 +31,15 @@ Simulated prices are never used for this. Without a source, or without a name, t
 
 ## How well it works
 
-`python scripts/measure_chart_reader.py` draws charts of made-up prices in 15 kinds, reads them back, and counts what was
+`python scripts/measure_chart_reader.py` draws charts of made-up prices in 18 kinds, reads them back, and counts what was
 right. The [verification report](VERIFICATION_REPORT.md#reading-chart-pictures) holds the result.
 
-By hand, 11 pictures of this program's own charts with real prices were read on 30 December 2026: whole screens, light
+By hand, 11 pictures of this program's own charts with real prices were read on 31 December 2026: whole screens, light
 and dark, a phone, and charts with bands and every indicator switched on. All 11 were found, and no candle was called
 different. In charts full of lines up to a quarter of the candles were "not clear".
+
+It was also given 1,877 charts that must not be found: turned round, mirrored, upside down, or of another instrument.
+None was found.
 
 ## What it cannot do
 
@@ -44,6 +49,9 @@ different. In charts full of lines up to a quarter of the candles were "not clea
 - Names and numbers need [Tesseract](INSTALLATION.md). Without it, choose the instrument yourself.
 - At most the newest 1,000 bars of each bar size are looked through. An older chart is not found.
 - A change smaller than about 1% of the height of the chart is not seen.
+- A photo of a screen is a poor picture. If it is tilted by more than half a degree, the chart can still be found, but no
+  single candle is judged. If it is taken from the side, a real chart may be called changed. If grain or blur hides the
+  candles, the page says so and compares nothing. A screenshot has none of these faults.
 - It never says buy or sell, and "agrees" says only that the picture is genuine, not that a trade is good.
 
 ## What protects you
