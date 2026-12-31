@@ -8,8 +8,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from apps.api.body import Body
 from apps.api.deps import Requires, get_container, identify_socket
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import ApexError, SecurityError
@@ -30,7 +31,7 @@ Admin = Annotated[Principal, Depends(Requires(ADMIN))]
 Bars = Annotated[int, Query(ge=1, le=5_000)]
 
 
-class BackfillRequest(BaseModel):
+class BackfillRequest(Body):
     instrument: str = Field(max_length=40)
     timeframe: str = "D1"
     bars: int = Field(default=1_000, ge=1, le=50_000)

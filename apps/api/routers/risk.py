@@ -5,8 +5,9 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from apps.api.body import Body
 from apps.api.deps import Requires, get_container
 from apps.api.proof import Proof, prove
 from core.contracts.vocabulary import Timeframe
@@ -23,15 +24,11 @@ Owner = Annotated[Principal, Depends(Requires(MANAGE))]
 class LimitsRequest(Proof):
     """Making a limit looser needs the password, and a code once an authenticator app is set up."""
 
-    model_config = ConfigDict(allow_inf_nan=False)
-
     limits: dict[str, float]
     reason: str = Field(default="", max_length=300)
 
 
-class PositionStressRequest(BaseModel):
-    model_config = ConfigDict(allow_inf_nan=False)
-
+class PositionStressRequest(Body):
     instrument: str = Field(max_length=40)
     timeframe: str = "D1"
     #: Shares, coins, or lots. Negative for a short position.

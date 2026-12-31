@@ -5,8 +5,9 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, ConfigDict, Field
 
+from apps.api.body import Body
 from apps.api.deps import Requires, get_container
 from infrastructure.database.models import MonitorRuleRecord, NotificationRecord
 from services.accounts.permissions import ANALYZE, READ, Principal
@@ -18,8 +19,8 @@ Reader = Annotated[Principal, Depends(Requires(READ))]
 Analyst = Annotated[Principal, Depends(Requires(ANALYZE))]
 
 
-class AlertRequest(BaseModel):
-    model_config = ConfigDict(allow_inf_nan=False, populate_by_name=True)
+class AlertRequest(Body):
+    model_config = ConfigDict(populate_by_name=True)
 
     instrument: str = Field(max_length=40)
     condition_type: str = Field(max_length=40)
@@ -27,7 +28,7 @@ class AlertRequest(BaseModel):
     timeframe: str = "H1"
 
 
-class ReadRequest(BaseModel):
+class ReadRequest(Body):
     ids: list[str] | None = Field(default=None, max_length=500)
 
 

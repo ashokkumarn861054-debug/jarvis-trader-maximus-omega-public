@@ -160,6 +160,8 @@ class BacktestResult:
     ambiguous_bars: int
     closes: FloatArray = field(repr=False)
     regimes: np.ndarray = field(repr=False)
+    #: What kept an entry below the smallest order: ``money``, ``volume``, or ``risk``.
+    too_small_for: dict[str, int] = field(default_factory=dict)
 
     @property
     def returns(self) -> FloatArray:
@@ -331,6 +333,7 @@ class _Desk:
         self.rates = holding_rates(instrument, config.holding_rate)
         self.trades: list[Trade] = []
         self.skipped: Counter[str] = Counter()
+        self.too_small_for: Counter[str] = Counter()
         self.traded_value = 0.0
         self.ambiguous = 0
         self._flat()
@@ -386,7 +389,7 @@ class _Desk:
             self.series.symbol, self.template.id, dict(self.params), self.config, tuple(self.trades), equity, held,
             self.traded_value, self.start, count, self.instrument.calendar.periods_per_year(self.series.timeframe),
             dict(self.skipped), self.ambiguous, self.series.closes[self.start - 1 :],
-            self.facts.regimes[self.start : count],
+            self.facts.regimes[self.start : count], dict(self.too_small_for),
         )  # fmt: skip
 
     def _keep_overnight(self, i: int) -> None:
@@ -458,13 +461,16 @@ class _Desk:
         price, size = self.series.candles[i].open, self.instrument.contract_size
         by_risk = self.cash * self.config.risk_per_trade / (distance * size)
         by_money = self.cash * self.config.max_leverage / (price * size)
-        quantity = min(by_risk, by_money, self.instrument.max_quantity)
         volume = float(self.facts.daily_volume[i])
-        if self.series.has_volume and math.isfinite(volume) and volume > 0:
-            quantity = min(quantity, self.config.participation_limit * volume)
+        known = self.series.has_volume and math.isfinite(volume) and volume > 0
+        by_volume = self.config.participation_limit * volume if known else math.inf
+        quantity = min(by_risk, by_money, by_volume, self.instrument.max_quantity)
         quantity = round_down(quantity, self.instrument.lot_step)
         if quantity < self.instrument.min_quantity:
             self.skipped["too_small"] += 1
+            # What cannot be bought at all is said first: allowing a larger risk would not help there.
+            least = self.instrument.min_quantity
+            self.too_small_for["money" if by_money < least else "volume" if by_volume < least else "risk"] += 1
             return
         fill = self._fill_price(i, price, side, quantity)
         # The fill is above the open, so a full-size order may no longer fit in the account.
@@ -475,6 +481,7 @@ class _Desk:
             )
         if quantity < self.instrument.min_quantity:
             self.skipped["too_small"] += 1
+            self.too_small_for["money"] += 1
             return
         self.entry_equity = self.cash
         self.side, self.quantity, self.entry_price, self.entry_bar = side, quantity, fill, i

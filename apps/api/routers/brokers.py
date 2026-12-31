@@ -9,8 +9,9 @@ from decimal import Decimal
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from apps.api.body import Body
 from apps.api.deps import Requires, get_container, request_is_https
 from apps.api.proof import Proof, prove
 from core.contracts.broker import Environment
@@ -35,7 +36,7 @@ class ConnectRequest(Proof):
     credentials: dict[str, str] = Field(max_length=8)
 
 
-class SignInAnswer(BaseModel):
+class SignInAnswer(Body):
     state: str = Field(min_length=10, max_length=4_000)
     #: What the broker added to the address: a one-time code, and nothing this application keeps.
     answer: dict[str, str] = Field(max_length=20)
@@ -47,8 +48,6 @@ class AcceptRequest(Proof):
 
 
 class PermissionRequest(Proof):
-    model_config = ConfigDict(allow_inf_nan=False)
-
     max_order_value: Decimal = Field(gt=0)
     max_day_value: Decimal = Field(gt=0)
     max_orders: int = Field(ge=1, le=MAX_ORDERS)

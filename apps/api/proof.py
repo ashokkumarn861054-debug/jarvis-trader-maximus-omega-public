@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from fastapi import Request
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from apps.api.body import Body
 from apps.api.deps import caller_address, get_container
 from services.accounts.permissions import Principal
 
 
-class Proof(BaseModel):
+class Proof(Body):
     """The password, and the current code of the authenticator app once one is set up."""
 
     password: str = Field(default="", max_length=1024)

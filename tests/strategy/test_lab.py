@@ -146,6 +146,33 @@ def test_no_result_is_made_up_when_there_are_no_prices(lab):
     assert lab.experiments(USER) == []
 
 
+def test_a_test_without_a_trade_says_why(lab, desk):
+    future = "NIFTYFUT"
+    desk.provider.set_closes(future, "D1", (25 * trend_closes()).tolist(), volume=1e7)
+
+    def tried(**settings):
+        out = lab.run(USER, request(instrument=future, config=BacktestConfig(**settings)))
+        return out["out_of_sample"]["total_trades"], out["verdict"]["summary"]
+
+    # One contract is worth more than 10 lakh. With more money, its stop is still a risk that has to be allowed.
+    trades, says = tried(initial_capital=1_000_000)
+    assert trades == 0 and "says nothing about the strategy" in says and "more than this starting money can buy" in says
+    trades, says = tried(initial_capital=10_000_000, risk_per_trade=0.0001)
+    assert trades == 0 and "would risk more than you allow for one trade" in says
+    trades, says = tried(initial_capital=10_000_000)
+    assert trades > 0 and "No trade" not in says
+
+    everyone = lab.compare(USER, future, bars=1000, config=BacktestConfig(initial_capital=1_000_000))
+    assert {row["oos_trades"] for row in everyone["entries"]} == {0}
+    assert everyone["no_trade"].startswith("No strategy made a trade") and "Start with more" in everyone["no_trade"]
+    assert lab.compare(USER, SYMBOL, bars=1000)["no_trade"] is None
+
+    desk.provider.set_closes(future, "D1", (25 * trend_closes()).tolist(), volume=10)
+    desk.market.clear_cache()
+    trades, says = tried(initial_capital=10_000_000)
+    assert trades == 0 and "too large a share of what is traded in a day" in says
+
+
 def test_comparison_allows_for_the_number_of_strategies(lab):
     out = lab.compare(USER, SYMBOL, bars=1000)
     assert out["luck"]["settings_tried"] == len(out["entries"]) >= 9

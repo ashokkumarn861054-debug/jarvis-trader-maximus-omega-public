@@ -9,8 +9,9 @@ from typing import Annotated, Any
 
 import segno
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from apps.api.body import Body
 from apps.api.deps import SESSION_COOKIE, Requires, caller_address, get_container, request_is_https
 from apps.api.proof import Proof
 from apps.mcp.address import is_this_computer
@@ -26,34 +27,34 @@ Owner = Annotated[Principal, Depends(Requires(MANAGE))]
 Admin = Annotated[Principal, Depends(Requires(ADMIN))]
 
 
-class Credentials(BaseModel):
+class Credentials(Body):
     email: str = Field(min_length=5, max_length=255)
     password: str = Field(min_length=8, max_length=1024)
     #: Pages ask for a cookie that scripts cannot read. Programs leave this off and use the token.
     cookie: bool = False
 
 
-class PasswordChange(BaseModel):
+class PasswordChange(Body):
     current_password: str = Field(min_length=1, max_length=1024)
     new_password: str = Field(min_length=8, max_length=1024)
     cookie: bool = False
 
 
-class PasswordConfirmation(BaseModel):
+class PasswordConfirmation(Body):
     password: str = Field(min_length=1, max_length=1024)
 
 
-class FactorCode(BaseModel):
+class FactorCode(Body):
     code: str = Field(min_length=6, max_length=12)
 
 
-class KeyRequest(BaseModel):
+class KeyRequest(Body):
     name: str = Field(min_length=2, max_length=120)
     scopes: str | list[str] = READ
     expires_in_days: int | None = Field(default=None, ge=1, le=3650)
 
 
-class PreferenceChanges(BaseModel):
+class PreferenceChanges(Body):
     default_instrument: str | None = Field(default=None, max_length=40)
     default_timeframe: str | None = Field(default=None, max_length=10)
     default_risk_pct: float | None = Field(default=None, gt=0.0, le=0.02)
@@ -61,7 +62,7 @@ class PreferenceChanges(BaseModel):
     settings: dict[str, Any] | None = None
 
 
-class UserChange(BaseModel):
+class UserChange(Body):
     role: str | None = None
     active: bool | None = None
 

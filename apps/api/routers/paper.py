@@ -8,8 +8,9 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from apps.api.body import Body
 from apps.api.deps import Requires, get_container
 from core.contracts.schemas import DemoOrderRequest
 from core.exceptions import InvalidRequestError
@@ -21,40 +22,36 @@ Reader = Annotated[Principal, Depends(Requires(READ))]
 Trader = Annotated[Principal, Depends(Requires(DEMO))]
 
 
-class _Body(BaseModel):
-    model_config = ConfigDict(allow_inf_nan=False)
-
-
-class ResetRequest(_Body):
+class ResetRequest(Body):
     starting_balance: float = Field(ge=100.0, le=10_000_000_000.0)
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     #: Cancel open positions without settling them. Without this, a reset is refused while any are open.
     void_open: bool = False
 
 
-class StopRequest(_Body):
+class StopRequest(Body):
     active: bool
     reason: str = Field(default="", max_length=300)
 
 
-class CloseRequest(_Body):
+class CloseRequest(Body):
     quantity: float | None = Field(default=None, gt=0.0)
 
 
-class PartialCloseRequest(_Body):
+class PartialCloseRequest(Body):
     close_lots: float = Field(gt=0.0)
 
 
-class ProtectionRequest(_Body):
+class ProtectionRequest(Body):
     stop_loss: float | None = Field(default=None, gt=0.0)
     take_profit: float | None = Field(default=None, gt=0.0)
 
 
-class SplitRequest(_Body):
+class SplitRequest(Body):
     ratio: float = Field(gt=0.0, le=1_000.0)
 
 
-class NoteRequest(_Body):
+class NoteRequest(Body):
     note: str = Field(min_length=1, max_length=2_000)
     order_id: str | None = None
 

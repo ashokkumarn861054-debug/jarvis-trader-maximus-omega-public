@@ -116,7 +116,10 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _validation(_request: Request, exc: RequestValidationError) -> JSONResponse:
         # The rejected input is left out, because it can hold a password.
         fields = [
-            {"field": ".".join(str(part) for part in error["loc"][1:]) or str(error["loc"][0]), "problem": error["msg"]}
+            {
+                "field": ".".join(str(part) for part in error["loc"][1:]) or str(error["loc"][0]),
+                "problem": "There is no field with this name" if error["type"] == "extra_forbidden" else error["msg"],
+            }
             for error in exc.errors()[:20]
         ]
         detail = "; ".join(f"{f['field']}: {f['problem']}" for f in fields[:5])

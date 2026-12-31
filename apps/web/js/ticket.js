@@ -223,6 +223,10 @@ async function moveStop(position, refresh) {
   const answer = await dialog(`Stop and target for ${position.instrument}`, h("div", { class: "fields" }, field("Stop loss", stop), field("Take profit", target)),
     [["Cancel", null], ["Save", () => ({ stop_loss: stop.value ? Number(stop.value) : undefined, take_profit: target.value ? Number(target.value) : undefined }), "primary"]]);
   if (!answer) return;
+  if ((position.stop_loss && !answer.stop_loss) || (position.take_profit && !answer.take_profit)) {
+    toast("A stop or a target can be moved, but not removed. Nothing was changed.", "bad");
+    return;
+  }
   await api.put(`/demo/orders/${position.order_id}/protection`, answer);
   toast("Stop and target saved.");
   await refresh();

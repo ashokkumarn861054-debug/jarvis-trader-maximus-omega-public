@@ -133,6 +133,8 @@ class AppContainer:
                     Job("paper_trials", 3_600.0, 1_800.0, self.trials.follow_all),
                     Job("instrument_list", 3_600.0, 600.0, self.listings.refresh_if_due),
                     Job("news_sources", 300.0, 600.0, self.news_desk.refresh_if_due),
+                    # A little longer than the 15 minutes after which Upstox is asked about a share again.
+                    Job("company_news", 960.0, 600.0, self._follow_company_news),
                     Job("daily_backup", 86_400.0, 1_800.0, self.backup.run),
                     Job("attention", 120.0, 120.0, lambda: self.attention.tell()),
                 ),
@@ -173,6 +175,9 @@ class AppContainer:
     def _score_forecasts(self) -> str:
         found = self.forecasts.score_due()
         return f"{found['scored']} forecasts scored, {found['waiting']} waiting"
+
+    def _follow_company_news(self) -> str:
+        return self.company_news.follow_watchlists(lambda user_id: self.accounts.preferences(user_id)["watchlist"])
 
     def sync_brokers(self) -> str:
         """Compare every connected broker account that is due with the broker, and apply the emergency stops."""

@@ -6,8 +6,9 @@ from typing import Annotated, Any
 
 import numpy as np
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from apps.api.body import Body
 from apps.api.deps import Requires, get_container
 from core.contracts.vocabulary import Timeframe
 from services.accounts.permissions import ANALYZE, READ, Principal
@@ -26,11 +27,7 @@ Reader = Annotated[Principal, Depends(Requires(READ))]
 Analyst = Annotated[Principal, Depends(Requires(ANALYZE))]
 
 
-class _Body(BaseModel):
-    model_config = ConfigDict(allow_inf_nan=False)
-
-
-class TradingAssumptions(_Body):
+class TradingAssumptions(Body):
     """How a back-test trades. Anything left out uses the realistic default for the instrument."""
 
     initial_capital: float = Field(default=1_000_000.0, ge=1_000.0, le=1e10)
@@ -51,7 +48,7 @@ class TradingAssumptions(_Body):
         return BacktestConfig(**self.model_dump())
 
 
-class BacktestBody(_Body):
+class BacktestBody(Body):
     instrument: str = Field(max_length=40)
     timeframe: str = "D1"
     strategy: str = Field(default="ema_crossover", max_length=60)
@@ -73,14 +70,15 @@ class BacktestBody(_Body):
         )  # fmt: skip
 
 
-class CompareBody(_Body):
+class CompareBody(Body):
     instrument: str = Field(max_length=40)
     timeframe: str = "D1"
     bars: int = Field(default=1_500, ge=200, le=20_000)
     simulated: bool = False
+    assumptions: TradingAssumptions = Field(default_factory=TradingAssumptions)
 
 
-class PortfolioBody(_Body):
+class PortfolioBody(Body):
     instruments: list[str] = Field(min_length=2, max_length=25)
     timeframe: str = "D1"
     method: str = "risk_parity"
@@ -91,7 +89,7 @@ class PortfolioBody(_Body):
     simulated: bool = False
 
 
-class PairBody(_Body):
+class PairBody(Body):
     first: str = Field(max_length=40)
     second: str = Field(max_length=40)
     timeframe: str = "D1"
@@ -102,14 +100,14 @@ class PairBody(_Body):
     simulated: bool = False
 
 
-class TradeResultsBody(_Body):
+class TradeResultsBody(Body):
     trade_returns_pct: list[float] = Field(min_length=20, max_length=5_000)
     initial_capital: float = Field(default=100_000.0, ge=100.0)
     simulations: int = Field(default=2_000, ge=100, le=20_000)
     seed: int = Field(default=7, ge=0, le=2**31 - 1)
 
 
-class PriceRangeBody(_Body):
+class PriceRangeBody(Body):
     instrument: str = Field(max_length=40)
     timeframe: str = "D1"
     horizon: int = Field(default=21, ge=1, le=260)
@@ -118,7 +116,7 @@ class PriceRangeBody(_Body):
     seed: int = Field(default=7, ge=0, le=2**31 - 1)
 
 
-class AllocationBody(_Body):
+class AllocationBody(Body):
     instruments: list[str] = Field(min_length=2, max_length=25)
     timeframe: str = "D1"
     method: str = "risk_parity"
@@ -126,25 +124,25 @@ class AllocationBody(_Body):
     bars: int = Field(default=400, ge=80, le=2_000)
 
 
-class FundamentalsBody(_Body):
+class FundamentalsBody(Body):
     instrument: str = Field(max_length=40)
     base_macro: CurrencyMacroSnapshot
     quote_macro: CurrencyMacroSnapshot
 
 
-class VersionBody(_Body):
+class VersionBody(Body):
     name: str = Field(min_length=1, max_length=120)
     strategy: str = Field(max_length=60)
     params: dict[str, Any] = Field(default_factory=dict)
     notes: str = Field(default="", max_length=4_000)
 
 
-class StageBody(_Body):
+class StageBody(Body):
     stage: str = Field(max_length=24)
     experiment_id: str | None = None
 
 
-class TrialBody(_Body):
+class TrialBody(Body):
     #: The saved back-test with the same settings. The trial uses its instrument, bar size, and assumptions.
     experiment_id: str = Field(max_length=64)
 
@@ -167,8 +165,9 @@ def compare_strategies(body: CompareBody, request: Request, caller: Analyst) -> 
     container = get_container(request)
     with container.heavy_work():
         return container.lab.compare(
-            caller.user_id, body.instrument, body.timeframe, bars=body.bars, simulated=body.simulated
-        )
+            caller.user_id, body.instrument, body.timeframe, bars=body.bars, simulated=body.simulated,
+            config=body.assumptions.build(),
+        )  # fmt: skip
 
 
 @router.post("/research/backtest")

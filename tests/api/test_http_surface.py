@@ -211,6 +211,25 @@ def test_the_documentation_page_works_under_the_content_policy(server: Server) -
     assert "/api/v1/demo/orders" in described["paths"]
 
 
+def test_no_request_leaves_out_an_unknown_field_in_silence(server: Server) -> None:
+    """A misspelled "stoploss" was dropped, and the order went on without it."""
+    described = server.client.get("/api/openapi.json").json()
+    names, open_ones = described["components"]["schemas"], []
+    for path, methods in described["paths"].items():
+        for how in methods.values():
+            schema = how.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema", {})
+            for part in [schema, *schema.get("anyOf", [])]:
+                if "$ref" in part and names[part["$ref"].split("/")[-1]].get("additionalProperties") is not False:
+                    open_ones.append(path)
+    assert open_ones == []
+    person = server.person()
+    for path in ("/demo/orders/preview", "/demo/orders"):
+        answer = person.post(path, {**server.order(), "stoploss": 980.0})
+        assert answer.status_code == 422
+        assert answer.json()["fields"] == [{"field": "stoploss", "problem": "There is no field with this name"}]
+    assert person.get("/demo/orders").json() == []
+
+
 # Background worker --------------------------------------------------------------------------------------------
 
 

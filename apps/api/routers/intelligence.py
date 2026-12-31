@@ -6,9 +6,10 @@ from datetime import timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 from sqlalchemy import select
 
+from apps.api.body import Body
 from apps.api.deps import Requires, get_container
 from apps.api.routers.assistant import RunBody, _audit, _data, _request
 from core.contracts.vocabulary import Timeframe
@@ -29,19 +30,15 @@ Analyst = Annotated[Principal, Depends(Requires(ANALYZE))]
 Administrator = Annotated[Principal, Depends(Requires(ADMIN))]
 
 
-class _Body(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class NewsBody(_Body):
+class NewsBody(Body):
     items: list[NewsInput] = Field(min_length=1, max_length=50)
 
 
-class SourceBody(_Body):
+class SourceBody(Body):
     is_on: bool
 
 
-class MarketBody(_Body):
+class MarketBody(Body):
     instrument: str = Field(max_length=40)
     timeframe: str = "D1"
     # Earlier releases chose a made-up "regime" for made-up prices. It is accepted and ignored.

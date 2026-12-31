@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { bars, lineChart, matrix } from "../charts.js";
 import { trialCard, trialTable, way } from "../trialview.js";
-import { button, card, check, chip, confirm, dataClass, day, dialog, evidence, facts, field, h, input, load, money, notice, num, pageHead, pct, price, problem, put, select, signed, sourceName, stat, state, stats, table, tabs, toast, when, words } from "../ui.js";
+import { button, card, check, chip, confirm, dataClass, day, dialog, facts, field, h, input, load, notice, num, pageHead, pct, price, problem, put, select, signed, sourceName, stat, state, stats, table, tabs, toast, when, words } from "../ui.js";
 
 const FRAMES = [["D1", "Daily"], ["W1", "Weekly"], ["H4", "4 hours"], ["H1", "1 hour"], ["M15", "15 minutes"], ["M5", "5 minutes"]];
 const VERDICT = { some: "good", weak: "warn", none: "bad" };
@@ -33,11 +33,13 @@ export async function page(root, _params, ctx) {
   function build(kind) {
     const frame = select(FRAMES, "D1");
     const amount = input({ type: "number", min: "200", max: "5000", value: "1500" });
+    const capital = input({ type: "number", min: "1000", step: "any", value: "1000000" });
+    const riskBox = input({ type: "number", min: "0.1", max: "5", step: "any", value: "1" });
+    const terms = () => ({ initial_capital: Number(capital.value), risk_per_trade: Number(riskBox.value) / 100 });
+    const moneyFields = [field("Starting money", capital), field("Risk per trade (%)", riskBox)];
     if (kind === "test") {
       const symbol = symbolBox(first);
       const strategy = select(templates.map((t) => [t.strategy_id, t.name]), "ema_crossover");
-      const capital = input({ type: "number", min: "1000", step: "any", value: "1000000" });
-      const riskBox = input({ type: "number", min: "0.1", max: "5", step: "any", value: "1" });
       const holding = input({ type: "number", min: "0", max: "100", step: "any", placeholder: "Usual rate" });
       const [tuneNode, tune] = check("Search for the best settings on the older data", true);
       const [regimeNode, regime] = check("Trade only in market states the strategy is made for", false);
@@ -59,13 +61,13 @@ export async function page(root, _params, ctx) {
         const params = {};
         for (const [name, node] of boxes) { const box = node.querySelector("input"); if (box.value !== "") params[name] = box.type === "number" ? Number(box.value) : box.value; }
         return { instrument: symbol.value.trim(), timeframe: frame.value, strategy: strategy.value, params: Object.keys(params).length ? params : null, bars: Number(amount.value), tune: tune.checked && !Object.keys(params).length,
-          assumptions: { initial_capital: Number(capital.value), risk_per_trade: Number(riskBox.value) / 100, regime_filter: regime.checked, holding_rate: holding.value === "" ? null : Number(holding.value) / 100 } };
+          assumptions: { ...terms(), regime_filter: regime.checked, holding_rate: holding.value === "" ? null : Number(holding.value) / 100 } };
       };
-      put(setup, form([field("Instrument", symbol), field("Strategy", strategy), field("Bar size", frame), field("Bars of history", amount), field("Starting money", capital), field("Risk per trade (%)", riskBox), field("Overnight cost (% a year)", holding, "For borrowed money, short positions, and currency pairs")],
+      put(setup, form([field("Instrument", symbol), field("Strategy", strategy), field("Bar size", frame), field("Bars of history", amount), ...moneyFields, field("Overnight cost (% a year)", holding, "For borrowed money, short positions, and currency pairs")],
         () => { ctx.lastSymbol = symbol.value.trim(); run(() => api.post("/research/backtest", collect()), (r) => result(r)); }, h("div", { class: "stack" }, about, settings, h("div", { class: "row" }, tuneNode, regimeNode))));
     } else if (kind === "compare") {
       const symbol = symbolBox(first);
-      put(setup, form([field("Instrument", symbol), field("Bar size", frame), field("Bars of history", amount)], () => run(() => api.post("/strategies/compare", { instrument: symbol.value.trim(), timeframe: frame.value, bars: Number(amount.value) }), comparison)));
+      put(setup, form([field("Instrument", symbol), field("Bar size", frame), field("Bars of history", amount), ...moneyFields], () => run(() => api.post("/strategies/compare", { instrument: symbol.value.trim(), timeframe: frame.value, bars: Number(amount.value), assumptions: terms() }), comparison)));
     } else if (kind === "portfolio") {
       const symbols = input({ type: "text", value: "RELIANCE.NS, TCS.NS, HDFCBANK.NS, INFY.NS", required: true });
       const method = select([["risk_parity", "Equal risk"], ["equal", "Equal money"], ["inverse_volatility", "Less in volatile ones"], ["minimum_variance", "Lowest swings"]], "risk_parity");
@@ -124,7 +126,8 @@ export async function page(root, _params, ctx) {
 
   function comparison(r) {
     return card(`Every strategy on ${r.instrument}`, { kind: "calculated", note: r.disclaimer }, h("div", { class: "stack" }, real(r),
-      notice(r.best_is_convincing ? "good" : "warn", r.best_is_convincing ? "The best one stands out" : "The best one could be luck", `${r.luck.settings_tried} strategies were tried. With that many tries, luck alone would give a Sharpe of about ${num(r.luck.sharpe_expected_from_luck)}.`),
+      r.no_trade ? notice("warn", "Nothing was traded", r.no_trade)
+        : notice(r.best_is_convincing ? "good" : "warn", r.best_is_convincing ? "The best one stands out" : "The best one could be luck", `${r.luck.settings_tried} strategies were tried. With that many tries, luck alone would give a Sharpe of about ${num(r.luck.sharpe_expected_from_luck)}.`),
       table([{ title: "Strategy", cell: (x) => [x.name, h("span", { class: "sub" }, words(x.category))] }, { title: "Unseen return", right: true, cell: (x) => signed(x.oos_return_pct, (v) => pct(v)) }, { title: "Sharpe", right: true, cell: (x) => num(x.oos_sharpe) }, { title: "Deepest fall", right: true, cell: (x) => pct(x.oos_max_drawdown_pct) }, { title: "Trades", right: true, cell: (x) => num(x.oos_trades, 0) }], r.entries, { caption: "Strategies" }),
       h("p", { class: "small" }, "Holding instead: ", pct(r.benchmark.return_pct), ", Sharpe ", num(r.benchmark.sharpe_ratio), "."),
       Object.keys(r.skipped).length ? h("details", { class: "small" }, h("summary", null, "Not tried"), h("ul", { class: "plain" }, Object.values(r.skipped).map((x) => h("li", null, x)))) : null));
@@ -191,5 +194,4 @@ export async function page(root, _params, ctx) {
     table([{ title: "Test", cell: (t) => [t.strategy === "all" ? "Comparison" : byId.get(t.strategy)?.name || words(t.strategy), h("span", { class: "sub" }, `${t.instrument}, ${t.timeframe}`)] }, { title: "Unseen return", right: true, cell: (t) => (t.return_pct === null || t.return_pct === undefined ? "–" : pct(t.return_pct)) }, { title: "Evidence", cell: (t) => (t.evidence ? chip(words(t.evidence), VERDICT[t.evidence] || "plain") : "–") }, { title: "Run", tight: true, cell: (t) => when(t.created_at) }, { title: "", cell: (t) => (t.kind === "strategy" ? button("Open", async () => show(result(await api.get(`/research/experiments/${t.run_id}`))), "small") : null) }], tests, { empty: "No tests yet.", caption: "Earlier tests", cards: true })), { keep: true });
   build("test");
   await records();
-  void evidence; void money;
 }

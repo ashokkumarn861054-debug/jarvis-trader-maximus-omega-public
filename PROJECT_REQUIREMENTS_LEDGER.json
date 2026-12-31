@@ -1145,15 +1145,37 @@
   {
    "id": "STR-06",
    "area": "Strategy lab",
-   "description": "Back-test option and futures strategies on history.",
+   "description": "Back-test option strategies on history.",
    "priority": "P3",
    "depends_on": [],
    "implementation": [],
-   "acceptance": "A back-test runs on real contract history.",
+   "acceptance": "A back-test runs on real option history.",
    "evidence": [],
    "status": "NOT STARTED",
-   "remaining": "Needs a licensed source of option and futures history.",
-   "blocker": "No free source of option or futures price history is connected."
+   "remaining": "Needs a licensed source of option history.",
+   "blocker": "No free source of option price history is connected."
+  },
+  {
+   "id": "STR-07",
+   "area": "Strategy lab",
+   "description": "Back-test a listed futures contract on its own history.",
+   "priority": "P3",
+   "depends_on": [
+    "STR-01",
+    "DAT-04"
+   ],
+   "implementation": [
+    "services/research",
+    "services/markets/listings.py"
+   ],
+   "acceptance": "A back-test counts whole contracts, runs on real contract history, and says why when it makes no trade.",
+   "evidence": [
+    "tests/strategy/test_lab.py::test_a_test_without_a_trade_says_why",
+    "run:the January contract of the NIFTY 50 at Upstox on 31 December 2026, bars of 15 minutes and one hour"
+   ],
+   "status": "LIVE READ-ONLY VERIFIED",
+   "remaining": "A contract has only its own two to three months of history. Earlier contracts are not joined to it.",
+   "blocker": ""
   },
   {
    "id": "RSK-01",

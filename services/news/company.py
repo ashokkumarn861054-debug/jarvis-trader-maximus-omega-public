@@ -1,8 +1,9 @@
-"""News and dates of one company or coin through the person's own connections, read when somebody asks for them.
+"""News and dates of one company or coin through the person's own connections.
 
 Two connections offer this, and both are for the person's own use: their Upstox account for Indian shares, and their
-Alpha Vantage key for US shares, coins, and currencies. What they report is what the media say, so it is marked as
-reported and never as confirmed.
+Alpha Vantage key for US shares, coins, and currencies. The Indian shares on a watchlist are read by themselves,
+everything else when somebody looks at it. What they report is what the media say, so it is marked as reported and
+never as confirmed.
 """
 
 from __future__ import annotations
@@ -92,7 +93,8 @@ class CompanyNews:
             {
                 "key": UPSTOX, "title": "Your Upstox account", "connected": upstox,
                 "covers": "News, dividends, bonus issues, splits, and rights issues of Indian companies",
-                "detail": "Read when you look at a share." if upstox
+                "detail": "The shares on your watchlist are read about every 15 minutes, any other when you look at it."
+                if upstox
                 else "Connect a real Upstox account on the Brokers page and sign in each day.",
             },
             {
@@ -104,6 +106,29 @@ class CompanyNews:
         ]  # fmt: skip
 
     # Reading ---------------------------------------------------------------------------------------------
+
+    def follow_watchlists(self, watchlist: Callable[[str], list[str]]) -> str:
+        """Read what is new about the watched Indian shares, for everyone whose Upstox account is signed in."""
+        account = BrokerAccountRecord
+        with self._db.read_session() as db:
+            people = db.execute(select(account.user_id).where(account.broker == UPSTOX).distinct()).scalars().all()
+        looked = 0
+        for user_id in people:
+            if self._upstox(user_id) is None:
+                continue
+            for symbol in watchlist(user_id):
+                try:
+                    item = self._market_data.resolve(symbol)
+                except ApexError:  # it left the exchange's list
+                    continue
+                if self._is_indian(item):
+                    self.update(user_id, item)
+                    looked += 1
+        return f"{looked} watched shares looked at" if looked else "nothing to read"
+
+    @staticmethod
+    def _is_indian(item: Instrument) -> bool:
+        return item.exchange in ("XNSE", "XBOM") and bool(item.isin)
 
     def update(self, user_id: str, item: Instrument) -> list[str]:
         """Read what is due about an instrument and store it. Returns what could not be read, for the person."""
@@ -134,7 +159,7 @@ class CompanyNews:
         return problems
 
     def _from_upstox(self, user_id: str, item: Instrument) -> _Reading | None:
-        if item.exchange not in ("XNSE", "XBOM") or not item.isin:
+        if not self._is_indian(item):
             return None
         row = self._upstox(user_id)
         if row is None:

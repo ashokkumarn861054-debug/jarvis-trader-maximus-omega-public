@@ -9,8 +9,9 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from apps.api.body import Body
 from apps.api.deps import Requires, get_container
 from apps.api.proof import Proof, prove
 from core.contracts.broker import BrokerOrderRequest, OrderOrigin
@@ -28,14 +29,12 @@ class PrepareRequest(BrokerOrderRequest):
     origin: OrderOrigin = OrderOrigin.PERSON
 
 
-class Confirmation(BaseModel):
+class Confirmation(Body):
     digest: str = Field(min_length=64, max_length=64, pattern="^[0-9a-f]+$")
 
 
-class ChangeRequest(BaseModel):
+class ChangeRequest(Body):
     """Without ``digest`` the change is only checked and shown. With it, the change that was shown is sent."""
-
-    model_config = ConfigDict(allow_inf_nan=False)
 
     limit_price: float | None = Field(default=None, gt=0)
     trigger_price: float | None = Field(default=None, gt=0)
@@ -43,14 +42,14 @@ class ChangeRequest(BaseModel):
     digest: str | None = Field(default=None, max_length=64)
 
 
-class ResolveRequest(BaseModel):
+class ResolveRequest(Body):
     """What the owner saw on the broker's own page, for a sandbox that cannot be asked."""
 
     found: bool
     broker_order_id: str = Field(default="", max_length=64)
 
 
-class StopRequest(BaseModel):
+class StopRequest(Body):
     scope: str = Field(max_length=16)
     #: The account's id or the strategy's name. Empty for "all" and "server".
     target: str = Field(default="", max_length=64)

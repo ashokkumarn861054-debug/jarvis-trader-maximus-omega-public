@@ -6,8 +6,9 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from apps.api.body import Body
 from apps.api.deps import Requires, get_container
 from core.configuration.envfile import settings_file, user_folder
 from core.contracts.vocabulary import Timeframe
@@ -20,9 +21,7 @@ Reader = Annotated[Principal, Depends(Requires(READ))]
 Analyst = Annotated[Principal, Depends(Requires(ANALYZE))]
 
 
-class SessionBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class SessionBody(Body):
     question: str = Field(min_length=3, max_length=1_000)
     instrument: str | None = Field(default=None, max_length=40)
     timeframe: str = "D1"

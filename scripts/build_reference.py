@@ -197,8 +197,9 @@ def news_section() -> list[str]:
         "Company news comes only through a person's own connection, is marked as a report, and is seen by nobody else:",
         "",
         "- **Upstox account** (real, signed in): news of the last seven days, dividends, bonus issues, splits, and "
-        "rights issues of Indian companies. Written from Upstox's documentation and tested with pretend answers. No "
-        "real account has been used.",
+        "rights issues of Indian companies. The shares on your watchlist are read by themselves about every 15 "
+        "minutes, any other when you look at it. Written from Upstox's documentation and tested with pretend answers. "
+        "No real account has been used.",
         "- **Alpha Vantage key**: news about US shares, coins, and currencies, with that service's own score of the "
         "tone. Its terms are personal, so it is used while there is one account. The shape of the answers was checked "
         "on 30 December 2026 with the vendor's public demo request.",

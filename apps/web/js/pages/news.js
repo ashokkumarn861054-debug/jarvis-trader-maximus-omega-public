@@ -77,7 +77,7 @@ export async function page(root, params, ctx) {
     const hidden = news.filter((r) => inGroup(r, group)).length - kept.length;
     put(counts, hidden ? `${hidden} routine notices are not shown` : "");
     put(items, kept.length ? h("ul", { class: "stories" }, kept.slice(0, 60).map((r) => story(r, r.nature === "entered" && can ? async () => { await api.remove(`/news/${r.id}`); await Promise.all([showItems(), showView()]); } : null)))
-      : h("p", { class: "empty" }, group === "media" ? "No media report was read yet. Look at a share below with your Upstox account connected." : group === "entered" ? "You entered nothing for this week." : "Nothing in the last week."));
+      : h("p", { class: "empty" }, group === "media" ? "No media report was read yet. With your Upstox account connected, the shares on your watchlist are read by themselves." : group === "entered" ? "You entered nothing for this week." : "Nothing in the last week."));
   };
   const showItems = () => load(items, () => api.get("/news"), (found) => { rows = found; draw(); return items.firstChild; }, { keep: true });
 

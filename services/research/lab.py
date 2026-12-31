@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import uuid
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -209,9 +210,32 @@ def evaluate_strategy(
         "skipped_entries": everything.skipped,
         "bars_with_stop_and_target": everything.ambiguous_bars,
     }  # fmt: skip
-    report["checks"], report["verdict"] = _judge(series, report)
+    report["checks"], report["verdict"] = _judge(series, report, None if after.trades else _no_trade(instrument, after))
     report["disclosure"] = _disclose(series, instrument, template, settings, trial, everything, split)
     return report
+
+
+def _no_trade(instrument: Instrument, *results: BacktestResult) -> str:
+    """Why nothing was traded. For a future it is often the size of one contract."""
+    says = "No trade was made on the unseen data, so this says nothing about the strategy."
+    if len(results) > 1:
+        says = "No strategy made a trade on the unseen data, so this says nothing about them."
+    skipped: Counter[str] = sum((Counter(r.skipped) for r in results), Counter())
+    limits: Counter[str] = sum((Counter(r.too_small_for) for r in results), Counter())
+    if limits:
+        least = float(results[0].closes[-1]) * instrument.contract_size * instrument.min_quantity
+        reasons = {
+            "money": "more than this starting money can buy. Start with more.",
+            "risk": "and its stop would risk more than you allow for one trade. Allow more, or start with more.",
+            "volume": "too large a share of what is traded in a day.",
+        }
+        reason = reasons[limits.most_common(1)[0][0]]
+        return f"{says} The smallest order is worth about {least:,.0f} {instrument.quote_currency}, {reason}"
+    if skipped["short_not_allowed"]:
+        return f"{says} The signals were short sales, which are not possible here."
+    if skipped["unsuitable_regime"]:
+        return f"{says} The signals came in market states that it stays out of."
+    return f"{says} There was no signal in this time."
 
 
 def _parts(series: CandleSeries, warmup: int, cut: int | None, split: int, *, tuned: bool) -> list[dict[str, Any]]:
@@ -258,7 +282,9 @@ def _filter_effect(
     }
 
 
-def _judge(series: CandleSeries, report: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, str]]:
+def _judge(
+    series: CandleSeries, report: dict[str, Any], no_trade: str | None
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """Turn the numbers into a list of passed and failed checks and one plain sentence."""
     unseen, luck = report["out_of_sample"], report["luck"]
     forward, costs = report["walk_forward"] or {}, report["costs"]
@@ -337,6 +363,8 @@ def _judge(series: CandleSeries, report: dict[str, Any]) -> tuple[list[dict[str,
         }
     if outcome["no_look_ahead"] is False:
         return checks, {"evidence": "none", "summary": "The strategy used future prices, so its results are not valid."}
+    if no_trade:
+        return checks, {"evidence": "none", "summary": no_trade}
     if not outcome["profit_on_unseen_data"]:
         return checks, {
             "evidence": "none",
@@ -510,6 +538,7 @@ class StrategyLab:
             "timeframe": series.timeframe.value,
             "best_risk_adjusted_strategy": rows[0]["strategy_id"],
             "best_is_convincing": luck["probability_of_skill"] >= 0.95 and series.is_real,
+            "no_trade": None if best.trades else _no_trade(item, *returns.values()),
             "luck": luck,
             "entries": rows,
             "skipped": skipped,

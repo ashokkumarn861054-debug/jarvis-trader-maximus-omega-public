@@ -6,9 +6,10 @@ from datetime import timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 from sqlalchemy import select
 
+from apps.api.body import Body
 from apps.api.deps import Requires, get_container
 from core.contracts.vocabulary import Timeframe
 from core.exceptions import NotFoundError
@@ -27,11 +28,7 @@ Reader = Annotated[Principal, Depends(Requires(READ))]
 Analyst = Annotated[Principal, Depends(Requires(ANALYZE))]
 
 
-class _Body(BaseModel):
-    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
-
-
-class RunBody(_Body):
+class RunBody(Body):
     instrument: str | None = Field(default=None, max_length=40)
     timeframe: str = "D1"
     bars: int = Field(default=600, ge=2, le=3_000)
@@ -43,14 +40,14 @@ class RunManyBody(RunBody):
     agents: list[str] = Field(min_length=1, max_length=25)
 
 
-class AskBody(_Body):
+class AskBody(Body):
     question: str = Field(min_length=3, max_length=2_000)
     instrument: str | None = Field(default=None, max_length=40)
     timeframe: str = "D1"
     simulated: bool = False
 
 
-class WorkflowBody(_Body):
+class WorkflowBody(Body):
     instrument: str = Field(max_length=40)
     timeframe: str = "D1"
     requested_action: str | None = Field(default=None, max_length=200)

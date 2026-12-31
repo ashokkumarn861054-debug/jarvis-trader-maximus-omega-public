@@ -5,8 +5,9 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from apps.api.body import Body
 from apps.api.deps import Requires, caller_address, get_container
 from apps.mcp.address import is_this_computer
 from core.exceptions import PermissionDeniedError
@@ -18,21 +19,15 @@ Reader = Annotated[Principal, Depends(Requires(READ))]
 Owner = Annotated[Principal, Depends(Requires(MANAGE))]
 
 
-class Device(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class Device(Body):
     device: str = Field(min_length=1, max_length=120)
 
 
-class Secret(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class Secret(Body):
     secret: str = Field(min_length=20, max_length=100)
 
 
-class Decision(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class Decision(Body):
     allow: bool
 
 

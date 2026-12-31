@@ -167,10 +167,11 @@ MAX_ORDER_QUANTITY = 10_000_000.0
 class OrderTerms(BaseModel):
     """What every order says, whichever account it is for.
 
-    ``quantity_lots`` is lots for currencies and units, shares, or coins elsewhere.
+    ``quantity_lots`` is lots for currencies and units, shares, or coins elsewhere. An unknown field is refused,
+    so an order never goes on without a stop-loss whose name was misspelled.
     """
 
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     instrument: str = Field(min_length=1, max_length=32)
     side: OrderSide

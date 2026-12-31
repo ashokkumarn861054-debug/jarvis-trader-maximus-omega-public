@@ -16,7 +16,7 @@ from services.markets.instruments import Instrument
 
 
 class CurrencyMacroSnapshot(BaseModel):
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     currency: str = Field(min_length=3, max_length=3)
     policy_rate_pct: float = Field(ge=-5.0, le=100.0)

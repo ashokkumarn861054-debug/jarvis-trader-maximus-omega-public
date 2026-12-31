@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { healthView, referenceButton } from "../healthview.js";
-import { ago, button, card, chip, confirm, day, facts, field, h, input, load, notice, num, pageHead, price, put, select, sourceName, stat, stats, table, toast, when, words } from "../ui.js";
+import { ago, button, card, chip, confirm, day, facts, field, h, input, load, num, pageHead, price, put, select, sourceName, stat, stats, table, toast, when, words } from "../ui.js";
 
 const STATE = {
   connected: ["Working", "good"], idle: ["Worked earlier", "fact"], not_tested: ["Not used yet", "fact"], paused: ["Paused after errors", "warn"],
@@ -76,5 +76,4 @@ export async function page(root, _params, ctx) {
     load(live, () => api.get("/live/readiness"), (r) => h("ul", { class: "list small" }, h("li", null, chip(r.ready ? "Possible, each with your confirmation" : "Blocked", r.ready ? "bad" : "good")), r.gates.map((g) => h("li", null, chip(g.passed ? "Met" : "Not met", g.passed ? "good" : "plain"), ` ${g.requirement}`, g.passed ? null : h("div", { class: "muted" }, g.detail))))),
     load(audit, () => api.get(ctx.can("admin") ? "/admin/audit?limit=40" : "/audit/logs?limit=40"), (rows) => table([{ title: "Time", tight: true, cell: (r) => when(r.created_at) }, { title: "Event", cell: (r) => words(r.event_type.toLowerCase()) }, { title: "Details", cell: (r) => { const { reference, ...rest } = r.details; void reference; return Object.keys(rest).length ? h("code", { class: "wrap small" }, JSON.stringify(rest).slice(0, 160)) : "–"; } }, own ? { title: "", tight: true, cell: (r) => referenceButton(r.details.reference, own.follow) } : null].filter(Boolean), rows, { empty: "No events yet.", caption: "Audit log", cards: true, tall: true })),
   ]);
-  void notice;
 }

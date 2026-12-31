@@ -1,6 +1,6 @@
 // The frame around every page: navigation, search, market clocks, the price tape, the emergency stop, and the status line.
 import { api, query } from "./api.js";
-import { brokerAccounts, MODES, releaseStop, stopNow, stopTitle } from "./brokerage.js";
+import { brokerAccounts, releaseStop, stopNow, stopTitle } from "./brokerage.js";
 import { spark } from "./charts.js";
 import { icon } from "./icons.js";
 import { palette } from "./palette.js";

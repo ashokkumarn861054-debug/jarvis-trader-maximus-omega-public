@@ -170,6 +170,18 @@ Two weaknesses showed when the price ranges were measured on real history:
   finished (48 of 60 tried). Such a candle has the same open and lies within the range of the real one, so it can be
   told from a changed one. Of 120 such pictures none is called different now, and of 120 with a changed last candle 119
   are, while a word lies over the last one.
+- A back-test of an index future with 10 lakh rupees made no trade, because one contract is worth more, and the answer
+  was only "no evidence of an edge". A test without a trade now says why: too little money for the smallest order, a
+  stop that risks more than allowed, too little traded in a day, or no signal. The comparison of all strategies says the
+  same, and it can be given the starting money.
+- A request with a field that does not exist was accepted, and the field was left out in silence. An order from another
+  program with a misspelled "stoploss" would so have gone on without its stop. Every such request is refused now, with
+  the name of the field. The pages of this program never sent one.
+- News about a company came only when somebody looked at the share. With a real Upstox account signed in, the Indian
+  shares on the watchlist are now read by themselves about every 15 minutes, as the official feeds are.
+- The hours below the line of an intraday back-test ran into each other. They have more room now.
+- Emptying the stop or the target of a paper position answered "saved", although nothing had changed. The page now says
+  that they can be moved, but not removed.
 - For some hours after midnight Upstox answers from copies it made before the last close was added. The watchlist then
   showed the close before, while a chart of the same share had the new one. A newer close that is already stored is now
   used.

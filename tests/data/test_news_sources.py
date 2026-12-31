@@ -437,6 +437,25 @@ def test_without_a_working_sign_in_there_is_no_company_news_and_no_error() -> No
         assert not any(path == "/v2/news" for _, path in desk.broker.calls)
 
 
+def test_the_news_of_watched_shares_arrives_without_anybody_looking() -> None:
+    desk, news = upstox_news()
+    company, asked = news._company, lambda: [path for _, path in desk.broker.calls if path == "/v2/news"]
+    assert company is not None
+    desk.broker.news[KEY] = [upstox_report("Reliance wins a record order", desk.desk.clock() - timedelta(hours=1))]
+    watched = lambda _user: ["RELIANCE.NS", "BTCUSDT", "LEFT-THE-LIST.NS"]  # noqa: E731
+    assert company.follow_watchlists(watched) == "1 watched shares looked at"
+    assert [n["title"] for n in news.current(USER) if n["nature"] == "media"] == ["Reliance wins a record order"]
+    assert len(asked()) == 1
+    # The same share is not asked about twice in 15 minutes, and nobody is asked for after the sign-in has ended.
+    company.follow_watchlists(watched)
+    assert len(asked()) == 1
+    desk.wait(16 * 60)
+    company.follow_watchlists(watched)
+    assert len(asked()) == 2
+    desk.desk.clock.advance(seconds=24 * 3600)
+    assert company.follow_watchlists(watched) == "nothing to read" and len(asked()) == 2
+
+
 def test_reading_news_never_sends_an_order() -> None:
     desk, news = upstox_news()
     sent = {m: desk.broker.sent(m) for m in ("POST", "PUT", "DELETE")}

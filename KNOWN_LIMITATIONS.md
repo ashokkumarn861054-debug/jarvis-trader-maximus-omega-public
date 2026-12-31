@@ -52,7 +52,9 @@ What this application does not do, does only roughly, or has not been checked. R
   this program has already stored it; otherwise the price is marked "Cached" with its date.
 - Indian exchange holidays are loaded for 2026 and 2027 only, so gaps in the prices of earlier years are not looked
   for. Holidays for London, Tokyo, Hong Kong, Frankfurt, foreign exchange, and futures are not loaded.
-- There is no option price history, so option strategies cannot be back-tested.
+- There is no option price history, so option strategies cannot be back-tested. A future has only the two to three
+  months of its own contract, which is enough for bars of up to an hour and too short for days. Earlier contracts are
+  not joined to it.
 - Binance prices coins in USDT, which is close to a dollar but not the same. When tried, its daily closes differed
   from Kraken's dollar closes by about 0.1%.
 - The European Central Bank gives one rate a day, without a high, a low, or a volume. Agents that need those say so.

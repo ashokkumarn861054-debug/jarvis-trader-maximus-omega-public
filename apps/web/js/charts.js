@@ -137,7 +137,9 @@ export function chart({ label, times, panels, timeFormat = day, columns = null }
     }
     const base = top + tall;
     svg.append(s("line", { class: "axisline", x1: left, x2: left + inner, y1: base, y2: base }));
-    const labels = Math.max(2, Math.min(count, Math.floor(inner / 110)));
+    // A label with the hour is longer than one with the day alone.
+    const longest = Math.max(...[0, count >> 1, count - 1].map((i) => String(timeFormat(times[i])).length));
+    const labels = Math.max(2, Math.min(count, Math.floor(inner / Math.max(110, 6 * longest + 20))));
     for (let k = 0; k < labels; k += 1) {
       const i = Math.min(count - 1, Math.round(((k + 0.5) / labels) * count - 0.5));
       svg.append(s("text", { class: "tick", x: x(i), y: base + 17, "text-anchor": "middle" }, timeFormat(times[i])));

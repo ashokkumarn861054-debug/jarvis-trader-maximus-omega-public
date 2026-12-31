@@ -14,9 +14,9 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 | IMPLEMENTED | Built, and it still needs something that is not in the repository, or a person's look | 7 |
 | LOCALLY VERIFIED | Tests with labeled stand-ins pass (levels L0 and L1) | 118 |
 | SANDBOX VERIFIED | It worked with a provider's practice account (L2) | 0 |
-| LIVE READ-ONLY VERIFIED | It worked with the real service, reading only (L3) | 5 |
+| LIVE READ-ONLY VERIFIED | It worked with the real service, reading only (L3) | 6 |
 | LIVE EXECUTION VERIFIED | A real order went through it (L4) | 0 |
-| **All** | | 133 |
+| **All** | | 134 |
 
 - **Critical unresolved defects:** None known.
 - **Current priority:** Review of pull request 1.
@@ -34,7 +34,7 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 
 ## Left out for now
 
-- **STR-06** Back-test option and futures strategies on history. Reason: No free source of option or futures price history is connected.
+- **STR-06** Back-test option strategies on history. Reason: No free source of option price history is connected.
 - **SEC-08** A sandbox for running generated code. Reason: The application never runs code from a person or a model, so there is nothing to sandbox.
 - **SEC-09** Email verification, a second factor for the sign-in itself, and password reset by email. Reason: Needs a mail service; the owner can reset passwords from the command line meanwhile.
 
@@ -134,7 +134,8 @@ Written from [PROJECT_REQUIREMENTS_LEDGER.json](PROJECT_REQUIREMENTS_LEDGER.json
 | STR-03 | P1 | Walk-forward, unseen-data, sensitivity, random-timing, and overfitting checks. | LOCALLY VERIFIED |  |
 | STR-04 | P1 | Every back-test states its data, costs, execution rules, bias controls, and limits, with the listed measures. | LOCALLY VERIFIED |  |
 | STR-05 | P2 | Versioned strategies and experiments that can be repeated. | LOCALLY VERIFIED |  |
-| STR-06 | P3 | Back-test option and futures strategies on history. | NOT STARTED | Needs a licensed source of option and futures history. |
+| STR-06 | P3 | Back-test option strategies on history. | NOT STARTED | Needs a licensed source of option history. |
+| STR-07 | P3 | Back-test a listed futures contract on its own history. | LIVE READ-ONLY VERIFIED | A contract has only its own two to three months of history. Earlier contracts are not joined to it. |
 
 ## Risk and execution safety
 
